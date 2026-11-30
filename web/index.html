@@ -7,6 +7,15 @@
     <title>OpenWhere · Hong Kong restaurant sites</title>
     <meta name="description" content="Where to open a restaurant in Hong Kong: ten years of licence records, shop lifespans, competitors by cuisine and nearby places on one map." />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <script>
+      // the chosen appearance (theme.ts) before first paint, so a dark choice never flashes light
+      (function () {
+        var a = "auto";
+        try { a = localStorage.getItem("openwhere.appearance") || "auto"; } catch (e) {}
+        var dark = a === "dark" || (a !== "light" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+        document.documentElement.dataset.theme = dark ? "dark" : "light";
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

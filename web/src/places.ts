@@ -1,0 +1,178 @@
+import { loadOptional } from "./data";
+
+// Place categories for the Explore chips. The pipeline will write places/index.json and one
+// places/<category>.geojson per category (see docs/chains-spec.md). Until it does, the categories
+// come from the kinds in facilities.geojson, so the chips work today.
+
+export interface PlaceKindInfo {
+  key: string;
+  label: string;
+  n: number;
+}
+export interface PlaceSource {
+  key: string;
+  name: string;
+  date: string; // "" when the source gives none
+}
+export interface PlaceCategory {
+  key: string;
+  label: string;
+  kinds: PlaceKindInfo[];
+  n: number;
+  sources: PlaceSource[];
+  /** one sentence shown when the category is known to be incomplete */
+  partial?: string;
+}
+export interface PlaceProps {
+  c: string;
+  k: string;
+  en: string;
+  tc: string;
+  b?: string;
+  a?: string;
+  src: string;
+  st?: string; // MTR station, on exits
+}
+export type PlaceFeature = GeoJSON.Feature<GeoJSON.Point, PlaceProps>;
+export type PlaceCollection = GeoJSON.FeatureCollection<GeoJSON.Point, PlaceProps>;
+
+export interface PlaceIndex {
+  categories: PlaceCategory[];
+  /** true while the categories come from facilities.geojson */
+  fallback: boolean;
+}
+
+// ---- styling: one quiet hue per category, kept clear of the green-to-red change ramp ---------------
+
+// 20 x 20 icon paths, 1.6 px strokes, the interface icon grammar
+const PATH: Record<string, string> = {
+  mtr: "M6 3.5h8a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2zM4 9.5h12M7.5 12h.01M12.5 12h.01M7 14.5l-1.5 2.5M13 14.5l1.5 2.5",
+  transit: "M5 4h10a1.5 1.5 0 0 1 1.5 1.5V13a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 13V5.5A1.5 1.5 0 0 1 5 4zM3.5 10h13M6.5 14.5V16M13.5 14.5V16",
+  hotel: "M3 15.5V5M3 12h14v3.5M3 9h5.5a2 2 0 0 1 2 2v1M10.5 9H15a2 2 0 0 1 2 2v1M5.8 7.8h.01",
+  school: "M10 4 2.5 8 10 12l7.5-4L10 4zM5.5 9.6v3.6c1.2 1.3 2.7 2 4.5 2s3.3-.7 4.5-2V9.6M17.5 8v4.5",
+  mall: "M5 7h10l-1 9.5H6L5 7zM7.5 7V6a2.5 2.5 0 0 1 5 0v1",
+  landmark: "M10 3.5l1.9 4 4.3.5-3.2 3 .9 4.3L10 13.2l-3.9 2.1.9-4.3-3.2-3 4.3-.5L10 3.5z",
+  hospital: "M4 4h12v12H4zM10 6.8v6.4M6.8 10h6.4",
+  pharmacy: "M7.4 16.4a3.2 3.2 0 0 1-4.5-4.5l5-5a3.2 3.2 0 0 1 4.5 4.5zM5.4 9.4l4.5 4.5M13.5 4.5h4M15.5 2.5v4",
+  food_shop: "M3.5 10h13a6.5 6.5 0 0 1-13 0zM7.5 7.5c0-1.2 1.2-1.6 1.2-3M11.5 7.5c0-1.2 1.2-1.6 1.2-3",
+  convenience: "M3.5 8h13l-1.6 8H5.1zM7 8l2.2-4M13 8l-2.2-4",
+  supermarket: "M2.5 4h2l1.8 8.5h8.4l1.6-6H5.3M7.2 16a.8.8 0 1 0 1.6 0 .8.8 0 1 0-1.6 0M13.2 16a.8.8 0 1 0 1.6 0 .8.8 0 1 0-1.6 0",
+  beauty: "M6 7.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM6 16.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM7.6 6.2 16 14M7.6 13.8 16 6",
+  gym: "M3 10h14M5 7v6M7.5 5.5v9M12.5 5.5v9M15 7v6",
+  market: "M3.5 8.5 5 4h10l1.5 4.5M3.5 8.5a2.2 2.2 0 0 0 4.3 0 2.2 2.2 0 0 0 4.4 0 2.2 2.2 0 0 0 4.3 0M5 10.5V16h10v-5.5",
+  entertainment: "M3.5 6.5h13v2.2a1.8 1.8 0 0 0 0 3.6v2.2h-13v-2.2a1.8 1.8 0 0 0 0-3.6zM11.5 6.5v8",
+};
+const DOT_PATH = "M10 7a3 3 0 1 0 0 6 3 3 0 0 0 0-6z";
+
+// [light, dark]; blues, violets, magentas, cyans, taupe and slate only
+const HUE: Record<string, [string, string]> = {
+  food_shop: ["#7D6A5B", "#B3A08F"],
+  convenience: ["#16879A", "#4DB3C3"],
+  supermarket: ["#46709F", "#7FA3CF"],
+  pharmacy: ["#BC4C84", "#DE80AE"],
+  beauty: ["#9B55B5", "#C38AD8"],
+  gym: ["#4F5BC8", "#8890E6"],
+  hotel: ["#7E58C6", "#AA8BE6"],
+  school: ["#2482AE", "#62AED6"],
+  mall: ["#A8478F", "#D07DBB"],
+  market: ["#985176", "#C987A9"],
+  entertainment: ["#6655C2", "#9C8FE3"],
+  transit: ["#3C78C8", "#76A4E6"],
+  mtr: ["#25549A", "#6D9AE0"],
+  landmark: ["#626B78", "#A0A7B2"],
+  hospital: ["#4A62BE", "#8297DF"],
+};
+const SPARE: [string, string][] = [
+  ["#5A6FA8", "#93A5D6"],
+  ["#8B5E9E", "#B994CA"],
+  ["#4D7F95", "#86B3C6"],
+];
+
+export function placeHue(key: string, dark: boolean) {
+  const h = HUE[key] ?? SPARE[[...key].reduce((a, c) => a + c.charCodeAt(0), 0) % SPARE.length];
+  return h[dark ? 1 : 0];
+}
+export const placePath = (key: string) => PATH[key] ?? DOT_PATH;
+
+// ---- loading ------------------------------------------------------------------------------------------
+
+const FALLBACK_LABEL: Record<string, string> = {
+  mtr: "MTR exits",
+  transit: "Stations",
+  hotel: "Hotels",
+  school: "Schools",
+  mall: "Malls & markets",
+  landmark: "Landmarks",
+  hospital: "Hospitals",
+  pharmacy: "Pharmacies",
+};
+const FALLBACK_KIND: Record<string, string> = {
+  mtr: "MTR exit",
+  transit: "Station or terminus",
+  hotel: "Hotel",
+  school: "School or university",
+  mall: "Mall or market",
+  landmark: "Landmark or venue",
+  hospital: "Hospital",
+  pharmacy: "Pharmacy or medicine shop",
+};
+const FALLBACK_ORDER = ["pharmacy", "hotel", "school", "mall", "transit", "mtr", "landmark", "hospital"];
+const IGEOCOM: PlaceSource = { key: "igeocom", name: "Lands Department iGeoCom", date: "" };
+const DRUG_OFFICE: PlaceSource = { key: "drug_office", name: "Drug Office register of pharmacies and medicine shops", date: "" };
+
+let facilities: Promise<PlaceCollection> | null = null;
+/** the older combined file; Site check still counts places from it */
+export function loadFacilities() {
+  facilities ??= loadOptional<GeoJSON.FeatureCollection<GeoJSON.Point, { k: string; en: string; tc: string; st?: string }>>(
+    "facilities.geojson",
+  ).then((g) => ({
+    type: "FeatureCollection" as const,
+    features: (g?.features ?? []).map((f) => ({
+      ...f,
+      properties: { ...f.properties, c: f.properties.k, src: f.properties.k === "pharmacy" ? DRUG_OFFICE.key : IGEOCOM.key },
+    })),
+  }));
+  return facilities;
+}
+
+let index: Promise<PlaceIndex> | null = null;
+export function loadPlaceIndex(): Promise<PlaceIndex> {
+  index ??= loadOptional<{ categories: PlaceCategory[] }>("places/index.json")
+    .catch(() => null)
+    .then(async (ix) => {
+      if (ix?.categories?.length) return { categories: ix.categories, fallback: false };
+      const fc = await loadFacilities();
+      const n: Record<string, number> = {};
+      for (const f of fc.features) n[f.properties.k] = (n[f.properties.k] ?? 0) + 1;
+      const categories = FALLBACK_ORDER.filter((k) => n[k]).map((k) => ({
+        key: k,
+        label: FALLBACK_LABEL[k],
+        kinds: [{ key: k, label: FALLBACK_KIND[k], n: n[k] }],
+        n: n[k],
+        sources: [k === "pharmacy" ? DRUG_OFFICE : IGEOCOM],
+      }));
+      return { categories, fallback: true };
+    });
+  return index;
+}
+
+const cats = new Map<string, Promise<PlaceCollection>>();
+/** a category's points, fetched the first time its chip is switched on */
+export function loadPlaceCategory(key: string): Promise<PlaceCollection> {
+  if (!cats.has(key)) {
+    const req = loadPlaceIndex().then(async (ix) => {
+      if (!ix.fallback) {
+        const fc = await loadOptional<PlaceCollection>(`places/${key}.geojson`);
+        return fc ?? { type: "FeatureCollection" as const, features: [] };
+      }
+      const all = await loadFacilities();
+      return { type: "FeatureCollection" as const, features: all.features.filter((f) => f.properties.k === key) };
+    });
+    req.catch(() => cats.delete(key));
+    cats.set(key, req);
+  }
+  return cats.get(key)!;
+}
+
+export const kindLabel = (cat: PlaceCategory | undefined, k: string) =>
+  cat?.kinds.find((x) => x.key === k)?.label ?? FALLBACK_KIND[k] ?? k.replace(/_/g, " ");

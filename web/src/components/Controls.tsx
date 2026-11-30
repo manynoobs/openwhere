@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { activeFilters, CUISINES, DEFAULT_FILTERS, type Filters, type Meta } from "../types";
 import { monthYear } from "../data";
-import { Icon } from "./Icon";
+import { Icon, type IconName } from "./Icon";
+import type { Appearance } from "../theme";
 
 interface Props {
   heat: boolean;
@@ -10,14 +11,19 @@ interface Props {
   setFilters: (f: Filters) => void;
   shown: number;
   meta: Meta | null;
-  places: boolean;
-  setPlaces: (on: boolean) => void;
-  siteOpen: boolean;
-  setSiteOpen: (on: boolean) => void;
+  appearance: Appearance;
+  setAppearance: (a: Appearance) => void;
 }
 
-export function Controls({ heat, setHeat, filters, setFilters, shown, meta, places, setPlaces, siteOpen, setSiteOpen }: Props) {
-  const [open, setOpen] = useState<"filters" | "about" | null>(null);
+const LOOKS: [Appearance, string, IconName][] = [
+  ["light", "Light", "sun"],
+  ["dark", "Dark", "moon"],
+  ["auto", "Match system", "auto"],
+];
+
+// Map controls, top right: what the map shows (Shops or Shop lifespan), Filters, appearance, About.
+export function Controls({ heat, setHeat, filters, setFilters, shown, meta, appearance, setAppearance }: Props) {
+  const [open, setOpen] = useState<"filters" | "about" | "look" | null>(null);
   const box = useRef<HTMLDivElement>(null);
   const active = activeFilters(filters);
 
@@ -43,14 +49,6 @@ export function Controls({ heat, setHeat, filters, setFilters, shown, meta, plac
         <button aria-pressed={!heat} onClick={() => setHeat(false)}>Shops</button>
         <button aria-pressed={heat} onClick={() => setHeat(true)} title="Share of new shops no longer listed within three years">Shop lifespan</button>
       </div>
-      <button className={`iconbtn glass ${siteOpen ? "on" : ""}`} aria-pressed={siteOpen} onClick={() => setSiteOpen(!siteOpen)}>
-        <Icon name="target" />
-        Site check
-      </button>
-      <button className={`iconbtn glass ${places ? "on" : ""}`} aria-pressed={places} onClick={() => setPlaces(!places)} title="Show hotels, schools, malls, landmarks, pharmacies and MTR exits">
-        <Icon name="places" />
-        Places
-      </button>
       <div style={{ position: "relative" }}>
         <button className="iconbtn glass" aria-expanded={open === "filters"} onClick={() => setOpen(open === "filters" ? null : "filters")}>
           <Icon name="filter" />
@@ -146,6 +144,35 @@ export function Controls({ heat, setHeat, filters, setFilters, shown, meta, plac
         )}
       </div>
       <div style={{ position: "relative" }}>
+        <button
+          className="iconbtn glass square"
+          aria-label={`Appearance: ${LOOKS.find((l) => l[0] === appearance)![1]}`}
+          aria-expanded={open === "look"}
+          onClick={() => setOpen(open === "look" ? null : "look")}
+        >
+          <Icon name={LOOKS.find((l) => l[0] === appearance)![2]} />
+        </button>
+        {open === "look" && (
+          <div className="popover glass menu" role="menu" aria-label="Appearance">
+            {LOOKS.map(([key, label, icon]) => (
+              <button
+                key={key}
+                role="menuitemradio"
+                aria-checked={appearance === key}
+                onClick={() => {
+                  setAppearance(key);
+                  setOpen(null);
+                }}
+              >
+                <Icon name={icon} size={17} />
+                {label}
+                {appearance === key && <span className="check"><Icon name="check" size={16} /></span>}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+      <div style={{ position: "relative" }}>
         <button className="iconbtn glass square" aria-label="About the data" aria-expanded={open === "about"} onClick={() => setOpen(open === "about" ? null : "about")}>
           <Icon name="info" />
         </button>
@@ -176,7 +203,7 @@ function About({ meta }: { meta: Meta & { district?: string; district_detail?: s
       <p>
         <b>Price per person and cuisine</b> come from OpenRice where a listing matched the shop. Otherwise cuisine is guessed
         from the shop’s name, and left as unclear when the name doesn’t say. <b>Places</b>{" "}
-        and MTR exits come from the Lands Department’s iGeoCom, and pharmacies from the Drug Office register; distances are
+        in Explore and MTR exits come from the Lands Department’s iGeoCom, and pharmacies from the Drug Office register; distances are
         straight-line.
       </p>
       <p>

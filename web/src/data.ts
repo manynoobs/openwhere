@@ -9,6 +9,25 @@ async function json<T>(p: string): Promise<T> {
   return r.json() as Promise<T>;
 }
 
+/**
+ * A data file that may not exist yet (brands.json, areas.json, places/...): resolves to null on a 404
+ * (or when a static host answers a missing file with an HTML page), throws on other failures.
+ */
+const optional = new Map<string, Promise<unknown>>();
+export function loadOptional<T>(p: string): Promise<T | null> {
+  if (!optional.has(p)) {
+    const req = fetch(url(p)).then(async (r) => {
+      if (r.status === 404 || (r.ok && (r.headers.get("content-type") ?? "").includes("text/html"))) return null;
+      if (!r.ok) throw new Error(`Could not load ${p} (${r.status})`);
+      return (await r.json()) as T;
+    });
+    // a failed request may succeed later (the file is being built), so don't cache failures
+    req.catch(() => optional.delete(p));
+    optional.set(p, req);
+  }
+  return optional.get(p) as Promise<T | null>;
+}
+
 export const unitsUrl = url("units.geojson");
 export const heatUrl = (image: string) => url(image);
 export const loadMeta = () => json<Meta & { heat: Meta["heat"] & { stops: [number, string][] } }>("meta.json");

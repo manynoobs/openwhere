@@ -1,10 +1,13 @@
 import { useState } from "react";
-import { CUISINES, CUISINE_LABEL, type UnitProps } from "../types";
-import type { HeatGrid } from "../data";
-import { heatAt } from "../data";
-import { PLACE_PATH, type PlaceKind } from "../map/places";
-import { Icon } from "./Icon";
-import { PinMark } from "./PinMark";
+import { CUISINES, CUISINE_LABEL, type UnitProps } from "../../types";
+import type { HeatGrid } from "../../data";
+import { heatAt } from "../../data";
+import { placePath } from "../../places";
+import { Icon } from "../../components/Icon";
+import { PinMark } from "../../components/PinMark";
+
+export const PLACE_KINDS = ["mtr", "transit", "hotel", "school", "mall", "landmark", "hospital", "pharmacy"] as const;
+export type PlaceKind = (typeof PLACE_KINDS)[number];
 
 export interface Place {
   k: PlaceKind;
@@ -46,7 +49,9 @@ interface Props {
   priceBands: string[];
   onChange: (s: SiteState) => void;
   onOpen: (u: UnitProps) => void;
-  onClose: () => void;
+  /** save this spot to the shortlist; null when there is no spot yet */
+  saved: boolean;
+  onSave: () => void;
 }
 
 const PLACE_WORD: Partial<Record<PlaceKind, [string, string]>> & Record<"hotel" | "school" | "mall" | "landmark" | "transit" | "pharmacy", [string, string]> = {
@@ -63,27 +68,20 @@ const metres = (m: number) => (m < 1000 ? `${Math.round(m / 5) * 5} m` : `${(m /
 function PlaceIcon({ k }: { k: PlaceKind }) {
   return (
     <svg width={16} height={16} viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d={PLACE_PATH[k]} />
+      <path d={placePath(k)} />
     </svg>
   );
 }
 
 const SHORT = 4; // rows shown before "Show all"
 
-export function SiteCheck({ site, result, grid, typical, typicalWhere, district, counts, priceBands, onChange, onOpen, onClose }: Props) {
+export function SiteCheck({ site, result, grid, typical, typicalWhere, district, counts, priceBands, onChange, onOpen, saved, onSave }: Props) {
   const [showAll, setShowAll] = useState(false);
   const list = result ? (site.cuisine ? result.comp : result.inside) : [];
   const label = site.cuisine ? CUISINE_LABEL[site.cuisine] : "";
   const life = grid && site.lon != null && site.lat != null ? heatAt(grid, site.lon, site.lat) : null;
   return (
-    <section className="sitecard glass" aria-label="Site check">
-      <header className="site-head">
-        <h2>Site check</h2>
-        <button className="close" aria-label="Close site check" onClick={onClose}>
-          <Icon name="close" size={16} />
-        </button>
-      </header>
-
+    <section className="sitecard" aria-label="Site check">
       <div className="site-controls">
         <label className="site-field">
           <span>Your cuisine</span>
@@ -115,7 +113,7 @@ export function SiteCheck({ site, result, grid, typical, typicalWhere, district,
       {site.lon == null || !result ? (
         <p className="site-hint">
           <Icon name="target" size={18} />
-          Click a spot on the map to check it
+          Click or tap a spot on the map to check it
         </p>
       ) : (
         <div className="site-body">
@@ -130,6 +128,13 @@ export function SiteCheck({ site, result, grid, typical, typicalWhere, district,
                 <>restaurants listed now within {site.radius} m</>
               )}
             </span>
+          </div>
+
+          <div className="actions">
+            <button className="btn" onClick={onSave} disabled={saved} aria-pressed={saved}>
+              <Icon name="bookmark" size={16} />
+              {saved ? "Saved to shortlist" : "Save to shortlist"}
+            </button>
           </div>
 
           {typical != null && <Benchmark n={list.length} typical={typical} where={typicalWhere ?? "this district"} radius={site.radius} what={label ? `${label} shops` : "restaurants"} />}

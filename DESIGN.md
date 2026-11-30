@@ -175,7 +175,7 @@ The map is the screen. A soft, warm-grey basemap fills the viewport edge to edge
 
 Density is map-app density: compact controls in the corners, a 14px body, one floating panel that slides in beside the live map rather than replacing it. Chrome is neutral ink on frosted white (or frosted graphite in dark mode); controls never borrow the ramp, so colour always means change frequency and nothing else. Motion is smooth and physical, a single long-tail ease used everywhere, with the map itself doing the largest moves (fly-to, heat cross-fade).
 
-The build diverges from the direction contract in two small, deliberate places: the glass is 84% opaque rather than about 80%, and the top-left search is a 372px card holding the title line and a search field rather than a bare 380px pill. The build is the record.
+The build diverges from the direction contract in one small, deliberate place: the glass is 84% opaque rather than about 80%. The build is the record.
 
 **Key Characteristics:**
 - Full-bleed vector basemap (Protomaps extract of OpenStreetMap, served offline from a local PMTiles file), tuned pale so the ramp is the only saturated thing on screen.
@@ -183,7 +183,7 @@ The build diverges from the direction contract in two small, deliberate places: 
 - System type only (SF Pro / PingFang HK); Chinese and English set side by side.
 - One five-step change ramp shared by canvas pins, map dots, pin marks in the interface and the legend; the heat images use a separate grey-to-red ramp.
 - Digits always carry the count; colour is never the only cue.
-- Light and dark schemes follow the operating system.
+- Light, dark or Match system, chosen in the top-right appearance menu and kept in the browser; the basemap switches with it.
 
 ## Colors
 
@@ -250,13 +250,18 @@ The basemap ground, a Protomaps "light" flavour retuned toward Apple Maps.
 
 ## Layout
 
-One full-bleed map with floating corners, on a 12px outer gutter (plus safe-area insets). Top-left: the title and search card (372px). Top-right: the Shops | Shop lifespan segmented control, the Filters button and the About button, 8px apart. Bottom-left: the compact legend (up to 332px). Bottom-centre: the year bar (up to 560px), hidden in Shop lifespan mode. Bottom-right: the Compare button. The unit panel docks to the right edge, 400px wide and full height minus gutters.
+One full-bleed map with floating glass, on a 12px outer gutter (plus safe-area insets).
 
-When the panel opens, the map stays live and everything on the right yields: top-right controls, the Compare button and the attribution slide left by the panel width plus 24px, and the year bar re-centres into the remaining space. Fly-to pads the map by 420px on the right so the selected unit lands clear of the panel.
+- **Sidebar** (left, 360px, full height): logo and search on top, then exactly one view: **Home** (a one-line statement of what the map shows, example shops, *Explore* chips that switch map layers, *Tools* as rows of icon, title and one line) or **one tool** under a title bar with a back chevron. Search results replace the view while they show. Tools live in `web/src/tools/<id>/` and are listed in `tools/index.ts`.
+- **Map controls** (top right, 8px apart): Shops | Shop lifespan, Filters, appearance (Light, Dark, Match system), About. Nothing else.
+- **Map foot** (bottom, between sidebar and right edge): the compact legend, the year bar (up to 560px, centred, hidden in Shop lifespan mode) and the Compare button.
+- **Detail panel** (right, 400px): one shopfront or one place. One thing opens at a time.
+
+When the panel opens, the map stays live and everything on the right yields: top-right controls, the map foot and the attribution move left by the panel width plus 24px. Below 1240px the legend steps aside and the controls stack; below 1080px the map foot hides while the panel is open. Fly-to and fit pad the map by the sidebar and panel so targets land in the open part.
 
 Spacing runs on 4 / 8 / 12 / 16 / 24px. Panels pad at 16px, popovers at 16px, cards at 12px; gaps inside controls are 8px.
 
-At 720px and below (phone), the top-right controls drop into a full-width row under the search card, the legend key line hides, the year bar sits at the bottom edge, and the unit panel becomes a bottom sheet 62% of the viewport tall. The compare sheet always rises from the bottom, spanning the width between gutters.
+At 720px and below (phone), the sidebar becomes a bottom sheet with three detents (peek shows the search field, half, full, leaving the control row visible); the control row runs across the top with icon-only buttons, the legend sits under it as one compact row, and the year bar rides above the sheet's lowest stop. The detail panel is a second sheet over it, 62% tall, draggable to 90% or flicked down to close. The compare sheet always rises from the bottom, spanning the width between gutters.
 
 **The Map Stays Live Rule.** Nothing covers the map edge to edge except the compare sheet the user explicitly opens. Detail opens beside the map, and the controls move out of its way rather than under it.
 
@@ -313,11 +318,11 @@ Drawn on canvas in the system font at 2× or higher and registered as map images
 ### Shop Lifespan Wash (signature)
 One RGBA image generated by the data pipeline: the distance-weighted share of new shops still listed three years after opening, red (short-lived) through orange, yellow and lime to green (lasting), the pin colours read as stability. Colour fades toward white as the estimate rests on fewer shops (15 down to 3), so paleness means "less data", and nothing is drawn more than about 45 m from a shop. It sits under the basemap labels. Switching to Shop lifespan cross-fades it in over 450ms while pins fade to small dots; the legend shows the gradient with its percentage ends and "Paler colour = fewer shops to go on".
 
-### Places
-OpenStreetMap places that draw people (MTR exits, stations, hotels, schools, malls and markets, landmarks, hospitals) as 22px white tiles (6px radius, soft shadow) with ink line icons in the interface icon grammar, so they never compete with the coloured pins. Off by default behind the Places button; names appear under them from zoom 16.6; MTR exits only from zoom 16.
+### Places (Explore chips)
+One chip per category from `places/index.json` (falling back to the kinds in `facilities.geojson`), first five shown and the rest behind "N more"; a chip loads its category file the first time it is switched on. Each category has one quiet hue kept clear of the green-to-red ramp (blues, violets, magentas, cyan, taupe, slate), shown as the chip's dot: small dots at district zoom, an 18px hue disc with a white glyph from zoom 15.6, English names from 16.6, all under the shop pins. A click opens the place card (names in Chinese and English, kind, brand, address, restaurants within 100 m, source and date, Check this spot).
 
 ### Site Check
-A 372px glass card under the search card. Cuisine select and a 50–500 m radius slider, then one large tabular count with a one-line benchmark against the district's typical spot, the nearest four competitors as pin-mark rows with distances (a text button shows them all), a hairline-ruled list of area facts, and place counts with their icons. On the map: a dashed ink circle with a faint fill and an ink centre dot; same-cuisine competitors always show their pin on top, other shops inside the circle fade to 45% and shops outside to 15%.
+The first tool in the sidebar (`tools/site/`). Cuisine select and a 50–500 m radius slider, then one large tabular count with a one-line benchmark against the district's typical spot, the nearest four competitors as pin-mark rows with distances (a text button shows them all), a hairline-ruled list of area facts, and place counts with their icons. On the map: a dashed ink circle with a faint fill and an ink centre dot; same-cuisine competitors always show their pin on top, other shops inside the circle fade to 45% and shops outside to 15%.
 
 ### Logo
 A map pin (where) whose head holds a shop awning (open): ink pin, white shopfront, green awning in the step-0 green, wordmark "Open" bold and "Where" regular in the system face. Files in docs/brand.
@@ -346,7 +351,9 @@ A bottom sheet rising over 320ms, up to 1120px wide, holding up to three pinned 
 - **Do** show the digit with every coloured count, in tabular figures.
 - **Do** float new chrome as a glass card: Frosted Glass, 22px blur at 180% saturation, 0.5px hairline, Float shadow, 14px radius.
 - **Do** emphasise controls with Graphite Ink (or near-white in dark mode), weight and placement.
-- **Do** move with the one ease (`cubic-bezier(0.22, 1, 0.36, 1)`): 200ms for state, 220ms for popovers, 300–340ms for sheets and panels, 450ms for map paint cross-fades, 900ms for fly-to; collapse to 1ms under reduced motion.
+- **Do** move anything a person can grab or that slides (sidebar Home and tool views, bottom sheets, the detail panel) on the spring in `motion/spring.ts`: critically damped by default, started from the current value, velocity carried through a re-target, a little overshoot only after a flick. Sheets track the finger 1:1 from the grab point, project the release velocity (`project()`, 0.995) to choose a detent and rubber-band past the ends; enter and exit follow one path.
+- **Do** give feedback on pointer-down: every button scales to 0.96 (wide rows 0.985 with a darker fill) instantly and eases back on release.
+- **Do** use the one ease (`cubic-bezier(0.22, 1, 0.36, 1)`) for state changes: 200ms for state, 220ms for popovers, 450ms for map paint cross-fades, 900ms for fly-to. Under reduced motion springs jump and a short cross-fade stands in; reduced transparency makes glass solid; more contrast firms hairlines and secondary ink.
 - **Do** keep the basemap pale and low-chroma so the ramp stays the loudest thing on screen; swap the zero step to Receding Slate on the dark map.
 - **Do** set Chinese and English side by side, Chinese first for sign names.
 - **Do** keep map labels above the heat wash.

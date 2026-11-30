@@ -9,9 +9,12 @@ const norm = normName;
 interface Props {
   district: string;
   onPick: (row: SearchRow) => void;
+  /** results are showing (the sidebar hides its views behind them) */
+  onActive?: (on: boolean) => void;
+  onFocusField?: () => void;
 }
 
-export function Search({ district, onPick }: Props) {
+export function Search({ district, onPick, onActive, onFocusField }: Props) {
   const [q, setQ] = useState("");
   const [rows, setRows] = useState<SearchRow[] | null>(null);
   const [open, setOpen] = useState(false);
@@ -57,6 +60,7 @@ export function Search({ district, onPick }: Props) {
   };
 
   const showList = open && q.trim().length > 0;
+  useEffect(() => onActive?.(showList), [showList, onActive]);
   return (
     <div className="search" role="search">
       <div className="search-field">
@@ -64,14 +68,15 @@ export function Search({ district, onPick }: Props) {
         <input
           ref={input}
           value={q}
-          placeholder={`Search ${district} by address or shop name`}
-          aria-label="Search by address or shop name, in English or Chinese"
+          placeholder="Search an address or shop"
+          aria-label={`Search ${district} by address or shop name, in English or Chinese`}
           aria-expanded={showList}
           aria-controls="search-results"
           role="combobox"
           onFocus={() => {
             ensure();
             setOpen(true);
+            onFocusField?.();
           }}
           onBlur={() => window.setTimeout(() => setOpen(false), 150)}
           onChange={(e) => setQ(e.target.value)}

@@ -1,4 +1,4 @@
-import type { StyleSpecification } from "maplibre-gl";
+import type { Map as MLMap, StyleSpecification } from "maplibre-gl";
 import { layers, namedFlavor, type Flavor } from "@protomaps/basemaps";
 
 // Apple Maps–like light basemap: warm pale ground, white roads, quiet labels,
@@ -83,4 +83,23 @@ export function basemapStyle(dark: boolean): StyleSpecification {
     },
     layers: base,
   };
+}
+
+/**
+ * Switch the basemap between light and dark in place: the two flavours share their layers, so only
+ * paint and layout values change and the style's 450 ms transition eases them. A full setStyle would
+ * drop the shop, place and overlay layers.
+ */
+export function applyBasemap(map: MLMap, dark: boolean) {
+  const next = basemapStyle(dark).layers;
+  const prev = new Map(basemapStyle(!dark).layers.map((l) => [l.id, l]));
+  for (const l of next) {
+    if (!map.getLayer(l.id)) continue;
+    const was = prev.get(l.id) as { paint?: Record<string, unknown>; layout?: Record<string, unknown> } | undefined;
+    const paint = ((l as { paint?: Record<string, unknown> }).paint ?? {}) as Record<string, unknown>;
+    const layout = ((l as { layout?: Record<string, unknown> }).layout ?? {}) as Record<string, unknown>;
+    for (const [k, v] of Object.entries(paint)) map.setPaintProperty(l.id, k, v);
+    for (const k of Object.keys(was?.paint ?? {})) if (!(k in paint)) map.setPaintProperty(l.id, k, undefined);
+    for (const [k, v] of Object.entries(layout)) if (k !== "visibility") map.setLayoutProperty(l.id, k, v);
+  }
 }

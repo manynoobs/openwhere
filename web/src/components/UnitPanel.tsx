@@ -15,9 +15,12 @@ interface Props {
   onPin: () => void;
   onClose: () => void;
   onCheck: (u: UnitProps) => void;
+  saved: boolean;
+  onSave: () => void;
 }
 
-export function UnitPanel({ id, props, pinned, canPin, priceBands, rentMeta, onPin, onClose, onCheck }: Props) {
+/** a shopfront's card; DetailShell provides the sliding panel around it */
+export function UnitPanel({ id, props, pinned, canPin, priceBands, rentMeta, onPin, onClose, onCheck, saved, onSave }: Props) {
   const [unit, setUnit] = useState<UnitDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -45,7 +48,7 @@ export function UnitPanel({ id, props, pinned, canPin, priceBands, rentMeta, onP
   const listedNow = props ? props.l[props.l.length - 1] === "1" : false;
 
   return (
-    <aside className={`panel glass ${open ? "open" : ""}`} aria-hidden={!open} aria-label="Shopfront" {...(open ? {} : { inert: "" })}>
+    <>
       {props && (
         <div className="panel-head">
           <div className="top">
@@ -53,6 +56,15 @@ export function UnitPanel({ id, props, pinned, canPin, priceBands, rentMeta, onP
               <h2>{listedNow ? props.s || "Sign not recorded" : "No restaurant licence now"}</h2>
               {listedNow && <Cuisine u={u} props={props} />}
             </div>
+            <button
+              className="close"
+              onClick={onSave}
+              aria-pressed={saved}
+              aria-label={saved ? "Saved to shortlist; remove it" : "Save to shortlist"}
+              title={saved ? "Saved to shortlist" : "Save to shortlist"}
+            >
+              <Icon name={saved ? "bookmarkFilled" : "bookmark"} size={16} />
+            </button>
             <button className="close" aria-label="Close" onClick={onClose}>
               <Icon name="close" size={16} />
             </button>
@@ -95,7 +107,7 @@ export function UnitPanel({ id, props, pinned, canPin, priceBands, rentMeta, onP
               <Icon name="target" size={16} />
               Check this spot
             </button>
-            <button className="btn" onClick={onPin} disabled={!pinned && !canPin}>
+            <button className="btn" onClick={onPin} disabled={!pinned && !canPin} aria-pressed={pinned}>
               <Icon name="pin" size={16} />
               {pinned ? "Pinned" : canPin ? "Pin to compare" : "Compare holds 3"}
             </button>
@@ -108,7 +120,7 @@ export function UnitPanel({ id, props, pinned, canPin, priceBands, rentMeta, onP
         {u && <Rent u={u} areas={rentMeta} />}
         {u && <History u={u} />}
       </div>
-    </aside>
+    </>
   );
 }
 
