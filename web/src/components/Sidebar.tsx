@@ -108,6 +108,8 @@ export function Sidebar({ narrow, head, home, tool, onBack, searching, detent, o
     const h = H - TOP_GAP;
     const peekPx = (headRef.current?.offsetHeight ?? 72) + safeBottom() + 4;
     geo.current = { h, full: 0, half: Math.max(0, h - Math.round(H * 0.5)), peek: Math.max(0, h - peekPx) };
+    // what the sheet shows at its lowest stop: popovers from the control row end above it
+    document.documentElement.style.setProperty("--ow-peek", `${Math.min(peekPx, h)}px`);
     if (box.current) box.current.style.height = `${h}px`;
   };
 
@@ -136,8 +138,9 @@ export function Sidebar({ narrow, head, home, tool, onBack, searching, detent, o
       canStart: (e) => {
         const t = e.target as HTMLElement;
         if (t.closest("input[type=range], select, .results")) return false;
-        // at full height the content scrolls; drag the header to move the sheet
-        return detentRef.current !== "full" || !t.closest(".sb-views");
+        // at full height the content scrolls; drag the header to move the sheet. A sheet still on its
+        // way somewhere can be caught anywhere, so a flick is always interruptible.
+        return detentRef.current !== "full" || !t.closest(".sb-views") || sheet.moving;
       },
       onSettle: (y) => {
         const g = geo.current;

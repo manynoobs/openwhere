@@ -170,6 +170,25 @@ export default function App() {
     setDetentState(next);
   }, []);
   const [searching, setSearching] = useState(false);
+  // Filters or About open from the control row. On a phone the sheets step down to their lowest rest
+  // while it is open, so the popover can take the screen down to them; they come back when it closes.
+  const [topPanel, setTopPanel] = useState(false);
+  const yielded = useRef<SheetDetent | null>(null);
+  const onTopPanel = useCallback(
+    (on: boolean, restore: boolean) => {
+      setTopPanel(on);
+      if (!narrowRef.current) return;
+      if (on) {
+        if (yielded.current == null) yielded.current = detentRef.current;
+        setDetent("peek");
+      } else {
+        const back = yielded.current;
+        yielded.current = null;
+        if (restore && back && detentRef.current === "peek") setDetent(back);
+      }
+    },
+    [setDetent],
+  );
   const [toolId, setToolId] = useState<string | null>(null);
   const [toolParams, setToolParams] = useState<Record<string, string>>({});
   const [restaurants, setRestaurants] = useState(true);
@@ -560,6 +579,7 @@ export default function App() {
     compareOpen && pinned.length ? "compare-open" : "",
     toolId ? "tool-open" : "",
     narrow ? "narrow" : "wide",
+    topPanel ? "top-open" : "",
   ].join(" ");
 
   return (
@@ -615,6 +635,7 @@ export default function App() {
         setAppearance={setAppearance}
         plan={plan.plan}
         toolNote={toolLit && activeTool ? activeTool.title : null}
+        onPanel={onTopPanel}
       />
 
       <div className="mapfoot">
@@ -640,7 +661,7 @@ export default function App() {
         />
       )}
 
-      <DetailShell open={panelOpen} narrow={narrow} label={place ? t("app.place") : t("app.shopfront")} onClose={closeDetail}>
+      <DetailShell open={panelOpen} tucked={topPanel} narrow={narrow} label={place ? t("app.place") : t("app.shopfront")} onClose={closeDetail}>
         {place ? (
           <PlaceCard
             place={place.props}

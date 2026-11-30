@@ -17,6 +17,11 @@ interface Props {
   toolNote: string | null;
   /** the plan in use on this device, for About */
   plan: "free" | "teams";
+  /**
+   * Filters or About opened (true) or closed (false). On a phone the bottom sheets step down while one
+   * is open; `restore` is false when the sheet was touched to close it, so it stays where the finger put it.
+   */
+  onPanel?: (open: boolean, restore: boolean) => void;
 }
 
 const LOOKS: [Appearance, Key, IconName][] = [
@@ -61,16 +66,33 @@ function LanguageSwitch() {
 }
 
 // Map controls, top right: what the map shows (Shops or Shop lifespan), Filters, appearance, About.
-export function Controls({ heat, setHeat, filters, setFilters, shown, meta, appearance, setAppearance, toolNote, plan }: Props) {
+export function Controls({ heat, setHeat, filters, setFilters, shown, meta, appearance, setAppearance, toolNote, plan, onPanel }: Props) {
   const t = useT();
   const [open, setOpen] = useState<"filters" | "about" | "look" | null>(null);
   const box = useRef<HTMLDivElement>(null);
   const active = activeFilters(filters);
 
+  // tell the shell when a tall panel (Filters, About) opens or closes
+  const panel = open === "filters" || open === "about";
+  const restore = useRef(true);
+  const onPanelRef = useRef(onPanel);
+  onPanelRef.current = onPanel;
+  const wasPanel = useRef(false);
+  useEffect(() => {
+    if (panel === wasPanel.current) return;
+    wasPanel.current = panel;
+    onPanelRef.current?.(panel, restore.current);
+    restore.current = true;
+  }, [panel]);
+
   useEffect(() => {
     if (!open) return;
-    const onDown = (e: MouseEvent) => {
-      if (!box.current?.contains(e.target as Node)) setOpen(null);
+    // pointerdown, not mousedown: a finger that starts dragging a sheet closes the popover too
+    const onDown = (e: PointerEvent) => {
+      const target = e.target as Element;
+      if (box.current?.contains(target)) return;
+      restore.current = !target.closest?.(".as-sheet");
+      setOpen(null);
     };
     // the open popover takes Escape before the cards and sheets underneath it
     const onKey = (e: KeyboardEvent) => {
@@ -78,10 +100,10 @@ export function Controls({ heat, setHeat, filters, setFilters, shown, meta, appe
       e.preventDefault();
       setOpen(null);
     };
-    window.addEventListener("mousedown", onDown);
+    window.addEventListener("pointerdown", onDown);
     document.addEventListener("keydown", onKey);
     return () => {
-      window.removeEventListener("mousedown", onDown);
+      window.removeEventListener("pointerdown", onDown);
       document.removeEventListener("keydown", onKey);
     };
   }, [open]);

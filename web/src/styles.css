@@ -78,6 +78,15 @@ button { cursor: pointer; }
 .maplibregl-ctrl-attrib a { color: var(--ink-3); }
 .maplibregl-ctrl-bottom-right { right: 4px; bottom: 2px; transition: right 320ms var(--ease); }
 .wide.panel-open .maplibregl-ctrl-bottom-right { right: calc(min(400px, 100vw - 24px) + 24px); }
+/* Wide: the credit line is a quiet glass label in the strip under the map foot and the compare sheet,
+   so roads, pins and labels never show through it. It keeps to the open part of the map (between the
+   sidebar and the shop card) and wraps there rather than running under either. */
+.wide .maplibregl-ctrl-bottom-right .maplibregl-ctrl-attrib {
+  margin: 0 0 2px; padding: 1px 7px; border-radius: 6px; line-height: 16px;
+  background: var(--glass) !important; -webkit-backdrop-filter: blur(12px) saturate(160%); backdrop-filter: blur(12px) saturate(160%);
+  max-width: calc(100vw - 384px - 8px); text-align: right;
+}
+.wide.panel-open .maplibregl-ctrl-bottom-right .maplibregl-ctrl-attrib { max-width: calc(100vw - 384px - min(400px, 100vw - 24px) - 36px); }
 
 /* floating glass surfaces, Apple Maps style */
 .glass {
@@ -162,7 +171,8 @@ button { cursor: pointer; }
 
 /* ---------- bottom: legend and year bar ---------- */
 .mapfoot {
-  position: absolute; z-index: 2; left: 384px; right: 12px; bottom: calc(26px + env(safe-area-inset-bottom, 0px));
+  /* it stands on the credit line (its height measured in MapView) */
+  position: absolute; z-index: 2; left: 384px; right: 12px; bottom: calc(8px + var(--credit-h, 18px) + env(safe-area-inset-bottom, 0px));
   display: flex; align-items: flex-end; gap: 12px; pointer-events: none;
   transition: right 340ms var(--ease);
 }
@@ -236,13 +246,14 @@ details.records[open] summary svg { transform: rotate(90deg); }
 /* ---------- compare ---------- */
 .comparebtn { flex: none; }
 .sheet {
-  position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(12px + env(safe-area-inset-bottom, 0px)); z-index: 6;
+  /* it stands on the strip that holds the map credit, as the map foot does */
+  position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(8px + var(--credit-h, 18px) + env(safe-area-inset-bottom, 0px)); z-index: 6;
   width: min(1120px, calc(100vw - 24px)); max-height: 64vh; display: flex; flex-direction: column;
   animation: rise 320ms var(--ease);
 }
 .compare-open .mapfoot { opacity: 0; pointer-events: none; }
 .compare-open .mapfoot > * { pointer-events: none; }
-.mapfoot { transition: opacity 200ms var(--ease), right 340ms var(--ease); }
+.mapfoot { transition: opacity 200ms var(--ease), right 340ms var(--ease), bottom 340ms var(--ease); }
 .panel-open .sheet { left: 12px; transform: none; width: calc(100vw - min(400px, 100vw - 24px) - 36px); }
 @keyframes rise { from { opacity: 0; translate: 0 16px; } }
 .sheet-head { display: flex; align-items: center; gap: 12px; padding: 12px 12px 12px 20px; }
@@ -500,7 +511,9 @@ button:active:not(:disabled), summary:active { scale: 0.96; transition-duration:
 
   .topright { left: 12px; right: 12px; }
   .topright .segmented { flex: 1; }
-  .topright .segmented button { flex: 1; white-space: nowrap; padding: 6px 8px; }
+  /* 390 px holds both labels whole in either language: each takes its own width, the slack shared */
+  .topright .segmented { min-width: 0; }
+  .topright .segmented button { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 6px 6px; font-size: 13.5px; }
   .topright .iconbtn { font-size: 0; gap: 0; width: 40px; padding: 0; justify-content: center; position: relative; flex: none; }
   .topright .iconbtn .count { position: absolute; top: -4px; right: -4px; font-size: 11.5px; }
   .topright .langseg { display: none; }
@@ -508,7 +521,19 @@ button:active:not(:disabled), summary:active { scale: 0.96; transition-duration:
   .popover { right: 0; width: min(300px, calc(100vw - 24px)); }
   /* popovers hang from the whole control row, not their button, so none runs off the left edge */
   .topright > div[style] { position: static !important; }
-  .about { right: 0; top: 46px; }
+  /* Filters and About take the row's full width and the height down to the sheets, which step to their
+     lowest stop while one is open (App, onPanel); the panel scrolls inside itself. Above the sheets, so
+     nothing slices it while they move down. */
+  .narrow.top-open .topright { z-index: 8; }
+  .topright > div > .popover:not(.menu), .about {
+    left: 0; right: 0; width: auto; top: 48px;
+    max-height: calc(100dvh - 48px - 12px - env(safe-area-inset-top, 0px) - var(--ow-peek, 110px) - 8px);
+    overflow: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+  }
+  /* the legend and year bar step out of the way rather than peek out from behind it */
+  .legend { transition: opacity 200ms var(--ease); }
+  .narrow.top-open .legend, .narrow.top-open .mapfoot, .narrow:has(.topright .popover) .legend { opacity: 0; pointer-events: none; }
+  .narrow.top-open .mapfoot > * { pointer-events: none; }
 
   /* the key sits under the controls; the year bar rides above the sheet's lowest stop */
   .mapfoot { left: 12px; right: 12px; bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
@@ -534,7 +559,7 @@ button:active:not(:disabled), summary:active { scale: 0.96; transition-duration:
   .cmp-axis, .cmp-lane { grid-template-columns: 1fr; gap: 8px; }
   .cmp-axis > span:first-child { display: none; }
   .panel-open .sheet { left: 12px; width: calc(100vw - 24px); }
-  .sheet { z-index: 7; }
+  .sheet { z-index: 7; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
 }
 .chip.more { color: var(--ink-2); background: var(--fill); border-color: transparent; padding: 0 11px; }
 

@@ -68,14 +68,34 @@
 .cs-head h2:focus-visible { outline: none; }
 .cs-spacer { flex: 1; }
 .cs-head .close { margin-left: 4px; }
+.cs-frame { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .cs-body { overflow: auto; overscroll-behavior: contain; padding: 0 20px 18px; flex: 1; min-height: 0; }
+/* the sites snap into place beside the row labels when they scroll sideways */
+.cs-body { scroll-snap-type: x mandatory; scroll-padding-left: var(--cs-label, 270px); }
+.cs-site { scroll-snap-align: start; }
+/* more sites off to the right: the edge fades */
+.cs-frame::after {
+  content: ""; position: absolute; top: 0; right: 0; bottom: 0; width: 14px; pointer-events: none; z-index: 4;
+  background: linear-gradient(to right, transparent, var(--glass-solid)); opacity: 0; transition: opacity 200ms var(--ease);
+}
+.cs-frame.more::after { opacity: 1; }
+/* which sites are in view, and a step either way, in the empty corner over the row labels */
+.cs-pager { display: grid; justify-items: start; gap: 6px; }
+.cs-range { font-size: 12px; color: var(--ink-3); white-space: nowrap; }
+.cs-steps { display: flex; gap: 4px; }
+.cs-step { width: 28px; height: 28px; border-radius: 50%; border: 0; background: var(--fill); color: var(--ink); display: grid; place-items: center; padding: 0; }
+.cs-step:disabled { opacity: 0.35; cursor: default; }
+/* notes under the table stay in view however far the table has scrolled */
+.cs-hint, .cs-notes { position: sticky; left: 0; }
 
 .cs-table { border-collapse: separate; border-spacing: 0; min-width: 100%; font-size: 13.5px; }
 .cs-table th, .cs-table td { text-align: left; vertical-align: top; padding: 9px 16px 9px 0; border-bottom: 0.5px solid var(--line); }
 .cs-table td { min-width: 168px; font-weight: 600; color: var(--ink); }
 .cs-table td small { display: block; font-weight: 400; font-size: 12px; color: var(--ink-3); margin-top: 2px; line-height: 1.35; }
 .cs-table td.none { color: var(--ink-3); font-weight: 450; }
-.cs-table tbody th[scope="row"] { font-weight: 400; color: var(--ink-2); width: 250px; min-width: 210px; }
+.cs-table tbody th[scope="row"], .cs-corner { width: 250px; min-width: 250px; }
+.cs-table tbody th[scope="row"] { font-weight: 400; color: var(--ink-2); }
+.cs-table td, .cs-site { overflow-wrap: anywhere; }
 /* the row labels stay put while the sites scroll sideways */
 .cs-table tbody th[scope="row"], .cs-corner { position: sticky; left: 0; z-index: 1; background: var(--glass-solid); box-shadow: -20px 0 0 var(--glass-solid); }
 .cs-table thead th {
@@ -104,10 +124,17 @@
   .cs-head { padding: 10px 10px 10px 16px; flex-wrap: wrap; }
   .cs-head h2 { font-size: 16px; }
   .cs-head .btn { height: 32px; padding: 0 12px; font-size: 13px; }
-  .cs-body { padding: 0 16px 16px; }
-  .cs-table { font-size: 13px; }
-  .cs-table tbody th[scope="row"] { width: 140px; min-width: 140px; padding-right: 12px; font-size: 12.5px; }
-  .cs-table td { min-width: 136px; }
+  /* two sites in view beside the labels, each a whole column; the rest snap in from the right */
+  .cs-root.narrow { --cs-label: 128px; --cs-col: calc((100vw - var(--cs-label) - 4px) / 2); }
+  .cs-body { padding: 0 0 16px; }
+  .cs-table { font-size: 13px; min-width: 0; }
+  .cs-table tbody th[scope="row"], .cs-table .cs-corner { width: var(--cs-label); min-width: var(--cs-label); max-width: var(--cs-label); padding-left: 16px; padding-right: 12px; }
+  .cs-table tbody th[scope="row"] { font-size: 12.5px; box-shadow: none; }
+  .cs-table .cs-corner { box-shadow: none; }
+  .cs-table td, .cs-site { width: var(--cs-col); min-width: var(--cs-col); max-width: var(--cs-col); padding-right: 12px; }
+  .cs-group th { padding-left: 16px; }
+  .cs-group th span { left: 16px; }
+  .cs-hint, .cs-notes { margin-inline: 16px; width: calc(100vw - 32px); }
 }
 .sl-list.nocheck .sl-item { grid-template-columns: 1fr; }
 

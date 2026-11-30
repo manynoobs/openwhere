@@ -65,8 +65,9 @@ button.t-row:active:not(:disabled) { scale: 0.985; background: var(--fill-2); tr
 .t-facts { margin: 0; display: grid; }
 .t-facts > div { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 7px 0; font-size: 13px; }
 .t-facts > div + div { border-top: 0.5px solid var(--line); }
-.t-facts dt { color: var(--ink-2); min-width: 0; }
-.t-facts dd { margin: 0; font-weight: 600; text-align: right; }
+.t-facts dt { color: var(--ink-2); min-width: 0; flex: 1 1 auto; }
+/* the figure keeps its width (a long label wraps instead), up to most of the row for a worded value */
+.t-facts dd { margin: 0; font-weight: 600; text-align: right; flex: 0 0 auto; max-width: 62%; }
 .t-facts dd small { display: block; font-weight: 400; font-size: 12px; color: var(--ink-3); }
 .t-facts dd .linkbtn { font-weight: 600; }
 

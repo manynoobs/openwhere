@@ -6,7 +6,7 @@ import { Icon } from "./Icon";
 import { fmt, getLang, t, useT } from "../i18n";
 import type { ReactNode } from "react";
 import { PinMark } from "./PinMark";
-import { shortAddress } from "./Search";
+import { addressTitle, addressTitleZh } from "../address";
 
 const T0 = Date.UTC(2016, 0, 1);
 const T1 = Date.UTC(2027, 0, 1);
@@ -33,11 +33,11 @@ const nameOf = (h: SignHistory) => {
   return t("record.signNotRecorded");
 };
 
-/** a message with its figure in bold: the first place the formatted number appears */
-function bold(text: string, n: number): ReactNode {
-  const s = fmt.num(n);
-  // the figure on its own, not the "2" inside "200 m"
-  const m = new RegExp(`(^|[^\\d,.])${s.replace(/[,.]/g, "\\$&")}(?![\\d,.])`).exec(text);
+/** a message with its figure in bold: the first place the figure appears that is not a distance */
+function bold(text: string, n: number | string): ReactNode {
+  const s = typeof n === "number" ? fmt.num(n) : n;
+  // the figure on its own: not the "2" inside "200 m", and not "200" in "within 200 m" when n is 200
+  const m = new RegExp(`(^|[^\\d,.])${s.replace(/[,.%]/g, "\\$&")}(?![\\d,.])(?!\\s?(?:m\\b|km\\b|米|公里))`).exec(text);
   if (!m) return text;
   const i = m.index + m[1].length;
   return (
@@ -51,13 +51,6 @@ function bold(text: string, n: number): ReactNode {
 
 const years = (a: string, b: string) => (Date.parse(b) - Date.parse(a)) / (365.25 * 864e5);
 
-/** "G/F, 100 Portland Street, Yau Ma Tei" -> ["100 Portland Street", "G/F · Yau Ma Tei"] */
-function addressLines(en: string) {
-  const parts = shortAddress(en).split(/,\s*/);
-  const street = parts.findIndex((p) => /^\d/.test(p) || /street|road|avenue|lane|terrace/i.test(p));
-  if (street < 0) return [parts[0], parts.slice(1).join(" · ")];
-  return [parts[street], [...parts.slice(0, street), ...parts.slice(street + 1)].join(" · ")];
-}
 
 /** what the map knows about a pinned shopfront's surroundings, worked out in App */
 export interface CompareFacts {
@@ -120,7 +113,8 @@ function Lane({ u, f, onOpen, onUnpin }: { u: UnitDetail; f?: CompareFacts; onOp
   const t = useT();
   const hs = u.sign_histories;
   const now = hs.find((h) => h.listed_in_latest_snapshot);
-  const [line1, line2] = getLang() === "zh" && u.address_tc ? [u.address_tc, addressLines(u.address_en)[0]] : addressLines(u.address_en);
+  // the street as the title, the rest of the record under it; Chinese first when the interface is Chinese
+  const [line1, line2] = (getLang() === "zh" && addressTitleZh(u.address_tc)) || addressTitle(u.address_en);
   const longest = Math.max(...hs.map((h) => years(h.first_seen, h.last_seen)));
   const gapMonths = u.unlisted_gaps.reduce((a, g) => a + g.months, 0);
   const changeAt = new Map(u.changes.map((c, i) => [c.first_seen, i + 1]));
@@ -218,11 +212,7 @@ function Lane({ u, f, onOpen, onUnpin }: { u: UnitDetail; f?: CompareFacts; onOp
             <span>
               {t("compare.mtr")} <b>{fmt.metres(f.mtr)}</b>
             </span>
-            {f.life != null && (
-              <span>
-                {t("compare.lasting")} <b>{fmt.pct(f.life)}</b>
-              </span>
-            )}
+            {f.life != null && <span>{bold(t("compare.lasting", { p: fmt.pct(f.life) }), fmt.pct(f.life))}</span>}
             <span>{bold(f.cuisine ? t("compare.rivalsCuisine", { n: f.rivals, cuisine: f.cuisine }) : t("compare.rivals", { n: f.rivals }), f.rivals)}</span>
           </div>
         )}

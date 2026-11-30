@@ -1,3 +1,4 @@
+import { addressTitle } from "../../address";
 import { heatAt, type HeatGrid } from "../../data";
 import { metres } from "../../map/geo";
 import type { PlaceCollection } from "../../places";
@@ -229,11 +230,9 @@ export const hkd = (n: number) => fmt.money(n);
 const AREA_KEY: Record<string, Key> = { "Hong Kong": "site.areaHK", Kowloon: "site.areaKowloon", "New Territories": "site.areaNT" };
 export const areaLabel = (a: string) => (AREA_KEY[a] ? t(AREA_KEY[a]) : a);
 
-/** "Basement, Shop 3, 51 Sai Yeung Choi St, Mong Kok" -> "51 Sai Yeung Choi St, Mong Kok" */
+/** "Basement, Shop 3, 51 Sai Yeung Choi St, Mong Kok" -> "51 Sai Yeung Choi St" (see address.ts) */
 export function streetPart(a: string) {
-  let s = a;
-  for (let i = 0; i < 5; i++) s = s.replace(/^(basement|shop|unit|flat|portion|part|ground|g\/f|[^,]*\/f|[^,]*floor|[^,]*galleria)[^,]*,\s*/i, "");
-  return s || a;
+  return addressTitle(a)[0] || a;
 }
 /** "a shopfront 40 m away", or "this shopfront" when the record is this spot's own shopfront */
 export const awayFrom = (m: number) => (m < 5 ? t("site.away.here") : t("site.away.there", { d: fmtDist(m) }));

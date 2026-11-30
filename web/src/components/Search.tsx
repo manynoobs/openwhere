@@ -4,6 +4,7 @@ import { normName, type SearchRow } from "../types";
 import { PinMark } from "./PinMark";
 import { Icon } from "./Icon";
 import { useLang, useT } from "../i18n";
+import { shortAddress, titleCase } from "../address";
 
 const norm = normName;
 
@@ -128,19 +129,5 @@ export function Search({ district, onPick, onActive, onFocusField }: Props) {
   );
 }
 
-/** "G/F, 100 PORTLAND STREET, YAU MA TEI" -> "G/F, 100 Portland Street, Yau Ma Tei" */
-export function titleCase(s: string) {
-  return s
-    .toLowerCase()
-    .replace(/(^|[\s,(])([a-z])/g, (_, p, c) => p + c.toUpperCase())
-    .replace(/\b(G|Lg|Ug|M|B)\/f\b/gi, (m) => m.toUpperCase())
-    .replace(/\bNo\.\s?/g, "No. ")
-    .replace(/\b(\d+[a-z])\b/g, (m) => m.toUpperCase());
-}
-
-/** Address without the region: "G/F, 100 Portland Street, Yau Ma Tei" */
-export function shortAddress(s: string) {
-  return titleCase(s)
-    .replace(/^ground floor\b/i, "G/F")
-    .replace(/,\s*(kowloon|hong kong|new territories)\.?\s*$/i, "");
-}
+// the address helpers live in address.ts (no React, so a node check can load them)
+export { shortAddress, titleCase };

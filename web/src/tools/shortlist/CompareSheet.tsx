@@ -31,6 +31,45 @@ export function CompareSheet({ ctx, sites, numbers, onClose }: { ctx: ToolContex
   const { print, page } = usePrint();
   const [busy, setBusy] = useState(false);
 
+  // ---- sideways --------------------------------------------------------------------------------------
+  // When the sites don't all fit (a phone, or five on a narrow window) the row labels stay put, the
+  // columns snap, a fade marks the edge that has more, and the corner says which sites are in view.
+  const body = useRef<HTMLDivElement>(null);
+  const [view, setView] = useState<{ a: number; b: number; more: boolean; less: boolean } | null>(null);
+  const measureView = () => {
+    const el = body.current;
+    if (!el) return;
+    const cols = [...el.querySelectorAll<HTMLElement>("thead .cs-site")];
+    const corner = el.querySelector<HTMLElement>("thead .cs-corner");
+    if (!cols.length || !corner) return;
+    if (el.scrollWidth <= el.clientWidth + 1) return setView(null);
+    const box = el.getBoundingClientRect();
+    const from = corner.getBoundingClientRect().right - 2;
+    const to = box.right + 2;
+    const seen = cols.map((c) => c.getBoundingClientRect()).map((r, i) => (r.left >= from && r.right <= to ? i : -1)).filter((i) => i >= 0);
+    if (!seen.length) return;
+    setView({ a: seen[0], b: seen[seen.length - 1], less: el.scrollLeft > 1, more: el.scrollLeft < el.scrollWidth - el.clientWidth - 1 });
+  };
+  useLayoutEffect(() => {
+    measureView();
+    const el = body.current;
+    if (!el) return;
+    const ro = new ResizeObserver(measureView);
+    ro.observe(el);
+    return () => ro.disconnect();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sites.length]);
+  const step = (dir: 1 | -1) => {
+    const el = body.current;
+    if (!el || !view) return;
+    const cols = [...el.querySelectorAll<HTMLElement>("thead .cs-site")];
+    const next = cols[Math.max(0, Math.min(cols.length - 1, dir > 0 ? view.b + 1 : view.a - 1))];
+    if (!next) return;
+    const label = el.querySelector<HTMLElement>("thead .cs-corner")?.offsetWidth ?? 0;
+    const left = dir > 0 ? next.offsetLeft + next.offsetWidth - el.clientWidth : next.offsetLeft - label;
+    el.scrollTo({ left: Math.max(0, left), behavior: prefersReducedMotion() ? "auto" : "smooth" });
+  };
+
   // ---- motion ----------------------------------------------------------------------------------------
   const sheet = useRef<HTMLDivElement>(null);
   const scrim = useRef<HTMLDivElement>(null);
@@ -149,12 +188,30 @@ export function CompareSheet({ ctx, sites, numbers, onClose }: { ctx: ToolContex
             <Icon name="close" size={16} />
           </button>
         </header>
-        <div className="cs-body">
+        <div className={`cs-frame${view?.more ? " more" : ""}`}>
+        <div className="cs-body" ref={body} onScroll={measureView}>
           <table className="cs-table num">
             <thead>
               <tr>
                 <th className="cs-corner" scope="col">
                   <span className="sr">{t("sheet.figure")}</span>
+                  {view && (
+                    <span className="cs-pager">
+                      <span className="cs-range" aria-live="polite">
+                        {view.a === view.b
+                          ? t("sheet.rangeOne", { a: view.a + 1, n: sites.length })
+                          : t("sheet.range", { a: view.a + 1, b: view.b + 1, n: sites.length })}
+                      </span>
+                      <span className="cs-steps">
+                        <button className="cs-step" onClick={() => step(-1)} disabled={!view.less} aria-label={t("sheet.earlier")}>
+                          <Icon name="back" size={16} />
+                        </button>
+                        <button className="cs-step" onClick={() => step(1)} disabled={!view.more} aria-label={t("sheet.later")}>
+                          <Icon name="chevron" size={16} />
+                        </button>
+                      </span>
+                    </span>
+                  )}
                 </th>
                 {sites.map((s, i) => (
                   <th key={i} scope="col" className="cs-site">
@@ -195,6 +252,7 @@ export function CompareSheet({ ctx, sites, numbers, onClose }: { ctx: ToolContex
               </p>
             ))}
           </div>
+        </div>
         </div>
       </div>
       {page}

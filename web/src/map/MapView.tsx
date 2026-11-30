@@ -84,6 +84,13 @@ export function MapView(p: Props) {
     // the canvas follows its container, not only the window (a phone's toolbar, a split view)
     const ro = new ResizeObserver(() => map.resize());
     ro.observe(el.current!);
+    // the map foot and the compare sheet stand on the credit line, however many lines it takes
+    // (it wraps when a shop card narrows the open map): its height is --credit-h
+    const credit = map.getContainer().querySelector<HTMLElement>(".maplibregl-ctrl-attrib");
+    const creditRo = new ResizeObserver(() => {
+      if (credit) document.documentElement.style.setProperty("--credit-h", `${credit.offsetHeight}px`);
+    });
+    if (credit) creditRo.observe(credit);
     if (import.meta.env.DEV) (window as unknown as { __map: MLMap }).__map = map;
 
     let hovered: number | null = null;
@@ -410,6 +417,7 @@ export function MapView(p: Props) {
 
     return () => {
       ro.disconnect();
+      creditRo.disconnect();
       map.remove();
     };
   }, []);

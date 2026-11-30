@@ -9,6 +9,8 @@ import { useT } from "../i18n";
 
 interface Props {
   open: boolean;
+  /** phone: step down to the sheet's lowest rest while a panel from the control row is open */
+  tucked?: boolean;
   narrow: boolean;
   label: string;
   onClose: () => void;
@@ -17,13 +19,13 @@ interface Props {
   children: ReactNode;
 }
 
-export function DetailShell({ open, narrow, label, onClose, onVisible, children }: Props) {
+export function DetailShell({ open, tucked = false, narrow, label, onClose, onVisible, children }: Props) {
   const t = useT();
   const el = useRef<HTMLElement>(null);
   const [kept, setKept] = useState<ReactNode>(children);
   const [present, setPresent] = useState(open);
   const spring = useRef(new Spring(1, { response: 0.38, restDelta: 0.5 })).current; // px offset from open
-  const geo = useRef({ closed: 0, half: 0, full: 0, size: 0 });
+  const geo = useRef({ closed: 0, half: 0, full: 0, size: 0, tuck: 0 });
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
 
@@ -37,11 +39,16 @@ export function DetailShell({ open, narrow, label, onClose, onVisible, children 
       const H = window.innerHeight;
       const size = Math.round(H * 0.9);
       e.style.height = `${size}px`;
-      geo.current = { size, full: 0, half: size - Math.round(H * 0.62), closed: size + 24 };
+      // tucked, it shows its grabber and the title whole, never more than the sidebar sheet shows at
+      // its lowest stop (--ow-peek, set there), so a popover from the control row ends above both
+      const peek = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--ow-peek")) || 110;
+      const row = e.querySelector<HTMLElement>(".panel-head h2");
+      const show = row ? Math.min(peek, row.getBoundingClientRect().bottom - e.getBoundingClientRect().top + 6) : peek;
+      geo.current = { size, full: 0, half: size - Math.round(H * 0.62), closed: size + 24, tuck: size - show };
     } else {
       e.style.height = "";
       const size = e.offsetWidth;
-      geo.current = { size, full: 0, half: 0, closed: size + 24 };
+      geo.current = { size, full: 0, half: 0, closed: size + 24, tuck: 0 };
     }
   };
 
@@ -82,9 +89,20 @@ export function DetailShell({ open, narrow, label, onClose, onVisible, children 
 
   const openRef = useRef(open);
   openRef.current = open;
+  const tuckedRef = useRef(tucked && narrow);
+  tuckedRef.current = tucked && narrow;
+  useEffect(() => {
+    if (!open || !narrow) return;
+    // step down from wherever it is, and back up to the middle stop, on the same spring
+    if (tucked) {
+      measure();
+      spring.to(geo.current.tuck, { damping: 1 });
+    } else if (spring.target === geo.current.tuck) spring.to(geo.current.half, { damping: 1 });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tucked]);
   useEffect(() => {
     if (open) {
-      spring.to(geo.current.half, { damping: 1 });
+      spring.to(tuckedRef.current ? geo.current.tuck : geo.current.half, { damping: 1 });
       if (prefersReducedMotion()) crossFade(el.current);
     } else {
       spring.to(geo.current.closed, {

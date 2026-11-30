@@ -405,7 +405,7 @@ export function BrandView({ ctx, file, brand, byKey, ix, areas }: Props) {
               <div>
                 <dt>{t("brands.nearBoth", { a: nameA, b: nameB, d: f.metres(NEAR) })}</dt>
                 <dd className="num">
-                  {fmt(compare.near)} <small>{t("brands.ofN", { n: compare.a.length })}</small>
+                  {t("brands.ofN", { a: compare.near, n: compare.a.length })}
                 </dd>
               </div>
             </dl>
