@@ -1,17 +1,22 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { HeatGrid } from "../../data";
-import { metres } from "../../map/geo";
-import { circlePolygon } from "../../map/geo";
+import { circlePolygon, metres } from "../../map/geo";
 import { shortAddress } from "../../components/Search";
+import { useMyBrand } from "../../myBrand";
+import { placeHue } from "../../places";
 import { spotKey } from "../../shortlist";
 import { CUISINE_LABEL, type UnitProps } from "../../types";
-import type { ToolDef, ToolProps } from "../types";
-import { PLACE_KINDS, SiteCheck, type Place, type PlaceKind, type SiteResult, type SiteState } from "./SiteCheck";
+import type { Highlight, ToolDef, ToolProps } from "../types";
+import { factGroups, factNotes, type FactSite } from "./facts";
+import { useBrands, useFacilities, useGrid, usePlaceIndex, usePlaceSets, useRent } from "./load";
+import { brandName, streetPart, listedNow, nearestExit, network, placesWithin, SITE_PLACES, surroundings, turnover, type Unit } from "./metrics";
+import { captureMap, usePrint } from "./print";
+import { SiteCheck, type SiteState } from "./SiteCheck";
+import { ChainsGroup, MyBrandGroup, PlacesGroup, RentGroup } from "./SiteExtras";
+import "./site.css";
 
 // Site check: what is around a spot. The address bar keeps #site=lon,lat,radius[,cuisine],
-// the same form as before the sidebar, so old links still open it.
+// the same form as before the sidebar, so old links still open it; &mine=<brand> shares the brand.
 
-const listedNow = (u: UnitProps) => u.l[u.l.length - 1] === "1";
 const median = (xs: number[]) => {
   if (!xs.length) return 0;
   const s = [...xs].sort((a, b) => a - b);
@@ -31,27 +36,28 @@ function parse(v: string | undefined): SiteState | null {
 const format = (s: SiteState) =>
   s.lon == null || s.lat == null ? "" : `${s.lon.toFixed(5)},${s.lat.toFixed(5)},${s.radius}${s.cuisine ? `,${s.cuisine}` : ""}`;
 
+const OTHERS = SITE_PLACES.filter((k) => k !== "food_shop");
+
 function SiteTool({ ctx }: ToolProps) {
   const { units, meta, map } = ctx;
+  const all = units as Unit[];
   const [site, setSite] = useState<SiteState>(() => parse(ctx.params.site) ?? { lon: null, lat: null, radius: 200, cuisine: "" });
-  const [grid, setGrid] = useState<HeatGrid | null>(null);
-  const [places, setPlaces] = useState<Place[]>([]);
+  const [mine, setMine] = useMyBrand();
+  const [openPlace, setOpenPlace] = useState<string | null>(null);
+  const [printing, setPrinting] = useState(false);
+  const grid = useGrid(ctx);
+  const facilities = useFacilities(ctx);
+  const brands = useBrands(ctx);
+  const placeIndex = usePlaceIndex(ctx);
   const written = useRef(""); // empty, so a spot in the address bar on arrival is flown to
+  const { print, page } = usePrint();
 
+  // a brand in a shared link becomes this device's brand
   useEffect(() => {
-    ctx.loadHeatGrid().then(setGrid).catch(() => {});
-    ctx
-      .loadFacilities()
-      .then((fc) =>
-        setPlaces(
-          fc.features
-            .filter((f) => (PLACE_KINDS as readonly string[]).includes(f.properties.k))
-            .map((f) => ({ ...f.properties, k: f.properties.k as PlaceKind, lon: f.geometry.coordinates[0], lat: f.geometry.coordinates[1] })),
-        ),
-      )
-      .catch(() => {});
+    const m = ctx.params.mine;
+    if (m && m !== mine) setMine(m);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [ctx.params.mine]);
 
   // a spot arriving from outside (a shared link, "Check this spot"): take it and fly there
   useEffect(() => {
@@ -68,11 +74,11 @@ function SiteTool({ ctx }: ToolProps) {
   // keep the address bar in step
   useEffect(() => {
     const v = format(site);
-    if (v === written.current) return;
+    if (v === written.current && (ctx.params.mine ?? "") === (v ? mine : "")) return;
     written.current = v;
-    ctx.setParams(v ? { site: v } : {});
+    ctx.setParams(v ? (mine ? { site: v, mine } : { site: v }) : {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [site]);
+  }, [site, mine]);
 
   // the map picks spots while the tool is open
   useEffect(() => {
@@ -119,35 +125,40 @@ function SiteTool({ ctx }: ToolProps) {
     );
   }, [district, units, site.radius, site.cuisine]);
 
-  const result = useMemo<SiteResult | null>(() => {
-    if (site.lon == null || site.lat == null) return null;
-    const { lon, lat, radius } = site;
-    const near = units
-      .map((u) => ({ ...u, dist: metres(lon, lat, u.lon!, u.lat!) }))
-      .filter((u) => u.dist <= radius)
-      .sort((a, b) => a.dist - b.dist);
-    const now = near.filter(listedNow);
-    const counts = Object.fromEntries(PLACE_KINDS.map((k) => [k, 0])) as Record<PlaceKind, number>;
-    let mtr: SiteResult["mtr"] = null;
-    for (const p of places) {
-      const d = metres(lon, lat, p.lon, p.lat);
-      if (d <= radius) counts[p.k] += 1;
-      if (p.k === "mtr" && (!mtr || d < mtr.dist)) mtr = { ...p, dist: d };
-    }
-    return {
-      inside: now,
-      comp: site.cuisine ? now.filter((u) => u.cu === site.cuisine) : [],
-      prev: near.filter((u) => u.l[u.l.length - 1] === "2").length,
-      general: now.filter((u) => u.t === "RL").length,
-      light: now.filter((u) => u.t === "RR").length,
-      places: counts,
-      mtr,
-    };
-  }, [site, units, places]);
+  const has = site.lon != null && site.lat != null;
+  const result = useMemo(
+    () => (site.lon != null && site.lat != null ? surroundings(all, site.lon, site.lat, site.radius, site.cuisine) : null),
+    [site, all],
+  );
+  const turn = has && grid ? turnover(grid, meta, site.lon!, site.lat!) : null;
+  const mtr = has && facilities ? nearestExit(facilities, site.lon!, site.lat!) : null;
+  const brand = (brands && mine && brands.brands.find((b) => b.k === mine)) || null;
+  const net = useMemo(() => (brand && site.lon != null && site.lat != null ? network(brand, ctx.unitById, site.lon, site.lat) : null), [brand, site.lon, site.lat, ctx.unitById]);
+  const rent = useRent(ctx, site.lon, site.lat, site.radius);
 
-  // on the map: the circle and its centre; competitors as pins on top, other shops inside a little faded
+  // places: six small files at once; the large food shop file after them (on a phone only when asked)
+  const [foodAsked, setFoodAsked] = useState(false);
+  const sets = usePlaceSets(ctx, has ? (foodAsked ? SITE_PLACES : OTHERS) : []);
+  const othersIn = OTHERS.every((k) => sets[k] !== undefined);
   useEffect(() => {
-    if (site.lon == null || site.lat == null || !result) {
+    if (has && othersIn && !ctx.narrow) setFoodAsked(true);
+  }, [has, othersIn, ctx.narrow]);
+
+  // on the map: the circle and its centre; competitors as pins on top, other shops inside a little
+  // faded, my brand's branches within 1 km as rings
+  const hl = useMemo<Highlight | null>(
+    () =>
+      result
+        ? {
+            primary: result.comp.map((u) => u.id),
+            secondary: net ? net.within1k.map((u) => u.id) : [],
+            context: result.inside.map((u) => u.id),
+          }
+        : null,
+    [result, net],
+  );
+  useEffect(() => {
+    if (site.lon == null || site.lat == null || !hl) {
       map.setOverlay("site", null);
       map.highlight(null);
       return;
@@ -163,43 +174,138 @@ function SiteTool({ ctx }: ToolProps) {
       },
       { fill: { opacity: 0.06 }, line: { width: 1.5, dashed: true, opacity: 0.7 }, circle: { radius: 7 } },
     );
-    map.highlight({ primary: result.comp.map((u) => u.id), context: result.inside.map((u) => u.id) });
-  }, [site, result, map]);
+    map.highlight(hl);
+  }, [site.lon, site.lat, site.radius, hl, map]);
 
-  const key = site.lon != null && site.lat != null ? spotKey(site.lon, site.lat) : "";
+  // an opened place row shows its places on the map, in its category's colour
+  const openSet = openPlace ? sets[openPlace] : null;
+  useEffect(() => {
+    if (!openPlace || !openSet || site.lon == null || site.lat == null) return map.setOverlay("site-places", null);
+    const near = placesWithin(openSet, site.lon, site.lat, site.radius);
+    map.setOverlay(
+      "site-places",
+      {
+        type: "FeatureCollection",
+        features: near.map((p) => ({ type: "Feature", properties: {}, geometry: { type: "Point", coordinates: [p.lon, p.lat] } })),
+      },
+      { color: placeHue(openPlace, ctx.dark), circle: { radius: 5, opacity: 0.95 } },
+    );
+  }, [openPlace, openSet, site.lon, site.lat, site.radius, ctx.dark, map]);
+
+  const key = has ? spotKey(site.lon!, site.lat!) : "";
+  const label = nearest ? `Near ${streetPart(shortAddress(nearest.en))}` : "Spot on the map";
+
+  const factSite = (): FactSite => ({
+    label,
+    where: `${site.lat!.toFixed(5)}, ${site.lon!.toFixed(5)}`,
+    lon: site.lon!,
+    lat: site.lat!,
+    cuisine: site.cuisine,
+  });
+  const radii = { restaurants: site.radius, anchors: site.radius, rent: site.radius };
+  const deps = {
+    units: all,
+    unitById: ctx.unitById,
+    meta,
+    grid,
+    facilities,
+    places: sets,
+    placeIndex,
+    brand,
+    rents: [rent],
+  };
+  const notes = factNotes(deps, radii, false, !brand);
+
+  const onPrint = async () => {
+    if (!has || printing) return;
+    setPrinting(true);
+    try {
+      const r = site.radius * 1.15;
+      const dLat = r / 111_000;
+      const dLon = r / (111_000 * Math.cos((site.lat! * Math.PI) / 180));
+      const image = await captureMap(
+        map,
+        [
+          [site.lon! - dLon, site.lat! - dLat],
+          [site.lon! + dLon, site.lat! + dLat],
+        ],
+        () => hl && map.highlight(hl),
+      );
+      print({
+        title: `Site check: ${label}`,
+        subtitle: [
+          `${site.lat!.toFixed(5)}, ${site.lon!.toFixed(5)}`,
+          `within ${site.radius} m`,
+          site.cuisine ? CUISINE_LABEL[site.cuisine] : "any cuisine",
+          brand ? `my brand ${brandName(brand)}` : "",
+        ]
+          .filter(Boolean)
+          .join(" · "),
+        image,
+        sites: [factSite()],
+        groups: factGroups([factSite()], deps, radii),
+        notes,
+      });
+    } finally {
+      setPrinting(false);
+    }
+  };
+
   return (
-    <SiteCheck
-      site={site}
-      result={result}
-      grid={grid}
-      typical={typical}
-      typicalWhere={district ? meta?.district_names?.[district] ?? null : null}
-      district={meta?.heat.district ?? null}
-      counts={cuisineCounts}
-      priceBands={meta?.price_bands ?? []}
-      onChange={setSite}
-      onOpen={(u) => ctx.openUnit(u.id)}
-      saved={!!key && ctx.shortlist.has(key)}
-      onSave={() => {
-        if (site.lon == null || site.lat == null) return;
-        ctx.shortlist.add({
-          key,
-          kind: "spot",
-          lon: site.lon,
-          lat: site.lat,
-          label: nearest ? `Near ${shortAddress(nearest.en).replace(/^[^,]*\/F,\s*/i, "")}` : "Spot on the map",
-          cuisine: site.cuisine || undefined,
-          radius: site.radius,
-        });
-      }}
-    />
+    <>
+      <SiteCheck
+        site={site}
+        result={result}
+        turn={turn}
+        mtr={mtr}
+        typical={typical}
+        typicalWhere={district ? meta?.district_names?.[district] ?? null : null}
+        counts={cuisineCounts}
+        priceBands={meta?.price_bands ?? []}
+        onChange={setSite}
+        onOpen={(u: UnitProps) => ctx.openUnit(u.id)}
+        saved={!!key && ctx.shortlist.has(key)}
+        onSave={() => {
+          if (!has) return;
+          ctx.shortlist.add({ key, kind: "spot", lon: site.lon!, lat: site.lat!, label, cuisine: site.cuisine || undefined, radius: site.radius });
+        }}
+        printing={printing}
+        onPrint={onPrint}
+        notes={notes}
+        extra={
+          result &&
+          has && (
+            <>
+              <MyBrandGroup brands={brands} brand={brand} net={net} onPick={setMine} onOpen={(id) => ctx.openUnit(id)} />
+              <ChainsGroup sur={result} brands={brands} onBrand={(k) => ctx.openTool("brands", { brand: k })} />
+              <PlacesGroup
+                lon={site.lon!}
+                lat={site.lat!}
+                radius={site.radius}
+                dark={ctx.dark}
+                index={placeIndex}
+                sets={sets}
+                open={openPlace}
+                onOpen={(k) => {
+                  if (k === "food_shop") setFoodAsked(true);
+                  setOpenPlace(k);
+                }}
+                onFly={(lon, lat) => map.flyTo(lon, lat, { zoom: 17.5 })}
+              />
+              <RentGroup rent={rent} radius={site.radius} />
+            </>
+          )
+        }
+      />
+      {page}
+    </>
   );
 }
 
 const tool: ToolDef = {
   id: "site",
   title: "Site check",
-  summary: "What is around a spot: competitors, prices, turnover, transport",
+  summary: "What is around a spot: competitors, chains, rent, my own branches",
   icon: "M10 3.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM10 8a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM10 1.5v3M10 15.5v3M1.5 10h3M15.5 10h3",
   Component: SiteTool,
 };

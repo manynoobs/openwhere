@@ -1,22 +1,8 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { CUISINES, CUISINE_LABEL, type UnitProps } from "../../types";
-import type { HeatGrid } from "../../data";
-import { heatAt } from "../../data";
-import { placePath } from "../../places";
 import { Icon } from "../../components/Icon";
 import { PinMark } from "../../components/PinMark";
-
-export const PLACE_KINDS = ["mtr", "transit", "hotel", "school", "mall", "landmark", "hospital", "pharmacy"] as const;
-export type PlaceKind = (typeof PLACE_KINDS)[number];
-
-export interface Place {
-  k: PlaceKind;
-  en: string;
-  tc: string;
-  st?: string;
-  lon: number;
-  lat: number;
-}
+import { fmtDist, fmtPct, type Exit, type Surroundings, type Turnover } from "./metrics";
 
 export interface SiteState {
   lon: number | null;
@@ -25,61 +11,35 @@ export interface SiteState {
   cuisine: string; // "" = any cuisine
 }
 
-export interface SiteResult {
-  inside: (UnitProps & { dist: number })[]; // units listed now within the radius, nearest first
-  comp: (UnitProps & { dist: number })[]; // same cuisine, within the radius
-  prev: number; // previously licensed, none listed now
-  general: number;
-  light: number;
-  places: Record<PlaceKind, number>;
-  mtr: (Place & { dist: number }) | null;
-}
-
 interface Props {
   site: SiteState;
-  result: SiteResult | null;
-  grid: HeatGrid | null;
+  result: Surroundings | null;
+  turn: Turnover | null;
+  mtr: Exit | null;
   /** the same count around a typical restaurant in the district, to read this spot against */
   typical: number | null;
   /** the district the typical restaurant is taken from */
   typicalWhere: string | null;
-  /** Hong Kong's own share of new shops lasting three years */
-  district: number | null;
   counts: Record<string, number>;
   priceBands: string[];
   onChange: (s: SiteState) => void;
   onOpen: (u: UnitProps) => void;
-  /** save this spot to the shortlist; null when there is no spot yet */
   saved: boolean;
   onSave: () => void;
-}
-
-const PLACE_WORD: Partial<Record<PlaceKind, [string, string]>> & Record<"hotel" | "school" | "mall" | "landmark" | "transit" | "pharmacy", [string, string]> = {
-  hotel: ["hotel", "hotels"],
-  school: ["school", "schools"],
-  mall: ["mall", "malls"],
-  landmark: ["landmark", "landmarks"],
-  transit: ["station", "stations"],
-  pharmacy: ["pharmacy", "pharmacies"],
-};
-
-const metres = (m: number) => (m < 1000 ? `${Math.round(m / 5) * 5} m` : `${(m / 1000).toFixed(1)} km`);
-
-function PlaceIcon({ k }: { k: PlaceKind }) {
-  return (
-    <svg width={16} height={16} viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d={placePath(k)} />
-    </svg>
-  );
+  printing: boolean;
+  onPrint: () => void;
+  /** the chain groups, after the headline */
+  extra: ReactNode;
+  /** sources and definitions, in "How this is counted" */
+  notes: string[];
 }
 
 const SHORT = 4; // rows shown before "Show all"
 
-export function SiteCheck({ site, result, grid, typical, typicalWhere, district, counts, priceBands, onChange, onOpen, saved, onSave }: Props) {
+export function SiteCheck({ site, result, turn, mtr, typical, typicalWhere, counts, priceBands, onChange, onOpen, saved, onSave, printing, onPrint, extra, notes }: Props) {
   const [showAll, setShowAll] = useState(false);
   const list = result ? (site.cuisine ? result.comp : result.inside) : [];
   const label = site.cuisine ? CUISINE_LABEL[site.cuisine] : "";
-  const life = grid && site.lon != null && site.lat != null ? heatAt(grid, site.lon, site.lat) : null;
   return (
     <section className="sitecard" aria-label="Site check">
       <div className="site-controls">
@@ -130,14 +90,17 @@ export function SiteCheck({ site, result, grid, typical, typicalWhere, district,
             </span>
           </div>
 
-          <div className="actions">
+          {typical != null && <Benchmark n={list.length} typical={typical} where={typicalWhere ?? "this district"} radius={site.radius} what={label ? `${label} shops` : "restaurants"} />}
+
+          <div className="actions sx-actions">
             <button className="btn" onClick={onSave} disabled={saved} aria-pressed={saved}>
               <Icon name="bookmark" size={16} />
               {saved ? "Saved to shortlist" : "Save to shortlist"}
             </button>
+            <button className="btn" onClick={onPrint} disabled={printing} aria-busy={printing}>
+              {printing ? "Preparing…" : "Print this check"}
+            </button>
           </div>
-
-          {typical != null && <Benchmark n={list.length} typical={typical} where={typicalWhere ?? "this district"} radius={site.radius} what={label ? `${label} shops` : "restaurants"} />}
 
           {list.length > 0 && (
             <ul className="site-list">
@@ -149,7 +112,7 @@ export function SiteCheck({ site, result, grid, typical, typicalWhere, district,
                       {u.s || "Sign not recorded"}
                       <small>{u.pr >= 0 ? priceBands[u.pr] : "No price data"}</small>
                     </span>
-                    <span className="site-dist num">{metres(u.dist)}</span>
+                    <span className="site-dist num">{fmtDist(u.dist)}</span>
                   </button>
                 </li>
               ))}
@@ -161,8 +124,6 @@ export function SiteCheck({ site, result, grid, typical, typicalWhere, district,
             </button>
           )}
 
-          <Prices shops={list} bands={priceBands} cuisine={label} />
-
           <dl className="site-stats num">
             {site.cuisine && (
               <div>
@@ -171,10 +132,10 @@ export function SiteCheck({ site, result, grid, typical, typicalWhere, district,
               </div>
             )}
             <div>
-              <dt>New shops here lasting 3 years</dt>
+              <dt>No longer listed within three years</dt>
               <dd>
-                {life && life.v != null ? `${Math.round(life.v * 100)}%` : "Too few shops"}
-                {life && life.v != null && district != null && <small> · Hong Kong {Math.round(district * 100)}%</small>}
+                {turn && turn.share != null ? fmtPct(turn.share) : "No data"}
+                {turn && turn.share != null && turn.hk != null && <small> · Hong Kong {fmtPct(turn.hk)}</small>}
               </dd>
             </div>
             <div>
@@ -187,30 +148,33 @@ export function SiteCheck({ site, result, grid, typical, typicalWhere, district,
                 {result.general} general · {result.light} light refreshment
               </dd>
             </div>
-            {result.mtr && (
-              <div>
-                <dt>Nearest MTR exit</dt>
-                <dd>
-                  {metres(result.mtr.dist)} <small>{[result.mtr.st, result.mtr.en].filter(Boolean).join(" ")}</small>
-                </dd>
-              </div>
-            )}
+            <div>
+              <dt>Nearest MTR exit</dt>
+              <dd>
+                {mtr ? (
+                  <>
+                    {fmtDist(mtr.dist)} <small>{mtr.name}</small>
+                  </>
+                ) : (
+                  "No data"
+                )}
+              </dd>
+            </div>
           </dl>
 
-          <div className="site-places">
-            {(["hotel", "school", "mall", "landmark", "transit", "pharmacy"] as const).map((k) => (
-              <span key={k} title={k}>
-                <PlaceIcon k={k} />
-                <b className="num">{result.places[k]}</b>
-                {PLACE_WORD[k][result.places[k] === 1 ? 0 : 1]}
-              </span>
-            ))}
-          </div>
+          <Prices shops={list} bands={priceBands} cuisine={label} />
 
-          <p className="fine">
-            Price and cuisine from OpenRice where a listing matched; otherwise cuisine is guessed from the shop’s name. Distances
-            are straight-line. Places from the Lands Department’s iGeoCom; pharmacies and medicine shops from the Drug Office register.
-          </p>
+          {extra}
+
+          <details className="sx-how">
+            <summary>
+              <Icon name="chevron" size={14} />
+              How this is counted
+            </summary>
+            {notes.map((t) => (
+              <p key={t}>{t}</p>
+            ))}
+          </details>
         </div>
       )}
     </section>
@@ -227,15 +191,18 @@ function Benchmark({ n, typical, where, radius, what }: { n: number; typical: nu
   );
 }
 
-/** What nearby shops charge per person (OpenRice), as one bar per price band. */
+/** What nearby shops charge per person (OpenRice), as one bar per price band, behind a disclosure. */
 function Prices({ shops, bands, cuisine }: { shops: UnitProps[]; bands: string[]; cuisine: string }) {
   if (!shops.length || !bands.length) return null;
   const counts = bands.map((_, i) => shops.filter((u) => u.pr === i).length);
   const known = counts.reduce((a, b) => a + b, 0);
   const max = Math.max(1, ...counts);
   return (
-    <div className="site-prices">
-      <h3>What {cuisine ? `${cuisine} shops` : "they"} charge per person</h3>
+    <details className="site-prices sx-disclose">
+      <summary>
+        <Icon name="chevron" size={14} />
+        What {cuisine ? `${cuisine} shops` : "they"} charge per person
+      </summary>
       {known === 0 ? (
         <p className="fine">No price data for these shops.</p>
       ) : (
@@ -254,6 +221,6 @@ function Prices({ shops, bands, cuisine }: { shops: UnitProps[]; bands: string[]
       <p className="fine num">
         {known} of {shops.length} have a price on OpenRice{shops.length - known ? `; ${shops.length - known} no data` : ""}.
       </p>
-    </div>
+    </details>
   );
 }

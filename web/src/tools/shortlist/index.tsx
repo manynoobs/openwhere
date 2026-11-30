@@ -1,37 +1,207 @@
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "../../components/Icon";
-import type { ToolDef, ToolProps } from "../types";
+import { shortAddress } from "../../components/Search";
+import { dayMonthYear } from "../common";
+import type { FactSite } from "../site/facts";
+import { streetPart } from "../site/metrics";
+import type { ShortlistItem, ToolDef, ToolProps } from "../types";
+import { CompareSheet } from "./CompareSheet";
+import "./shortlist.css";
 
-// Placeholder until the Shortlist tool lands: lists the saved sites from ctx.shortlist.
+// Shortlist: the candidate sites saved on this device, each with a name and a note; two to five of
+// them side by side in Compare. #tool=shortlist&compare=<key>|<key> reopens a comparison.
+
+const MAX = 5;
+const SEP = "|";
+
+const siteParam = (x: ShortlistItem) => `${x.lon.toFixed(5)},${x.lat.toFixed(5)},${x.radius ?? 200}${x.cuisine ? `,${x.cuisine}` : ""}`;
 
 function Shortlist({ ctx }: ToolProps) {
   const { items } = ctx.shortlist;
+  const fromHash = (ctx.params.compare ?? "").split(SEP).filter((k) => items.some((x) => x.key === k));
+  const [sel, setSel] = useState<string[]>(() =>
+    fromHash.length >= 2 ? fromHash : items.length >= 2 && items.length <= MAX ? items.map((x) => x.key) : [],
+  );
+  const [comparing, setComparing] = useState(fromHash.length >= 2);
+  const compareBtn = useRef<HTMLButtonElement>(null);
+  const chosen = items.filter((x) => sel.includes(x.key));
+  const number = (key: string) => items.findIndex((x) => x.key === key) + 1;
+
+  // a removed site leaves the selection
+  useEffect(() => {
+    setSel((s) => s.filter((k) => items.some((x) => x.key === k)));
+  }, [items]);
+
+  // the address bar holds an open comparison
+  useEffect(() => {
+    const want = comparing ? chosen.map((x) => x.key).join(SEP) : "";
+    if ((ctx.params.compare ?? "") !== want) ctx.setParams(want ? { compare: want } : {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [comparing, chosen.map((x) => x.key).join(SEP)]);
+  useEffect(() => {
+    if (comparing && chosen.length < 2) setComparing(false);
+  }, [comparing, chosen.length]);
+
+  // the saved sites on the map, numbered as in the list
+  const fc = useMemo<GeoJSON.FeatureCollection>(
+    () => ({
+      type: "FeatureCollection",
+      features: items.map((x, i) => ({ type: "Feature", properties: { n: String(i + 1) }, geometry: { type: "Point", coordinates: [x.lon, x.lat] } })),
+    }),
+    [items],
+  );
+  useEffect(() => {
+    if (!items.length) return ctx.map.setOverlay("shortlist", null);
+    ctx.map.setOverlay("shortlist", fc, { circle: { radius: 7 }, label: { field: "n", size: 13 } });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fc, ctx.map]);
+  const fitted = useRef(false);
+  useEffect(() => {
+    if (fitted.current || !items.length) return;
+    fitted.current = true;
+    ctx.map.fitBounds(items.map((x) => [x.lon, x.lat] as [number, number]), { maxZoom: 16 });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [items.length]);
+
   if (!items.length)
-    return <p className="tool-note">Nothing saved yet. Use Save to shortlist on a shop’s card or in Site check.</p>;
+    return (
+      <div className="sl-empty">
+        <p className="tool-note">Nothing saved yet. Check a spot on the map, then save it here to compare it with others.</p>
+        <button className="btn primary" onClick={() => ctx.openTool("site")}>
+          <Icon name="target" size={16} />
+          Start a site check
+        </button>
+      </div>
+    );
+
+  const sites: FactSite[] = chosen.map((x) => {
+    const u = x.unitId != null ? ctx.unitById.get(x.unitId) : undefined;
+    return {
+      label: x.label,
+      where: u ? streetPart(shortAddress(u.en)) : `${x.lat.toFixed(5)}, ${x.lon.toFixed(5)}`,
+      lon: x.lon,
+      lat: x.lat,
+      cuisine: x.cuisine ?? (u?.cu && u.cu !== "unknown" ? u.cu : ""),
+      unitId: x.unitId,
+      note: x.note || undefined,
+      n: number(x.key),
+    };
+  });
+
   return (
-    <ul className="tool-list">
-      {items.map((x) => (
-        <li key={x.key}>
-          <button
-            onClick={() => (x.unitId != null ? ctx.openUnit(x.unitId) : ctx.openTool("site", { site: `${x.lon.toFixed(5)},${x.lat.toFixed(5)},${x.radius ?? 200}${x.cuisine ? `,${x.cuisine}` : ""}` }))}
-          >
-            <span>
-              {x.label}
-              <small>{x.kind === "unit" ? "Shopfront" : `Spot, ${x.radius ?? 200} m`}</small>
-            </span>
+    <>
+      <div className="sl-bar">
+        <p className="sl-count num">
+          {items.length} {items.length === 1 ? "site" : "sites"}, saved on this device.
+          <br />
+          {sel.length < 2 ? "Select two to five to compare." : `${sel.length} selected to compare.`}
+        </p>
+        <button ref={compareBtn} className="btn primary" disabled={sel.length < 2} onClick={() => setComparing(true)}>
+          <Icon name="compare" size={16} />
+          Compare
+        </button>
+      </div>
+      <ul className="sl-list">
+        {items.map((x, i) => (
+          <Row
+            key={x.key}
+            ctx={ctx}
+            item={x}
+            n={i + 1}
+            checked={sel.includes(x.key)}
+            canCheck={sel.includes(x.key) || sel.length < MAX}
+            onCheck={(on) => setSel((s) => (on ? [...s, x.key] : s.filter((k) => k !== x.key)))}
+          />
+        ))}
+      </ul>
+      {comparing && chosen.length >= 2 && (
+        <CompareSheet
+          ctx={ctx}
+          sites={sites}
+          numbers={sites.map((s) => s.n!)}
+          onClose={() => {
+            setComparing(false);
+            compareBtn.current?.focus({ preventScroll: true });
+          }}
+        />
+      )}
+    </>
+  );
+}
+
+function Row({ ctx, item, n, checked, canCheck, onCheck }: { ctx: ToolProps["ctx"]; item: ShortlistItem; n: number; checked: boolean; canCheck: boolean; onCheck: (on: boolean) => void }) {
+  const [name, setName] = useState(item.label);
+  const [note, setNote] = useState(item.note ?? "");
+  useEffect(() => setName(item.label), [item.label]);
+  useEffect(() => setNote(item.note ?? ""), [item.note]);
+  const commitName = () => {
+    const v = name.trim();
+    if (!v) return setName(item.label);
+    if (v !== item.label) ctx.shortlist.update(item.key, { label: v });
+  };
+  const commitNote = () => {
+    const v = note.trim();
+    if (v !== (item.note ?? "")) ctx.shortlist.update(item.key, { note: v });
+  };
+  const show = () => ctx.map.flyTo(item.lon, item.lat, { zoom: 17 });
+  const open = () => (item.unitId != null ? ctx.openUnit(item.unitId) : ctx.openTool("site", { site: siteParam(item) }));
+  return (
+    <li className={`sl-item${checked ? " on" : ""}`}>
+      <label className="sl-check" title={canCheck ? "Select to compare" : "Up to five sites can be compared"}>
+        <input type="checkbox" checked={checked} disabled={!canCheck} onChange={(e) => onCheck(e.target.checked)} aria-label={`Compare ${item.label}`} />
+        <span aria-hidden="true" />
+      </label>
+      <div className="sl-main">
+        <div className="sl-top">
+          <span className="sl-n num" aria-hidden="true">
+            {n}
+          </span>
+          <input
+            className="sl-name"
+            value={name}
+            aria-label="Site name"
+            onChange={(e) => setName(e.target.value)}
+            onBlur={commitName}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") e.currentTarget.blur();
+              if (e.key === "Escape") (setName(item.label), e.currentTarget.blur());
+            }}
+          />
+          <button className="sl-icon" onClick={show} aria-label={`Show ${item.label} on the map`} title="Show on the map">
+            <Icon name="places" size={16} />
           </button>
-          <button className="unpin" aria-label={`Remove ${x.label}`} onClick={() => ctx.shortlist.remove(x.key)}>
+          <button className="sl-icon" onClick={() => ctx.shortlist.remove(item.key)} aria-label={`Remove ${item.label}`} title="Remove">
             <Icon name="close" size={14} />
           </button>
-        </li>
-      ))}
-    </ul>
+        </div>
+        <textarea
+          className="sl-note"
+          rows={1}
+          value={note}
+          placeholder="Add a note"
+          aria-label={`Note for ${item.label}`}
+          onChange={(e) => setNote(e.target.value)}
+          onBlur={commitNote}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !e.shiftKey) (e.preventDefault(), e.currentTarget.blur());
+            if (e.key === "Escape") (setNote(item.note ?? ""), e.currentTarget.blur());
+          }}
+        />
+        <p className="sl-meta num">
+          {item.kind === "unit" ? "Shopfront" : `Spot, ${item.radius ?? 200} m`} · saved {dayMonthYear(item.added.slice(0, 10))} ·{" "}
+          <button className="linkbtn" onClick={open}>
+            {item.kind === "unit" ? "Open shop" : "Open in Site check"}
+          </button>
+        </p>
+      </div>
+    </li>
   );
 }
 
 const tool: ToolDef = {
   id: "shortlist",
   title: "Shortlist",
-  summary: "Saved candidate sites side by side",
+  summary: "Saved candidate sites side by side, to print or export",
   icon: "M6 3.5h8a1 1 0 0 1 1 1v12l-5-3.2-5 3.2v-12a1 1 0 0 1 1-1z",
   Component: Shortlist,
 };

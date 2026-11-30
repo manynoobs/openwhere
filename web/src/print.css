@@ -1,0 +1,47 @@
+/* The printed page for Site check and the Shortlist compare (tools/site/print.tsx).
+   On screen the page is never shown; in print it is the only thing shown, in black on white whatever
+   the app's appearance. */
+
+#ow-print { display: none; }
+
+@media print {
+  @page { size: A4 portrait; margin: 14mm 13mm 16mm; }
+
+  /* only while a print page is mounted, so the browser's own Print still prints the app as it is */
+  html:has(> body > #ow-print), body:has(> #ow-print) {
+    height: auto !important; overflow: visible !important; background: #fff !important; color: #000 !important;
+  }
+  body:has(> #ow-print) > *:not(#ow-print) { display: none !important; }
+
+  #ow-print {
+    display: block; color: #000; background: #fff;
+    font: 9.5pt/1.35 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", "PingFang HK", "Noto Sans HK", "Microsoft JhengHei", sans-serif;
+    font-variant-numeric: tabular-nums;
+    -webkit-print-color-adjust: exact; print-color-adjust: exact;
+  }
+  #ow-print * { color: #000; background: transparent; box-shadow: none; }
+
+  .pr-head { display: flex; justify-content: space-between; align-items: baseline; font-size: 9pt; padding-bottom: 3mm; border-bottom: 0.5pt solid #000; }
+  .pr-brand { font-size: 11pt; letter-spacing: -0.01em; }
+  .pr-brand b { font-weight: 700; }
+  #ow-print h1 { font-size: 16pt; font-weight: 600; letter-spacing: -0.015em; margin: 5mm 0 1mm; line-height: 1.2; }
+  .pr-sub { margin: 0 0 4mm; font-size: 9.5pt; color: #333 !important; }
+  .pr-map { display: block; width: 100%; height: auto; border: 0.5pt solid #999; margin: 0 0 5mm; }
+
+  .pr-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+  .pr-table th, .pr-table td { text-align: left; vertical-align: top; padding: 1.4mm 2mm 1.4mm 0; border-bottom: 0.4pt solid #bbb; font-weight: 400; }
+  .pr-table tbody > tr > th { width: 42%; color: #333 !important; }
+  .pr-table.multi tbody > tr > th { width: 26%; }
+  .pr-table td { font-weight: 600; }
+  .pr-table td.none { font-weight: 400; color: #555 !important; }
+  .pr-table small { display: block; font-size: 7.5pt; font-weight: 400; color: #444 !important; margin-top: 0.4mm; }
+  .pr-table thead th { font-weight: 600; border-bottom: 0.8pt solid #000; padding-bottom: 2mm; vertical-align: bottom; }
+  .pr-table thead small { font-weight: 400; }
+  .pr-note { font-style: italic; }
+  .pr-n { display: inline-block; min-width: 4.2mm; height: 4.2mm; line-height: 4.2mm; border-radius: 50%; border: 0.6pt solid #000; text-align: center; font-size: 7pt; margin-right: 1mm; }
+  .pr-group th { font-weight: 600 !important; color: #000 !important; padding-top: 3.5mm !important; border-bottom: 0.8pt solid #000 !important; }
+  .pr-table tbody { break-inside: avoid; }
+
+  .pr-notes { margin-top: 5mm; font-size: 7.5pt; color: #333 !important; }
+  .pr-notes p { margin: 0 0 1.2mm; }
+}

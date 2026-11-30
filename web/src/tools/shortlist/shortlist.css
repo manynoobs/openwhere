@@ -1,0 +1,109 @@
+/* Shortlist: the saved sites, and the Compare sheet (a portal over the whole app). */
+
+.sl-empty { display: grid; justify-items: start; gap: 8px; }
+.sl-intro { margin: 4px 0 8px; color: var(--ink-3); font-size: 12.5px; }
+
+.sl-list { list-style: none; margin: 0; padding: 0; }
+.sl-item { display: grid; grid-template-columns: 22px 1fr; gap: 10px; padding: 10px 0; border-top: 0.5px solid var(--line); }
+.sl-item:first-child { border-top: 0; }
+
+/* a round check, ink when on */
+.sl-check { position: relative; width: 22px; height: 22px; margin-top: 5px; cursor: pointer; }
+.sl-check input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: inherit; }
+.sl-check span {
+  position: absolute; inset: 0; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--line-strong);
+  transition: background-color 200ms var(--ease), box-shadow 200ms var(--ease), scale 200ms var(--ease);
+}
+.sl-check input:checked + span { background: var(--ink); box-shadow: none; }
+.sl-check input:checked + span::after {
+  content: ""; position: absolute; left: 7.5px; top: 4px; width: 5px; height: 10px; rotate: 45deg;
+  border: solid var(--glass-solid); border-width: 0 2px 2px 0;
+}
+.sl-check input:disabled + span { opacity: 0.4; }
+.sl-check input:disabled { cursor: default; }
+.sl-check:active input:not(:disabled) + span { scale: 0.9; transition-duration: 0ms; }
+.sl-check input:focus-visible + span { outline: 3px solid var(--focus); outline-offset: 1px; }
+
+.sl-main { min-width: 0; }
+.sl-top { display: flex; align-items: center; gap: 6px; }
+.sl-n {
+  flex: none; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--ink); color: var(--glass-solid); font-size: 11.5px; font-weight: 600;
+}
+.sl-name, .sl-note {
+  flex: 1; min-width: 0; border: 0; background: transparent; color: var(--ink); font: inherit; border-radius: 7px; padding: 4px 6px; margin: 0;
+  transition: background-color 200ms var(--ease);
+}
+.sl-name { font-size: 14px; font-weight: 600; text-overflow: ellipsis; }
+.sl-name:hover, .sl-note:hover { background: var(--fill); }
+.sl-name:focus, .sl-note:focus { background: var(--fill); outline: none; }
+.sl-name:focus-visible, .sl-note:focus-visible { outline: 3px solid var(--focus); outline-offset: 1px; }
+.sl-note {
+  display: block; width: calc(100% - 58px); margin: 2px 0 0 26px; font-size: 13px; color: var(--ink-2); resize: none;
+  field-sizing: content; min-height: 26px; line-height: 1.35;
+}
+.sl-note::placeholder { color: var(--ink-3); }
+.sl-icon { flex: none; width: 28px; height: 28px; border-radius: 50%; border: 0; background: transparent; color: var(--ink-3); display: grid; place-items: center; padding: 0; }
+.sl-icon:hover { background: var(--fill); color: var(--ink); }
+.sl-meta { margin: 2px 0 0 32px; font-size: 12px; color: var(--ink-3); }
+.sl-meta .linkbtn { font-size: 12px; font-weight: 500; color: var(--ink-2); padding: 0; }
+
+.sl-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 4px 0 6px; padding-bottom: 10px; border-bottom: 0.5px solid var(--line); }
+.sl-count { margin: 0; font-size: 12.5px; color: var(--ink-3); line-height: 1.45; }
+.sl-bar .btn { flex: none; }
+
+/* ---------- Compare ---------- */
+.cs-root { position: fixed; inset: 0; z-index: 40; pointer-events: none; }
+.cs-scrim { position: absolute; inset: 0; background: rgba(10, 12, 16, 0.22); pointer-events: auto; opacity: 0; }
+:root[data-theme="dark"] .cs-scrim { background: rgba(0, 0, 0, 0.42); }
+.cs-sheet {
+  position: absolute; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  max-width: 1280px; margin: 0 auto; max-height: min(86vh, 820px);
+  display: flex; flex-direction: column; pointer-events: auto; will-change: transform;
+  background: var(--glass-solid);
+}
+.cs-sheet.glass { background: var(--glass-solid); }
+.cs-head { display: flex; align-items: center; gap: 8px; padding: 12px 12px 12px 20px; border-bottom: 0.5px solid var(--line); flex: none; }
+.cs-head h2 { margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -0.015em; outline: none; }
+.cs-head h2:focus-visible { outline: none; }
+.cs-spacer { flex: 1; }
+.cs-head .close { margin-left: 4px; }
+.cs-body { overflow: auto; overscroll-behavior: contain; padding: 0 20px 18px; flex: 1; min-height: 0; }
+
+.cs-table { border-collapse: separate; border-spacing: 0; min-width: 100%; font-size: 13.5px; }
+.cs-table th, .cs-table td { text-align: left; vertical-align: top; padding: 9px 16px 9px 0; border-bottom: 0.5px solid var(--line); }
+.cs-table td { min-width: 168px; font-weight: 600; color: var(--ink); }
+.cs-table td small { display: block; font-weight: 400; font-size: 12px; color: var(--ink-3); margin-top: 2px; line-height: 1.35; }
+.cs-table td.none { color: var(--ink-3); font-weight: 450; }
+.cs-table tbody th[scope="row"] { font-weight: 400; color: var(--ink-2); width: 250px; min-width: 210px; }
+/* the row labels stay put while the sites scroll sideways */
+.cs-table tbody th[scope="row"], .cs-corner { position: sticky; left: 0; z-index: 1; background: var(--glass-solid); box-shadow: -20px 0 0 var(--glass-solid); }
+.cs-table thead th {
+  position: sticky; top: 0; z-index: 2; background: var(--glass-solid); padding-top: 14px; padding-bottom: 10px;
+  border-bottom: 0.5px solid var(--line-strong); font-weight: 400;
+}
+.cs-table thead .cs-corner { z-index: 3; }
+.cs-site b { display: block; font-size: 14px; font-weight: 600; line-height: 1.3; margin-top: 6px; }
+.cs-site small { display: block; font-size: 12px; color: var(--ink-3); margin-top: 2px; line-height: 1.35; }
+.cs-site .cs-note { color: var(--ink-2); }
+.cs-n {
+  display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%;
+  background: var(--ink); color: var(--glass-solid); font-size: 11.5px; font-weight: 600;
+}
+.cs-group th { padding: 18px 0 6px; border-bottom: 0.5px solid var(--line-strong); }
+.cs-group th span { position: sticky; left: 0; font-size: 13px; font-weight: 600; color: var(--ink); }
+.cs-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.cs-hint { margin: 14px 0 0; font-size: 12.5px; color: var(--ink-2); }
+.cs-notes { margin-top: 14px; max-width: 760px; }
+.cs-notes p { margin: 0 0 6px; font-size: 12px; color: var(--ink-3); line-height: 1.45; }
+
+@media (max-width: 720px) {
+  .cs-sheet { left: 0; right: 0; bottom: 0; border-radius: 14px 14px 0 0; border-bottom: 0; max-height: 92vh; padding-bottom: env(safe-area-inset-bottom, 0px); }
+  .cs-head { padding: 10px 10px 10px 16px; flex-wrap: wrap; }
+  .cs-head h2 { font-size: 16px; }
+  .cs-head .btn { height: 32px; padding: 0 12px; font-size: 13px; }
+  .cs-body { padding: 0 16px 16px; }
+  .cs-table { font-size: 13px; }
+  .cs-table tbody th[scope="row"] { width: 140px; min-width: 140px; padding-right: 12px; font-size: 12.5px; }
+  .cs-table td { min-width: 136px; }
+}
