@@ -7,7 +7,9 @@ Updated 2026-11-30. Worktree `/Users/macbook/Desktop/openwhere/app-chains`, bran
 - Interface: sidebar with Home and tools, Explore layers, light/dark, spring motion, phone bottom sheet.
 - Tools: Site check (my brand, chains nearby, shops and services, rent nearby, print), Brands, Areas, New and gone (CSV), Shortlist (compare 2–5 sites, print, CSV).
 - One shared tool vocabulary (`web/src/tools/common.tsx`, `tools.css`); README, PRODUCT.md, DESIGN.md updated.
-- Checked: `npm --prefix web run build` passes; 60 data tests pass; fresh loads verified headless at 1440×900 and 390×844 in light and dark with no page errors and no outside requests.
+- Plans: Free and Teams (`web/public/plans.json`, `web/src/plan.ts`), 13 Teams features, unlocked by an access code.
+- Languages: Traditional Chinese (Hong Kong) and English (`web/src/i18n/`, 716 keys, glossary in `DESIGN.md`); the build fails on hard-coded interface text.
+- Checked: `npm --prefix web run build` passes; 61 data tests pass (`pipeline/tests/test_histories.py` needs `duckdb`, which is not installed here); fresh loads verified headless at 1440×900 and 390×844 in light and dark with no page errors and no outside requests.
 
 ## Not in git (ignored data)
 - Scraper outputs collected 2026-11-30 in `hk-*-scraper/out/` (about 116 MB). `osm.py` and `igeocom.py` need `~/.local/bin/python3.12`.
@@ -19,11 +21,12 @@ Updated 2026-11-30. Worktree `/Users/macbook/Desktop/openwhere/app-chains`, bran
 - Area rent counts overlapping lease sets separately; the fix belongs in `pipeline/rents.py`.
 - Printing the map picture is tested in Chromium only.
 - On a phone, a brand's network is only partly framed when it opens.
-- Interface is English only; there is no sign-in or payment. Free and Teams plans exist (`web/public/plans.json`, `web/src/plan.ts`), unlocked by an access code checked in the browser: a courtesy gate, not protection, since every data file is public.
+- There is no sign-in or payment. The Teams access code is checked in the browser: a courtesy gate, not protection, since every data file is public.
+- The Chinese wording has not been read by a native Hong Kong reader. Labels drawn on the map stay English (the offline glyph files are Latin-only).
 
 ## Next
 1. Push `chains-product` and open a pull request against `main` (needs the user's go-ahead; `main` has diverged locally in `app/`).
 2. Merge the uncommitted work sitting in `app/` (footfall model, for-rent listings, budget sheet).
-3. Chinese interface; accounts, plans and payment; store locators for the under-counted chains.
+3. Accounts and payment behind the plans; store locators for the under-counted chains; Chinese map labels.
 
 Dev server: launch config `chains` in `/Users/macbook/Desktop/openwhere/.claude/launch.json` (port 5183).

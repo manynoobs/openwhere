@@ -13,7 +13,7 @@ Branch `chains-product`, worktree `/Users/macbook/Desktop/openwhere/app-chains`.
 - No scores, grades, predictions or advice. Tools *screen* and *compare* on stated facts ("areas with 40+ restaurants and no branch of this brand within 500 m"), and every number names its source and date.
 - Unknown is shown as unknown ("No data"), never as zero.
 - The app is a static site that makes no network requests beyond its own files.
-- Interface text is English, plain and short; shop names and addresses are shown in Chinese and English.
+- Interface text is in Traditional Chinese (Hong Kong) and English, plain and short, switched from the control beside Appearance; every string lives in `web/src/i18n/` and the glossary is in `DESIGN.md`. Shop names and addresses are shown in Chinese and English.
 - Follow DESIGN.md tokens. Colour is reserved for data. No gradients, glows, emoji, badges like "New", uppercase tracked labels, or decorative icons.
 
 ## Interface structure
