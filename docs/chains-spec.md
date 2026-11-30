@@ -50,7 +50,8 @@ Existing files keep their shape. New files:
 ```ts
 interface BrandsFile {
   generated: string;              // ISO date
-  min_branches: number;           // a brand needs this many branches ever (3)
+  min_branches: number;           // a brand needs this many branches ever (3), at 3+ different places (one hotel or mall block counts once)
+  hold_months: number;            // a sign missing from fewer than this many latest files is not yet counted as gone (renewal lag; see feed.json)
   brands: Brand[];                // sorted by now desc
 }
 interface Brand {
@@ -60,8 +61,8 @@ interface Brand {
   now: number;                    // branches listed in the latest file
   ever: number;                   // branches since 2016
   opened: number[];               // 11 numbers, 2016..2026: branches first listed that year
-  gone: number[];                 // 11 numbers: branches last listed that year (not counting ones still listed)
-  stay_median_months: number | null; // median listed span of branches no longer listed
+  gone: number[];                 // 11 numbers: branches last listed that year (not counting ones still listed, nor ones last listed within hold_months of the latest file)
+  stay_median_months: number | null; // median listed span of branches no longer listed (those first listed after the first 2016 file, so the span is known)
   // unit id, first listed "YYYY-MM", last listed "YYYY-MM" or null if still listed,
   // and for branches no longer listed the sign listed at that unit now ("" if none)
   branches: [id: number, from: string, to: string | null, next: string][];
@@ -72,17 +73,18 @@ interface Brand {
 ```ts
 interface AreasFile {
   generated: string;
+  hold_months: number;            // as in brands.json
   hk: AreaStats;                  // all Hong Kong, for comparison
   districts: (AreaStats & { code: string })[];   // FEHD district code as in units.geojson `d`
-  stations: (AreaStats & { id: number; lon: number; lat: number; d: string })[]; // units grouped by nearest MTR station (not exit), within 800 m; farther units belong to no station area
+  stations: (AreaStats & { id: number; lon: number; lat: number; d: string })[]; // units grouped by nearest MTR station (not exit), within 800 m; farther units belong to no station area. A unit's station is the station of its nearest exit (units.geojson `mtr`/`mtrx`); lon/lat is the centroid of the station's exits; d is the district most of its units are in; stations with no units are left out
 }
 interface AreaStats {
   en: string; tc: string;
   now: number;                    // restaurants listed now
   street: number;                 // of which street level
-  opened: number[]; gone: number[]; // 11 numbers, 2016..2026, counted on signs
-  gone3: number | null;           // share of signs first listed 2016..(latest-3y) no longer listed three years later; null under 20 signs
-  cu: Record<string, number>;     // cuisine group -> restaurants listed now
+  opened: number[]; gone: number[]; // 11 numbers, 2016..2026, counted on signs (sign histories); signs in the first file are not "opened", gone skips signs within hold_months
+  gone3: number | null;           // share of street-level signs first listed 2016..(latest-3y) no longer listed three years later (the map's shop-lifespan definition); null under 20 signs
+  cu: Record<string, number>;     // cuisine group -> restaurants listed now ("unknown" included)
   pr: number[];                   // count per meta.price_bands index, listed now
   psf: number | null;             // median street-level lease HK$/sq ft a month across units with rent data; null under 5
   chain: number;                  // restaurants listed now that belong to a brand in brands.json
@@ -94,8 +96,14 @@ interface AreaStats {
 ```ts
 interface FeedFile {
   generated: string;
+  // "g" events only for signs missing from at least this many latest files: licences often drop
+  // off the list for a month or two at renewal (meta.renewal_lag), so the newest hold_months - 1
+  // months show no "g" yet. Worked out from meta.renewal_lag: the shortest wait after which under
+  // 5% of such lapses are still running (3 for the 2026-11 data).
+  hold_months: number;
   months: string[];               // the last 24 "YYYY-MM", newest first
-  // month index, "n" first listed or "g" no longer listed, unit id, sign (tc · en as available)
+  // month index, "n" first listed or "g" no longer listed (the month of the first file without it),
+  // unit id, sign (tc · en as available; "" when the records hold only a placeholder)
   events: [m: number, t: "n" | "g", id: number, sign: string][];
 }
 ```
@@ -103,6 +111,8 @@ interface FeedFile {
 ### Added to each feature in `units.geojson`
 - `b`: brand key when the sign listed now (or the last sign) belongs to a brand in `brands.json`, else absent.
 - `st`: station-area id, when within 800 m of a station.
+
+All four are written by `pipeline/derive.py` from the published files alone (no raw archive): `python3 pipeline/derive.py`. `generated` is meta.json's `generated`, so reruns give identical files.
 
 ### `places/<category>.geojson`
 One file per category, loaded when its chip is first switched on. Point features with properties:
