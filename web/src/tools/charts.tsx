@@ -18,15 +18,19 @@ export function SplitBars(p: {
   onSelect?: (i: number) => void;
   height?: number;
   note?: string;
+  /** shorter text under each column (e.g. "’16"); `labels` stays the accessible name */
+  ticks?: string[];
 }) {
   const height = p.height ?? 112;
+  const dense = p.labels.length > 12;
+  const LBL = 15; // room for a value label above and below the bars
   const maxUp = Math.max(1, ...p.up);
   const maxDown = Math.max(0, ...p.down.map((d) => d ?? 0));
   // one scale for both halves, so a bar above and a bar below of the same height mean the same count
-  const scale = (height - 4) / (maxUp + Math.max(maxDown, maxUp * 0.25));
-  const upH = Math.round(maxUp * scale) + 2;
+  const downRoom = Math.max(maxDown, maxUp * 0.25);
+  const scale = (height - 2 * LBL) / (maxUp + downRoom);
+  const upH = Math.round(maxUp * scale) + LBL;
   const downH = height - upH;
-  const dense = p.labels.length > 12;
   // label every column when few, else every third and the ends
   const showTick = (i: number) => !dense || i === 0 || i === p.labels.length - 1 || i % 3 === 0;
   const summary =
@@ -48,14 +52,14 @@ export function SplitBars(p: {
           const body = (
             <>
               <span className="ch-up">
-                {showVal && <span className="ch-val num">{fmt(u)}</span>}
+                {showVal && <span className="ch-val num">{u ? fmt(u) : ""}</span>}
                 <span className="ch-bar up" style={{ height: u ? Math.max(2, u * scale) : 0 }} />
               </span>
               <span className="ch-down">
                 {d != null && <span className="ch-bar down" style={{ height: d ? Math.max(2, d * scale) : 0 }} />}
-                {showVal && d != null && <span className="ch-val num">{fmt(d)}</span>}
+                {showVal && d != null && <span className="ch-val num">{d ? fmt(d) : ""}</span>}
               </span>
-              <span className="ch-tick num">{showTick(i) || sel ? label : ""}</span>
+              <span className="ch-tick num">{showTick(i) || sel ? p.ticks?.[i] ?? label : ""}</span>
             </>
           );
           const aria = `${label}: ${fmt(u)} ${p.upLabel.toLowerCase()}, ${d == null ? "no longer listed not counted yet" : `${fmt(d)} ${p.downLabel.toLowerCase()}`}`;

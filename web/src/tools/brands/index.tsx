@@ -1,52 +1,78 @@
-import { useEffect } from "react";
-import { DataNote, dayMonthYear, useToolData } from "../common";
+import { useEffect, useMemo, useState } from "react";
+import { DataNote, useToolData } from "../common";
 import type { ToolDef, ToolProps } from "../types";
+import { BrandView } from "./BrandView";
+import { buildIndex, type AreasFile, type BrandsFile } from "./model";
+import { BrandRow, BrandSearch } from "./Picker";
+import "./brands.css";
 
-// Placeholder until the Brands tool lands: reads brands.json (docs/chains-spec.md) if it is there.
-
-interface BrandsFile {
-  generated: string;
-  min_branches: number;
-  brands: { k: string; en: string; tc: string; now: number; ever: number; branches: [number, string, string | null, string][] }[];
-}
+// Brands: where a chain is, how its network moved since 2016, and where it is not.
+// Address bar: #tool=brands&brand=<key>[&area=d:<code>|s:<id>][&seg=gone][&vs=<key>][&show=notin|compare][&min=100][&also=<key>]
 
 function Brands({ ctx }: ToolProps) {
   const state = useToolData<BrandsFile>(ctx, "brands.json");
-  const pick = ctx.params.brand ?? "";
-  const brand = state.status === "ready" ? state.data.brands.find((b) => b.k === pick) : undefined;
+  const areas = useToolData<AreasFile>(ctx, "areas.json");
+  const [query, setQuery] = useState("");
+  const data = state.status === "ready" ? state.data : null;
+  const ix = useMemo(() => (data ? buildIndex(data.brands) : null), [data]);
+  const byKey = useMemo(() => new Map((data?.brands ?? []).map((b) => [b.k, b])), [data]);
+  const brand = ctx.params.brand ? byKey.get(ctx.params.brand) : undefined;
 
-  // a chosen brand: branches listed now as pins, branches no longer listed as rings
+  // nothing chosen: the map shows every shop as usual
   useEffect(() => {
-    if (!brand) return ctx.map.highlight(null);
-    const now = brand.branches.filter((b) => b[2] == null).map((b) => b[0]);
-    const gone = brand.branches.filter((b) => b[2] != null).map((b) => b[0]);
-    ctx.map.highlight({ primary: now, secondary: gone });
-    const pts = brand.branches.map((b) => ctx.unitById.get(b[0])).filter((u) => u?.lon != null).map((u) => [u!.lon!, u!.lat!] as [number, number]);
-    ctx.map.fitBounds(pts);
+    if (!brand) {
+      ctx.map.highlight(null);
+      ctx.map.setOverlay("brands-vs", null);
+      ctx.map.setOverlay("brands-notin", null);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [brand]);
 
-  if (state.status !== "ready") return <DataNote state={state} missing="Brand data has not been built yet." />;
-  const { data } = state;
+  if (!data || !ix) return <DataNote state={state} missing="Brand data has not been built yet." />;
+
+  const open = (k: string) => {
+    setQuery("");
+    ctx.setParams({ brand: k });
+    ctx.setSheet("half");
+  };
+
   return (
-    <>
-      <p className="tool-note">
-        {data.brands.length.toLocaleString()} brands with {data.min_branches} or more branches, from records up to {dayMonthYear(data.generated)}.
-      </p>
-      <ul className="tool-list">
-        {data.brands.slice(0, 12).map((b) => (
+    <div className="br">
+      <BrandSearch
+        ix={ix}
+        query={query}
+        onQuery={setQuery}
+        onPick={(b) => open(b.k)}
+        placeholder="Brand name, English or Chinese"
+        label="Find a brand"
+      />
+      {query.trim() ? null : brand ? (
+        <BrandView key={brand.k} ctx={ctx} file={data} brand={brand} byKey={byKey} ix={ix} areas={areas.status === "ready" ? areas.data : null} />
+      ) : ctx.params.brand ? (
+        <p className="tool-note">No brand “{ctx.params.brand}” in the current data.</p>
+      ) : (
+        <Start file={data} onPick={open} />
+      )}
+    </div>
+  );
+}
+
+function Start({ file, onPick }: { file: BrandsFile; onPick: (k: string) => void }) {
+  return (
+    <section className="br-start">
+      <h3 className="br-h">Most branches listed now</h3>
+      <ul className="br-rows">
+        {file.brands.slice(0, 12).map((b) => (
           <li key={b.k}>
-            <button aria-pressed={b.k === pick} onClick={() => ctx.setParams(b.k === pick ? {} : { brand: b.k })}>
-              <span>
-                {b.tc || b.en}
-                {b.tc && b.en && <small>{b.en}</small>}
-              </span>
-              <span className="num">{b.now} now</span>
-            </button>
+            <BrandRow b={b} onPick={() => onPick(b.k)} />
           </li>
         ))}
       </ul>
-    </>
+      <p className="br-fine">
+        {file.brands.length.toLocaleString("en-GB")} brands with {file.min_branches} or more branches since 2016, grouped by the
+        name on the licence. Small groups can be unrelated shops sharing a name.
+      </p>
+    </section>
   );
 }
 
