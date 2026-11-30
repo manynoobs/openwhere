@@ -10,3 +10,4 @@
 
 .fd-export { align-items: center; }
 .fd-export .t-note { margin: 0; }
+.fd-filters + .t-locked { margin-top: 12px; }

@@ -20,6 +20,8 @@ import { TOOLS, toolById } from "./tools";
 import type { SheetDetent, ToolContext } from "./tools/types";
 import { brandName, type AreasFile, type BrandsFile } from "./tools/files";
 import { unitKey, useShortlist } from "./shortlist";
+import { openTeams, usePlan } from "./plan";
+import { TeamsSheet } from "./components/TeamsSheet";
 import { useAppearance } from "./theme";
 import { CUISINE_LABEL, DEFAULT_FILTERS, normName, YEARS, type Filters, type Meta, type UnitProps } from "./types";
 
@@ -175,7 +177,8 @@ export default function App() {
   const [placesOn, setPlacesOn] = useState<Set<string>>(new Set());
   const [placeData, setPlaceData] = useState<Record<string, PlaceCollection>>({});
   const [loadingPlaces, setLoadingPlaces] = useState<Set<string>>(new Set());
-  const shortlist = useShortlist();
+  const plan = usePlan();
+  const shortlist = useShortlist(plan.shortlistLimit);
 
   // live layout numbers the map reads when it flies (refs: they change every frame while sheets move)
   const narrowRef = useRef(narrow);
@@ -546,6 +549,9 @@ export default function App() {
       dark={dark}
       tools={TOOLS}
       onTool={(id) => openTool(id)}
+      plan={plan.plan}
+      onTeams={() => openTeams()}
+      onLock={plan.lock}
     />
   );
 
@@ -607,6 +613,7 @@ export default function App() {
         meta={meta}
         appearance={appearance}
         setAppearance={setAppearance}
+        plan={plan.plan}
         toolNote={toolLit && activeTool ? activeTool.title : null}
       />
 
@@ -668,10 +675,12 @@ export default function App() {
             onClose={closeDetail}
             onCheck={(u) => checkSpot(u.lon!, u.lat!, u.cu && u.cu !== "unknown" ? u.cu : "")}
             saved={selected ? shortlist.has(unitKey(selected.id)) : false}
+            saveLocked={!!selected && shortlist.full && !shortlist.has(unitKey(selected.id))}
             onSave={() => {
               if (!selected) return;
               const key = unitKey(selected.id);
               if (shortlist.has(key)) shortlist.remove(key);
+              else if (shortlist.full) openTeams("shortlist.more");
               else
                 shortlist.add({
                   key,
@@ -685,6 +694,8 @@ export default function App() {
           />
         )}
       </DetailShell>
+
+      <TeamsSheet narrow={narrow} />
 
       {hover && !placeHover && !narrow && <Tooltip hover={hover} heat={heat} grid={grid} year={year} priceBands={meta?.price_bands ?? []} />}
       {placeHover && !narrow && (

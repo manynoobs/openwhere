@@ -27,6 +27,10 @@ export interface ShortlistItem {
 export interface ShortlistApi {
   items: ShortlistItem[];
   has(key: string): boolean;
+  /** how many sites the visitor's plan keeps, or null for any number (plan.ts) */
+  limit: number | null;
+  /** at the plan's limit: add() does nothing, and Save offers Teams instead */
+  full: boolean;
   add(item: Omit<ShortlistItem, "added">): void;
   remove(key: string): void;
   update(key: string, patch: Partial<Pick<ShortlistItem, "label" | "note" | "cuisine" | "radius">>): void;

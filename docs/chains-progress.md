@@ -19,7 +19,7 @@ Updated 2026-11-30. Worktree `/Users/macbook/Desktop/openwhere/app-chains`, bran
 - Area rent counts overlapping lease sets separately; the fix belongs in `pipeline/rents.py`.
 - Printing the map picture is tested in Chromium only.
 - On a phone, a brand's network is only partly framed when it opens.
-- Interface is English only; there is no sign-in, payment or plan gating.
+- Interface is English only; there is no sign-in or payment. Free and Teams plans exist (`web/public/plans.json`, `web/src/plan.ts`), unlocked by an access code checked in the browser: a courtesy gate, not protection, since every data file is public.
 
 ## Next
 1. Push `chains-product` and open a pull request against `main` (needs the user's go-ahead; `main` has diverged locally in `app/`).

@@ -24,6 +24,8 @@ It reports what the records show, with the source and date beside every figure. 
 - **New and gone**: signs first listed and no longer listed, month by month for 24 months, filtered by area, cuisine or chains only, exported as CSV.
 - **Shortlist**: sites saved from Site check or a shop's card, kept in the browser, with a name and note each. Compare two to five side by side (surroundings, stability, cost, access, own network, anchors), print the table or export it as CSV.
 
+**Plans.** Everything above is free except the parts site-selection teams use for approval papers, which are marked **Teams** where they sit: in Site check, my brand, chains nearby, shops and services, rent nearby and print; in Brands, where it is not and the comparison with another brand; in Areas, sorting by a figure and the comparison with Hong Kong; in New and gone, the area and chains filters and the CSV; in Shortlist, more than three sites and the Compare sheet with its print and CSV. A locked part keeps its heading and one sentence on what it answers; tapping it opens the Teams sheet, where an access code unlocks Teams on that device. See [Plans](#plans).
+
 ![Site check: Japanese competitors within 200 m](docs/site.png)
 
 ![History panel for G/F, 100 Portland Street](docs/panel.png)
@@ -41,6 +43,31 @@ npm run dev
 ```
 
 Open http://localhost:5173. For a static build, run `npm run build` and serve `web/dist` from a web server that supports HTTP range requests for the map tiles, or run `npm run preview`.
+
+## Plans
+
+`web/public/plans.json` sets which features are Free and which are Teams, so the split can change without touching code:
+
+```json
+{
+  "version": 1,
+  "contact": "Set contact in plans.json",
+  "codes": ["<sha-256 of an access code>"],
+  "free_shortlist_sites": 3,
+  "features": { "site.mybrand": "teams", "brands.notin": "teams", "...": "teams" }
+}
+```
+
+- `features`: each gated feature and its plan, `"free"` or `"teams"`. The keys, and the words the interface uses for each, are listed once in `web/src/plan.ts` (`FEATURES`). Moving a feature to `"free"` unlocks it for everyone; the Teams sheet lists whatever is left in Teams.
+- `free_shortlist_sites`: how many sites the Free shortlist keeps.
+- `codes`: SHA-256 hashes (hex) of `openwhere-teams:` followed by an access code in capitals without hyphens. Never the codes themselves. Removing a hash withdraws that code: devices that unlocked with it go back to Free on their next visit. The demo code is in `docs/teams-demo-code.local.md`, which is not committed.
+- `contact`: who to ask for access. The Teams sheet shows an "Ask for access" line only once this is changed from the placeholder. No prices are shown anywhere.
+
+`npm run build` runs `web/scripts/check-plans.mjs` first, which fails the build when `plans.json` is malformed, when a hash is not a hash, or when a feature key used in `web/src` is missing from it.
+
+Tools ask one question, `usePlan().can("brands.notin")`, and show the shared `Locked` piece when the answer is no. The answer comes from an entitlement provider (`EntitlementProvider` in `plan.ts`: `redeem(input)` and `verify(saved)`); the one in use, `AccessCodeProvider`, checks the code in the browser against the hashes. An account service can replace it through `setEntitlementProvider()` without touching any tool.
+
+**This is a courtesy gate for demos and pilots, not security.** OpenWhere is a static site: every data file is public on the host, and the code is checked in the visitor's browser, so anyone with the developer tools can read the data or flip the switch. Protecting Teams for real needs a server that withholds the Teams data (or the files Teams features read) from visitors without an account.
 
 ## How the numbers are made
 
@@ -182,6 +209,8 @@ web/                 Vite + React + TypeScript + MapLibre GL app
   src/map/           map layers, pins, places, basemap style
   src/components/    sidebar, search, shop and place cards, filters, legend, year bar
   src/tools/         Site check, Brands, Areas, New and gone, Shortlist, and their shared pieces
+  src/plan.ts        Free and Teams: feature keys, the entitlement provider, usePlan()
+  public/plans.json  which features are Teams, access code hashes, contact
 docs/                spec, tool designs, screenshots, brand files
 ```
 
@@ -196,6 +225,7 @@ docs/                spec, tool designs, screenshots, brand files
 - Where OpenRice has no match, cuisine is a guess from the name, and about 2,200 current shops can't be guessed at all. OpenRice prices are the listing's own band and may be out of date.
 - Rent nearby is what shops around a unit let for, not the rent of that unit. Centaline records the leases it hears of; large malls and outlying areas have few. Every rent figure gives its sample size.
 - Shop lifespan's colours are centred on Hong Kong's own average.
+- The Teams plan is checked in the browser. It keeps the free product calm and gives pilots a way in; it does not stop anyone determined from reading the Teams figures, which come from the same public files.
 
 ## Sources and credits
 

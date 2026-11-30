@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "../../components/Icon";
 import { shortAddress } from "../../components/Search";
-import { dayMonthYear } from "../common";
+import { dayMonthYear, Locked } from "../common";
+import { usePlan } from "../../plan";
 import type { FactSite } from "../site/facts";
 import { streetPart } from "../site/metrics";
 import type { ShortlistItem, ToolDef, ToolProps } from "../types";
@@ -12,13 +13,19 @@ import "./shortlist.css";
 // them side by side in Compare. #tool=shortlist&compare=<key>|<key> reopens a comparison.
 
 const MAX = 5;
+const NUM = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
 const SEP = "|";
 
 const siteParam = (x: ShortlistItem) => `${x.lon.toFixed(5)},${x.lat.toFixed(5)},${x.radius ?? 200}${x.cuisine ? `,${x.cuisine}` : ""}`;
 
 function Shortlist({ ctx }: ToolProps) {
   const { items } = ctx.shortlist;
-  const fromHash = (ctx.params.compare ?? "").split(SEP).filter((k) => items.some((x) => x.key === k));
+  // Compare (with its Print and CSV) and more than the Free number of sites are Teams features in
+  // the default plans.json. Sites saved past the limit (on Teams, before locking) stay listed.
+  const { can } = usePlan();
+  const canCompare = can("shortlist.compare");
+  const asked = (ctx.params.compare ?? "").split(SEP).filter((k) => items.some((x) => x.key === k));
+  const fromHash = canCompare ? asked : [];
   const [sel, setSel] = useState<string[]>(() =>
     fromHash.length >= 2 ? fromHash : items.length >= 2 && items.length <= MAX ? items.map((x) => x.key) : [],
   );
@@ -34,13 +41,14 @@ function Shortlist({ ctx }: ToolProps) {
 
   // the address bar holds an open comparison
   useEffect(() => {
+    if (!canCompare) return; // a shared comparison link stays as it came while Compare is locked
     const want = comparing ? chosen.map((x) => x.key).join(SEP) : "";
     if ((ctx.params.compare ?? "") !== want) ctx.setParams(want ? { compare: want } : {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [comparing, chosen.map((x) => x.key).join(SEP)]);
+  }, [comparing, canCompare, chosen.map((x) => x.key).join(SEP)]);
   useEffect(() => {
-    if (comparing && chosen.length < 2) setComparing(false);
-  }, [comparing, chosen.length]);
+    if (comparing && (chosen.length < 2 || !canCompare)) setComparing(false);
+  }, [comparing, chosen.length, canCompare]);
 
   // the saved sites on the map, numbered as in the list
   const fc = useMemo<GeoJSON.FeatureCollection>(
@@ -74,6 +82,7 @@ function Shortlist({ ctx }: ToolProps) {
       </div>
     );
 
+  const limit = ctx.shortlist.limit;
   const sites: FactSite[] = chosen.map((x) => {
     const u = x.unitId != null ? ctx.unitById.get(x.unitId) : undefined;
     return {
@@ -90,31 +99,44 @@ function Shortlist({ ctx }: ToolProps) {
 
   return (
     <>
-      <div className="sl-bar">
-        <p className="sl-count num">
-          {items.length} {items.length === 1 ? "site" : "sites"}, saved on this device.
-          <br />
-          {sel.length < 2 ? "Select two to five to compare." : `${sel.length} selected to compare.`}
-        </p>
-        <button ref={compareBtn} className="btn primary" disabled={sel.length < 2} onClick={() => setComparing(true)}>
-          <Icon name="compare" size={16} />
-          Compare
-        </button>
-      </div>
-      <ul className="sl-list">
+      {canCompare ? (
+        <div className="sl-bar">
+          <p className="sl-count num">
+            {items.length} {items.length === 1 ? "site" : "sites"}
+            {limit != null && items.length <= limit ? ` of ${limit}` : ""}, saved on this device.
+            <br />
+            {sel.length < 2 ? "Select two to five to compare." : `${sel.length} selected to compare.`}
+          </p>
+          <button ref={compareBtn} className="btn primary" disabled={sel.length < 2} onClick={() => setComparing(true)}>
+            <Icon name="compare" size={16} />
+            Compare
+          </button>
+        </div>
+      ) : (
+        <div className="sl-bar">
+          <p className="sl-count num">
+            {items.length} {items.length === 1 ? "site" : "sites"}
+            {limit != null && items.length <= limit ? ` of ${limit}` : ""}, saved on this device.
+          </p>
+        </div>
+      )}
+      <ul className={`sl-list${canCompare ? "" : " nocheck"}`}>
         {items.map((x, i) => (
           <Row
             key={x.key}
             ctx={ctx}
             item={x}
             n={i + 1}
+            selectable={canCompare}
             checked={sel.includes(x.key)}
             canCheck={sel.includes(x.key) || sel.length < MAX}
             onCheck={(on) => setSel((s) => (on ? [...s, x.key] : s.filter((k) => k !== x.key)))}
           />
         ))}
       </ul>
-      {comparing && chosen.length >= 2 && (
+      {limit != null && items.length >= limit && <Locked feature="shortlist.more" title={`More than ${NUM[limit] ?? limit} sites`} says={`The free shortlist keeps ${limit} sites. Teams keeps every candidate site you are weighing.`} />}
+      <Locked feature="shortlist.compare" reveal={asked.length >= 2} />
+      {comparing && canCompare && chosen.length >= 2 && (
         <CompareSheet
           ctx={ctx}
           sites={sites}
@@ -129,7 +151,7 @@ function Shortlist({ ctx }: ToolProps) {
   );
 }
 
-function Row({ ctx, item, n, checked, canCheck, onCheck }: { ctx: ToolProps["ctx"]; item: ShortlistItem; n: number; checked: boolean; canCheck: boolean; onCheck: (on: boolean) => void }) {
+function Row({ ctx, item, n, selectable, checked, canCheck, onCheck }: { ctx: ToolProps["ctx"]; item: ShortlistItem; n: number; selectable: boolean; checked: boolean; canCheck: boolean; onCheck: (on: boolean) => void }) {
   const [name, setName] = useState(item.label);
   const [note, setNote] = useState(item.note ?? "");
   useEffect(() => setName(item.label), [item.label]);
@@ -146,11 +168,13 @@ function Row({ ctx, item, n, checked, canCheck, onCheck }: { ctx: ToolProps["ctx
   const show = () => ctx.map.flyTo(item.lon, item.lat, { zoom: 17 });
   const open = () => (item.unitId != null ? ctx.openUnit(item.unitId) : ctx.openTool("site", { site: siteParam(item) }));
   return (
-    <li className={`sl-item${checked ? " on" : ""}`}>
+    <li className={`sl-item${checked && selectable ? " on" : ""}`}>
+      {selectable && (
       <label className="sl-check" title={canCheck ? "Select to compare" : "Up to five sites can be compared"}>
         <input type="checkbox" checked={checked} disabled={!canCheck} onChange={(e) => onCheck(e.target.checked)} aria-label={`Compare ${item.label}`} />
         <span aria-hidden="true" />
       </label>
+      )}
       <div className="sl-main">
         <div className="sl-top">
           <span className="sl-n num" aria-hidden="true">

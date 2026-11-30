@@ -18,6 +18,7 @@ const paths = {
   sun: <><circle cx="10" cy="10" r="3.2" /><path d="M10 2.5v1.6M10 15.9v1.6M2.5 10h1.6M15.9 10h1.6M4.7 4.7l1.1 1.1M14.2 14.2l1.1 1.1M4.7 15.3l1.1-1.1M14.2 5.8l1.1-1.1" /></>,
   moon: <path d="M16 12.2A6.5 6.5 0 0 1 7.8 4a6.5 6.5 0 1 0 8.2 8.2z" />,
   auto: <><circle cx="10" cy="10" r="6.5" /><path d="M10 3.5a6.5 6.5 0 0 1 0 13z" fill="currentColor" stroke="none" /></>,
+  lock: <><rect x="5" y="9" width="10" height="7.5" rx="1.8" /><path d="M7.2 9V6.8a2.8 2.8 0 0 1 5.6 0V9" /></>,
   compare: <><rect x="3.5" y="4" width="13" height="3" rx="1" /><rect x="3.5" y="8.5" width="9" height="3" rx="1" /><rect x="3.5" y="13" width="11" height="3" rx="1" /></>,
 };
 

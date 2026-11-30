@@ -42,6 +42,10 @@ Each tool lives in `web/src/tools/<name>/` and is registered in `web/src/tools/i
 | New and gone | `feed/` | Which signs were first listed and which stopped being listed, month by month, in an area |
 | Shortlist | `shortlist/` | Saved candidate sites side by side, as a table that can be printed or exported as CSV |
 
+## Plans (ADDED 2026-11-30)
+
+Free and Teams. `web/public/plans.json` maps each gated feature key to `"free"` or `"teams"` and lists access-code hashes; `web/src/plan.ts` declares the keys (`FEATURES`) and is the only place that answers "may this visitor use X": a tool calls `usePlan().can(key)` and shows `Locked` (in `tools/common.tsx`) when the answer is no, and must not run the feature's own work (overlays, file loads) while locked. A link that asks for a Teams view while locked opens the tool with the locked row in view, never an error. `ToolContext.shortlist` gains `limit` and `full`; `add()` does nothing at the limit. `web/scripts/check-plans.mjs` (run by `npm run build`) fails when a key used in `web/src` is missing from plans.json. The gate runs in the browser and protects nothing: every data file stays public.
+
 ## Data contracts (`web/public/data/`)
 
 Existing files keep their shape. New files:

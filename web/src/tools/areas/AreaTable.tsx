@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { fmt, money, pct, type Area, type AreaKind, type AreaStats } from "./data";
-import { Note, Pick, SearchField } from "../common";
+import { LockGlyph, Note, Pick, SearchField } from "../common";
+import { openTeams } from "../../plan";
 
 // The start state: station areas or districts as a table of name and two figures the user picks.
 // The default order is alphabetical; any other order is the user's own choice. Hong Kong is pinned
@@ -33,6 +34,8 @@ interface Props {
   cols: [Metric, Metric];
   sort: Sort;
   desc: boolean;
+  /** sorting by a figure is outside the plan: its headers open the Teams sheet */
+  sortLocked: boolean;
   query: string;
   monthsSpan: string; // "Dec 2025 to Nov 2026", for the 12-month column's note
   onKind: (k: AreaKind) => void;
@@ -62,21 +65,29 @@ export function sortRows(rows: Row[], sort: Sort, desc: boolean) {
   });
 }
 
-export function AreaTable({ kind, rows, hk, cols, sort, desc, query, monthsSpan, onKind, onCols, onSort, onQuery, onOpen }: Props) {
+export function AreaTable({ kind, rows, hk, cols, sort, desc, sortLocked, query, monthsSpan, onKind, onCols, onSort, onQuery, onOpen }: Props) {
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
     const list = q ? rows.filter((r) => r.en.toLowerCase().includes(q) || r.tc.includes(query.trim())) : rows;
     return sortRows(list, sort, desc);
   }, [rows, query, sort, desc]);
 
-  const head = (s: Sort, label: [string, string] | string, cls: string) => (
+  const head = (s: Sort, label: [string, string] | string, cls: string) => {
+    const locked = sortLocked && s !== "name";
+    return (
     <button
       key={s}
       type="button"
-      className={`aw-h ${cls}`}
+      className={`aw-h ${cls}${locked ? " locked" : ""}`}
       aria-sort={sort === s ? (desc ? "descending" : "ascending") : undefined}
-      aria-label={`Sort by ${typeof label === "string" ? label : label.join(" ")}${sort === s ? (desc ? ", highest first" : ", lowest first") : ""}`}
-      onClick={() => onSort(s)}
+      aria-haspopup={locked ? "dialog" : undefined}
+      aria-label={
+        locked
+          ? `Sort by ${typeof label === "string" ? label : label.join(" ")}: Teams`
+          : `Sort by ${typeof label === "string" ? label : label.join(" ")}${sort === s ? (desc ? ", highest first" : ", lowest first") : ""}`
+      }
+      title={locked ? "Sorting by a figure is part of Teams" : undefined}
+      onClick={() => (locked ? openTeams("areas.sort") : onSort(s))}
     >
       <span>
         {typeof label === "string" ? label : (
@@ -88,8 +99,10 @@ export function AreaTable({ kind, rows, hk, cols, sort, desc, query, monthsSpan,
         )}
       </span>
       {sort === s && <Arrow desc={desc} />}
+      {locked && <LockGlyph size={10} />}
     </button>
-  );
+    );
+  };
 
   const pick = (i: 0 | 1) => (
     <Pick

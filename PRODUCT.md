@@ -57,6 +57,12 @@ Used on a laptop at a desk while scanning districts and preparing approval paper
 - Address Lookup Service building coordinates.
 - No user testimonials, press quotes or business-outcome data exist; none may be invented.
 
+## Plans
+
+Two plans. **Free** is the funnel: the whole map and every Explore layer, search, the shop card with its full history and rent nearby, Shop lifespan, filters and the year bar, and each tool's headline and core lists (Site check's competitors, prices and surroundings; a brand's network by year, where it is and its branches; the Areas table and area pages; New and gone's chart and month lists; a shortlist of three sites). **Teams** adds what a site-selection team needs for an approval paper: own-network and chain context, shops and services and rent in Site check, white space and brand comparison, sorting areas and comparing them with Hong Kong, filtered and exported change lists, a longer shortlist and the printable Compare sheet. The split lives in `web/public/plans.json`.
+
+A locked feature keeps its heading and says in one sentence what it answers, with a quiet "Teams" label; there are no teaser figures, banners, pop-ups or countdowns, and no prices (pricing is not decided). Access is by a code checked in the browser, which is a courtesy gate for demos and pilots, not protection: real protection needs a server that withholds the Teams data.
+
 ## Product Principles
 
 1. Say only what the records show; unknown is a real state, shown as such.

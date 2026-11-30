@@ -25,6 +25,10 @@ interface Props {
   dark: boolean;
   tools: ToolDef[];
   onTool: (id: string) => void;
+  /** the plan in use on this device */
+  plan: "free" | "teams";
+  onTeams: () => void;
+  onLock: () => void;
 }
 
 const FIRST = 4; // place chips shown before "More": food shops, convenience stores, supermarkets, pharmacies
@@ -111,6 +115,25 @@ export function Home(p: Props) {
           FEHD licence lists, {monthYear(p.meta.first_file)} to {monthYear(p.meta.latest_file)}, via DATA.GOV.HK.
         </p>
       )}
+
+      {/* one quiet row for the paid plan; nothing else on Home mentions it */}
+      <div className="home-teams">
+        {p.plan === "teams" ? (
+          <>
+            <button className="home-teams-main" onClick={p.onTeams} aria-haspopup="dialog">
+              Teams · unlocked on this device
+            </button>
+            <button className="linkbtn" onClick={p.onLock}>
+              Lock
+            </button>
+          </>
+        ) : (
+          <button className="home-teams-main" onClick={p.onTeams} aria-haspopup="dialog">
+            OpenWhere for teams
+            <Icon name="chevron" size={14} />
+          </button>
+        )}
+      </div>
     </div>
   );
 }

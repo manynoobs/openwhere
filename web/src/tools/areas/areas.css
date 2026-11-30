@@ -43,3 +43,6 @@ button.aw-row:hover { background: var(--fill); }
 @media (prefers-contrast: more) {
   .aw-rows li + li .aw-row { box-shadow: 0 -1px 0 var(--line-strong); }
 }
+
+/* sorting by a figure outside the plan: the header carries a small lock and opens the Teams sheet */
+.aw-h.locked svg { flex: none; margin-bottom: 2px; }

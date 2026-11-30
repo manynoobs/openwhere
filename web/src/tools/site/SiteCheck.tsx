@@ -26,7 +26,11 @@ interface Props {
   onChange: (s: SiteState) => void;
   onOpen: (u: UnitProps) => void;
   saved: boolean;
+  /** the shortlist is at the plan's limit: Save opens the Teams sheet */
+  saveLocked: boolean;
   onSave: () => void;
+  /** Print is outside the plan: the button says Teams and opens the Teams sheet */
+  printLocked: boolean;
   printing: boolean;
   onPrint: () => void;
   /** My brand, a group after the spot's own facts */
@@ -39,7 +43,7 @@ interface Props {
 
 const SHORT = 4; // rows shown before "Show all"
 
-export function SiteCheck({ site, result, turn, mtr, typical, typicalWhere, counts, priceBands, onChange, onOpen, saved, onSave, printing, onPrint, mine, more, notes }: Props) {
+export function SiteCheck({ site, result, turn, mtr, typical, typicalWhere, counts, priceBands, onChange, onOpen, saved, saveLocked, onSave, printLocked, printing, onPrint, mine, more, notes }: Props) {
   const [showAll, setShowAll] = useState(false);
   const list = result ? (site.cuisine ? result.comp : result.inside) : [];
   const label = site.cuisine ? CUISINE_LABEL[site.cuisine] : "";
@@ -92,13 +96,27 @@ export function SiteCheck({ site, result, turn, mtr, typical, typicalWhere, coun
           )}
 
           <div className="t-actions">
-            <button className="btn" onClick={onSave} aria-pressed={saved}>
-              <Icon name={saved ? "bookmarkFilled" : "bookmark"} size={16} />
-              {saved ? "Saved to shortlist" : "Save to shortlist"}
-            </button>
-            <button className="btn" onClick={onPrint} disabled={printing} aria-busy={printing}>
-              {printing ? "Preparing…" : "Print this check"}
-            </button>
+            {saveLocked ? (
+              <button className="btn" onClick={onSave} aria-haspopup="dialog" title="The free shortlist is full. Teams keeps more sites.">
+                <Icon name="lock" size={16} />
+                Save to shortlist
+              </button>
+            ) : (
+              <button className="btn" onClick={onSave} aria-pressed={saved}>
+                <Icon name={saved ? "bookmarkFilled" : "bookmark"} size={16} />
+                {saved ? "Saved to shortlist" : "Save to shortlist"}
+              </button>
+            )}
+            {printLocked ? (
+              <button className="btn" onClick={onPrint} aria-haspopup="dialog" aria-label="Print this check: Teams" title="Printing is part of Teams">
+                <Icon name="lock" size={16} />
+                Print this check
+              </button>
+            ) : (
+              <button className="btn" onClick={onPrint} disabled={printing} aria-busy={printing}>
+                {printing ? "Preparing…" : "Print this check"}
+              </button>
+            )}
           </div>
 
           <Group title={label ? `Nearest ${label} shops` : "Nearest restaurants"}>

@@ -1,5 +1,5 @@
 import { NetTable, PairFigure, ShareBars, SplitBars } from "../charts";
-import { Disclosure, Empty, Figure, Group, Note, Title } from "../common";
+import { Disclosure, Empty, Figure, Group, Locked, Note, Title } from "../common";
 import { CUISINE_LABEL } from "../../types";
 import { busiestBand, fmt, money, pct, word, YEAR_LABELS, type Area, type AreaStats, type Brand } from "./data";
 
@@ -17,7 +17,8 @@ interface Props {
   enterRef: React.RefObject<HTMLDivElement>;
   onBack: () => void;
   onShowMap: () => void;
-  onFeed: () => void;
+  /** null when New and gone cannot filter to an area on this plan */
+  onFeed: (() => void) | null;
   onBrand: (k: string) => void;
 }
 
@@ -74,6 +75,7 @@ export function AreaPage({ area, hk, districtName, hold, bands, chains, enterRef
         </Note>
       </Group>
 
+      <Locked feature="areas.vshk">
       <Group title="Compared with Hong Kong">
         <PairFigure
           label="No longer listed within three years"
@@ -104,6 +106,7 @@ export function AreaPage({ area, hk, districtName, hold, bands, chains, enterRef
           note={band >= 0 ? `The most common OpenRice price band; ${fmt(priced)} of ${fmt(s.now)} have a price.` : "No restaurant here has an OpenRice price."}
         />
       </Group>
+      </Locked>
 
       <Group title="What is here">
         {cuisines.length ? (
@@ -143,9 +146,11 @@ export function AreaPage({ area, hk, districtName, hold, bands, chains, enterRef
         <button type="button" className="btn" onClick={onShowMap}>
           Show its restaurants on the map
         </button>
-        <button type="button" className="btn" onClick={onFeed}>
-          New and gone here
-        </button>
+        {onFeed && (
+          <button type="button" className="btn" onClick={onFeed}>
+            New and gone here
+          </button>
+        )}
       </div>
     </div>
   );

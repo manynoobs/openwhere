@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import { shortAddress } from "../../components/Search";
 import { CUISINES, CUISINE_LABEL } from "../../types";
 import { SplitBars } from "../charts";
-import { DataNote, Empty, Figure, Group, Pick, ShowMore, useToolData } from "../common";
+import { DataNote, Empty, Figure, Group, Locked, Pick, ShowMore, useToolData } from "../common";
+import { usePlan } from "../../plan";
 import type { ToolDef, ToolProps } from "../types";
 import { HowCounted } from "../areas/HowCounted";
 import {
@@ -55,11 +56,15 @@ function Feed({ ctx }: ToolProps) {
   const [all, setAll] = useState(false);
 
   const p = ctx.params;
+  // the area and chains filters and the CSV are Teams features in the default plans.json; while
+  // locked, a link with an area opens all Hong Kong with the locked filters in view
+  const { can } = usePlan();
+  const canFilter = can("feed.filters");
   const f = feed.status === "ready" ? feed.data : null;
   const areas = useMemo(() => (areasState.status === "ready" ? allAreas(areasState.data) : []), [areasState]);
-  const area = findArea(areas, p.area);
+  const area = canFilter ? findArea(areas, p.area) : undefined;
   const cu = p.cu && p.cu in CUISINE_LABEL ? p.cu : "";
-  const chainsOnly = p.chains === "1";
+  const chainsOnly = canFilter && p.chains === "1";
   const mIdx = f ? Math.max(0, f.months.indexOf(p.month ?? "")) : 0;
   const month = f?.months[mIdx] ?? "";
   const list: "n" | "g" = p.list === "g" ? "g" : "n";
@@ -169,6 +174,7 @@ function Feed({ ctx }: ToolProps) {
   return (
     <div className="fd">
       <div className="fd-filters" role="group" aria-label="Where and what">
+        {canFilter && (
         <Pick look="chip" on={!!area} value={area?.ref ?? ""} label={area ? area.en : "All Hong Kong"} aria="Area" onChange={(v) => set({ area: v || null })}>
           <option value="">All Hong Kong</option>
           <optgroup label="Districts">
@@ -192,6 +198,7 @@ function Feed({ ctx }: ToolProps) {
               ))}
           </optgroup>
         </Pick>
+        )}
         <Pick look="chip" on={!!cu} value={cu} label={cu ? CUISINE_LABEL[cu] : "Any cuisine"} aria="Cuisine" onChange={(v) => set({ cu: v || null })}>
           <option value="">Any cuisine</option>
           {CUISINES.map(([k, l]) => (
@@ -200,14 +207,17 @@ function Feed({ ctx }: ToolProps) {
             </option>
           ))}
         </Pick>
-        <label className="fd-toggle">
-          <span>Chains only</span>
-          <span className="switch">
-            <input type="checkbox" checked={chainsOnly} onChange={(e) => set({ chains: e.target.checked ? "1" : null })} />
-            <span />
-          </span>
-        </label>
+        {canFilter && (
+          <label className="fd-toggle">
+            <span>Chains only</span>
+            <span className="switch">
+              <input type="checkbox" checked={chainsOnly} onChange={(e) => set({ chains: e.target.checked ? "1" : null })} />
+              <span />
+            </span>
+          </label>
+        )}
       </div>
+      <Locked feature="feed.filters" reveal={!!(p.area || p.chains)} />
 
       <Figure
         n={fmt(monthN.length)}
@@ -273,6 +283,7 @@ function Feed({ ctx }: ToolProps) {
           )}
           {(list === "n" || gCounted) && <ShowMore total={rows.length} shown={SHORT} all={all} onToggle={() => setAll(!all)} />}
         </div>
+        <Locked feature="feed.csv">
         <div className="t-actions fd-export">
           <button type="button" className="btn" onClick={exportCsv} disabled={!monthN.length && !monthG.length}>
             Export {shortMonth(month)} as CSV
@@ -281,6 +292,7 @@ function Feed({ ctx }: ToolProps) {
             {fmt(monthN.length + monthG.length)} rows, both lists{area || cu || chainsOnly ? ", with these filters" : ""}
           </span>
         </div>
+        </Locked>
       </Group>
 
       <HowCounted meta={ctx.meta} hold={hold}>

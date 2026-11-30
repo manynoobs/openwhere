@@ -1,4 +1,6 @@
-import { useEffect, useId, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { prefersReducedMotion } from "../motion/spring";
+import { FEATURES, openTeams, usePlan, type Feature } from "../plan";
 import type { ToolContext } from "./types";
 import "./tools.css";
 
@@ -205,5 +207,60 @@ export function SearchField(p: {
         </button>
       )}
     </div>
+  );
+}
+
+// ---- plans ---------------------------------------------------------------------------------------------
+
+/** the small lock glyph, drawn in the interface stroke */
+export const LockGlyph = ({ size = 12 }: { size?: number }) => (
+  <svg width={size} height={size} viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <rect x="5" y="9" width="10" height="7.5" rx="1.8" />
+    <path d="M7.2 9V6.8a2.8 2.8 0 0 1 5.6 0V9" />
+  </svg>
+);
+
+/** the quiet "Teams" label with its lock, beside a locked control */
+export const TeamsMark = () => (
+  <span className="t-teams">
+    <LockGlyph />
+    Teams
+  </span>
+);
+
+/**
+ * A feature the visitor's plan does not include: its heading stays, with one sentence on what it
+ * answers and a quiet "Teams" label; a tap opens the Teams sheet. When the plan includes it, the real
+ * feature (children) shows instead. `reveal` scrolls it into view, for a link that asked for it.
+ * The parent must also not run the feature's own work (map overlays, loading) while it is locked.
+ */
+export function Locked({ feature, title, says, reveal, children }: { feature: Feature; title?: ReactNode; says?: ReactNode; reveal?: boolean; children?: ReactNode }) {
+  const { can } = usePlan();
+  const allowed = can(feature);
+  const row = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!reveal || allowed) return;
+    // after the tool has slid in and laid out; scroll only the sidebar's own scroller
+    const t = window.setTimeout(() => {
+      const el = row.current;
+      const sc = el?.closest<HTMLElement>(".sb-layer");
+      if (!el || !sc) return;
+      const top = el.getBoundingClientRect().top - sc.getBoundingClientRect().top + sc.scrollTop - sc.clientHeight / 3;
+      sc.scrollTo({ top: Math.max(0, top), behavior: prefersReducedMotion() ? "auto" : "smooth" });
+    }, 450);
+    return () => window.clearTimeout(t);
+  }, [reveal, allowed]);
+  if (allowed) return <>{children}</>;
+  const f = FEATURES[feature];
+  return (
+    <section className="t-locked" data-feature={feature}>
+      <button type="button" ref={row} className="t-locked-row" aria-haspopup="dialog" onClick={() => openTeams(feature)}>
+        <span className="t-locked-tx">
+          <b>{title ?? f.title}</b>
+          <small>{says ?? f.says}</small>
+        </span>
+        <TeamsMark />
+      </button>
+    </section>
   );
 }

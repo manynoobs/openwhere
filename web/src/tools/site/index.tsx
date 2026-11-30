@@ -4,6 +4,8 @@ import { shortAddress } from "../../components/Search";
 import { useMyBrand } from "../../myBrand";
 import { placeHue } from "../../places";
 import { spotKey } from "../../shortlist";
+import { openTeams, usePlan } from "../../plan";
+import { Locked } from "../common";
 import { CUISINE_LABEL, type UnitProps } from "../../types";
 import type { Highlight, ToolDef, ToolProps } from "../types";
 import { factGroups, factNotes, type FactSite } from "./facts";
@@ -41,6 +43,11 @@ const OTHERS = SITE_PLACES.filter((k) => k !== "food_shop");
 function SiteTool({ ctx }: ToolProps) {
   const { units, meta, map } = ctx;
   const all = units;
+  // My brand, chains, shops and services, rent and Print are Teams features in the default plans.json
+  const { can } = usePlan();
+  const canMine = can("site.mybrand");
+  const canPlaces = can("site.places");
+  const canRent = can("site.rent");
   const [site, setSite] = useState<SiteState>(() => parse(ctx.params.site) ?? { lon: null, lat: null, radius: 200, cuisine: "" });
   const [mine, setMine] = useMyBrand();
   const [openPlace, setOpenPlace] = useState<string | null>(null);
@@ -133,12 +140,12 @@ function SiteTool({ ctx }: ToolProps) {
   const turn = has && grid ? turnover(grid, meta, site.lon!, site.lat!) : null;
   const mtr = has && facilities ? nearestExit(facilities, site.lon!, site.lat!) : null;
   const brand = (brands && mine && brands.brands.find((b) => b.k === mine)) || null;
-  const net = useMemo(() => (brand && site.lon != null && site.lat != null ? network(brand, ctx.unitById, site.lon, site.lat) : null), [brand, site.lon, site.lat, ctx.unitById]);
-  const rent = useRent(ctx, site.lon, site.lat, site.radius);
+  const net = useMemo(() => (canMine && brand && site.lon != null && site.lat != null ? network(brand, ctx.unitById, site.lon, site.lat) : null), [canMine, brand, site.lon, site.lat, ctx.unitById]);
+  const rent = useRent(ctx, canRent ? site.lon : null, canRent ? site.lat : null, site.radius);
 
   // places: six small files at once; the large food shop file after them (on a phone only when asked)
   const [foodAsked, setFoodAsked] = useState(false);
-  const sets = usePlaceSets(ctx, has ? (foodAsked ? SITE_PLACES : OTHERS) : []);
+  const sets = usePlaceSets(ctx, has && canPlaces ? (foodAsked ? SITE_PLACES : OTHERS) : []);
   const othersIn = OTHERS.every((k) => sets[k] !== undefined);
   useEffect(() => {
     if (has && othersIn && !ctx.narrow) setFoodAsked(true);
@@ -219,6 +226,7 @@ function SiteTool({ ctx }: ToolProps) {
   const notes = factNotes(deps, radii, false, !brand);
 
   const onPrint = async () => {
+    if (!can("site.print")) return openTeams("site.print");
     if (!has || printing) return;
     setPrinting(true);
     try {
@@ -267,20 +275,33 @@ function SiteTool({ ctx }: ToolProps) {
         onChange={setSite}
         onOpen={(u: UnitProps) => ctx.openUnit(u.id)}
         saved={!!key && ctx.shortlist.has(key)}
+        saveLocked={ctx.shortlist.full && !(!!key && ctx.shortlist.has(key))}
+        printLocked={!can("site.print")}
         onSave={() => {
           if (!has) return;
           if (ctx.shortlist.has(key)) return ctx.shortlist.remove(key);
+          if (ctx.shortlist.full) return openTeams("shortlist.more");
           ctx.shortlist.add({ key, kind: "spot", lon: site.lon!, lat: site.lat!, label, cuisine: site.cuisine || undefined, radius: site.radius });
         }}
         printing={printing}
         onPrint={onPrint}
         notes={notes}
-        mine={result && has && <MyBrandGroup brands={brands} brand={brand} net={net} onPick={setMine} onOpen={(id) => ctx.openUnit(id)} />}
+        mine={
+          result &&
+          has && (
+            <Locked feature="site.mybrand">
+              <MyBrandGroup brands={brands} brand={brand} net={net} onPick={setMine} onOpen={(id) => ctx.openUnit(id)} />
+            </Locked>
+          )
+        }
         more={
           result &&
           has && (
             <>
-              <ChainsGroup sur={result} brands={brands} onBrand={(k) => ctx.openTool("brands", { brand: k })} />
+              <Locked feature="site.chains">
+                <ChainsGroup sur={result} brands={brands} onBrand={(k) => ctx.openTool("brands", { brand: k })} />
+              </Locked>
+              <Locked feature="site.places">
               <PlacesGroup
                 lon={site.lon!}
                 lat={site.lat!}
@@ -295,7 +316,10 @@ function SiteTool({ ctx }: ToolProps) {
                 }}
                 onFly={(lon, lat) => map.flyTo(lon, lat, { zoom: 17.5 })}
               />
-              <RentGroup rent={rent} radius={site.radius} />
+              </Locked>
+              <Locked feature="site.rent">
+                <RentGroup rent={rent} radius={site.radius} />
+              </Locked>
             </>
           )
         }

@@ -3,7 +3,8 @@ import { shortAddress } from "../../components/Search";
 import { metres } from "../../map/geo";
 import { CUISINE_LABEL, YEARS } from "../../types";
 import { ShareBars, SplitBars } from "../charts";
-import { dayMonthYear, Disclosure, Empty, Figure, Group, HowCounted, Note, NoData, ShowMore, Title } from "../common";
+import { dayMonthYear, Disclosure, Empty, Figure, Group, HowCounted, Locked, Note, NoData, ShowMore, Title } from "../common";
+import { usePlan } from "../../plan";
 import type { ToolContext } from "../types";
 import {
   addMonths,
@@ -48,6 +49,11 @@ interface Props {
 
 export function BrandView({ ctx, file, brand, byKey, ix, areas }: Props) {
   const P = ctx.params;
+  // "Where it is not" and "Compare with another brand" are Teams features in the default plans.json;
+  // while locked, a link asking for them opens the brand with the locked row in view
+  const { can } = usePlan();
+  const canNotIn = can("brands.notin");
+  const canCompare = can("brands.compare");
   const set = (patch: Record<string, string | null>) => {
     const next: Record<string, string> = { ...ctx.params };
     for (const [k, v] of Object.entries(patch)) {
@@ -66,8 +72,8 @@ export function BrandView({ ctx, file, brand, byKey, ix, areas }: Props) {
   const area = parseArea(P.area);
   const seg = P.seg === "gone" ? "gone" : "now";
   const show = P.show === "notin" || P.show === "compare" ? P.show : "";
-  const vs = P.vs ? byKey.get(P.vs) : undefined;
-  const also = P.also ? byKey.get(P.also) : undefined;
+  const vs = canCompare && P.vs ? byKey.get(P.vs) : undefined;
+  const also = canNotIn && P.also ? byKey.get(P.also) : undefined;
   const minRest = MINS.includes(Number(P.min)) ? Number(P.min) : 100;
 
   const districtName = (code: string) =>
@@ -97,13 +103,13 @@ export function BrandView({ ctx, file, brand, byKey, ix, areas }: Props) {
 
   // ---- where it is not --------------------------------------------------------------------------------
   const notIn = useMemo(() => {
-    if (!areas) return null;
+    if (!areas || !canNotIn) return null;
     const have = stationSet(nowIds, unitById);
     const alsoHave = also ? stationSet(splitBranches(also, latest, hold).now.map((r) => r[0]), unitById) : new Set<number>();
     const big = areas.stations.filter((s) => s.now >= minRest);
     const rows = big.filter((s) => !have.has(s.id) && !alsoHave.has(s.id)).sort((a, b) => b.now - a.now || a.en.localeCompare(b.en));
     return { rows, big: big.length };
-  }, [areas, nowIds, unitById, also, latest, hold, minRest]);
+  }, [areas, canNotIn, nowIds, unitById, also, latest, hold, minRest]);
 
   // ---- the map --------------------------------------------------------------------------------------
   const dark = ctx.dark;
@@ -312,6 +318,7 @@ export function BrandView({ ctx, file, brand, byKey, ix, areas }: Props) {
       </Group>
 
       {/* 5. where it is not */}
+      <Locked feature="brands.notin" reveal={show === "notin"} says={`Busy station areas with no ${nameA} branch listed now.`}>
       <Disclosure
         title="Where it is not"
         open={show === "notin"}
@@ -354,7 +361,10 @@ export function BrandView({ ctx, file, brand, byKey, ix, areas }: Props) {
         )}
       </Disclosure>
 
+      </Locked>
+
       {/* 6. compare */}
+      <Locked feature="brands.compare" reveal={show === "compare" || !!P.vs}>
       <Disclosure
         title="Compare with another brand"
         open={show === "compare" || !!vs}
@@ -402,6 +412,7 @@ export function BrandView({ ctx, file, brand, byKey, ix, areas }: Props) {
           </>
         )}
       </Disclosure>
+      </Locked>
 
       {/* how this is counted */}
       <HowCounted>

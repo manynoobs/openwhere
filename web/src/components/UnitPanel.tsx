@@ -27,11 +27,13 @@ interface Props {
   onClose: () => void;
   onCheck: (u: UnitProps) => void;
   saved: boolean;
+  /** the shortlist is at the plan's limit: Save opens the Teams sheet */
+  saveLocked?: boolean;
   onSave: () => void;
 }
 
 /** a shopfront's card; DetailShell provides the sliding panel around it */
-export function UnitPanel({ id, links, onBrand, onArea, props, pinned, canPin, priceBands, rentMeta, onPin, onClose, onCheck, saved, onSave }: Props) {
+export function UnitPanel({ id, links, onBrand, onArea, props, pinned, canPin, priceBands, rentMeta, onPin, onClose, onCheck, saved, saveLocked, onSave }: Props) {
   const [unit, setUnit] = useState<UnitDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -130,10 +132,17 @@ export function UnitPanel({ id, links, onBrand, onArea, props, pinned, canPin, p
               <Icon name="target" size={16} />
               Check this spot
             </button>
-            <button className="btn" onClick={onSave} aria-pressed={saved}>
-              <Icon name={saved ? "bookmarkFilled" : "bookmark"} size={16} />
-              {saved ? "Saved" : "Save"}
-            </button>
+            {saveLocked ? (
+              <button className="btn" onClick={onSave} aria-haspopup="dialog" aria-label="Save: the free shortlist is full, Teams keeps more sites" title="The free shortlist is full. Teams keeps more sites.">
+                <Icon name="lock" size={16} />
+                Save
+              </button>
+            ) : (
+              <button className="btn" onClick={onSave} aria-pressed={saved}>
+                <Icon name={saved ? "bookmarkFilled" : "bookmark"} size={16} />
+                {saved ? "Saved" : "Save"}
+              </button>
+            )}
             <button
               className="btn"
               onClick={onPin}

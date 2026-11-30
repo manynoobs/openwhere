@@ -1,0 +1,71 @@
+/* The Teams sheet (TeamsSheet.tsx): a calm card over the map, a bottom sheet on a phone.
+   Glass, Float shadow, 14px corners, ink only. */
+
+.tm-root { position: fixed; inset: 0; z-index: 45; pointer-events: none; display: grid; place-items: center; padding: 24px; }
+.tm-scrim { position: absolute; inset: 0; background: rgba(10, 12, 16, 0.22); pointer-events: auto; opacity: 0; }
+:root[data-theme="dark"] .tm-scrim { background: rgba(0, 0, 0, 0.42); }
+.tm-root[inert] .tm-scrim { pointer-events: none; }
+
+.tm-sheet {
+  position: relative; width: min(440px, 100%); max-height: min(86vh, 760px);
+  display: flex; flex-direction: column; pointer-events: auto; will-change: transform, opacity;
+  border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden;
+}
+/* a light translucent surface over a scrim reads poorly: the sheet is solid glass */
+.tm-sheet.glass { background: var(--glass-solid); }
+
+.tm-head { display: flex; align-items: center; gap: 8px; padding: 14px 12px 6px 20px; flex: none; }
+.tm-head h2 { flex: 1; margin: 0; font-size: 19px; font-weight: 600; letter-spacing: -0.015em; line-height: 1.25; outline: none; }
+
+.tm-body { overflow: auto; overscroll-behavior: contain; padding: 0 20px 16px; flex: 1; min-height: 0; }
+.tm-lead { margin: 0; font-size: 14px; line-height: 1.45; color: var(--ink-2); text-wrap: pretty; }
+
+.tm-h { display: block; margin: 20px 0 6px; font-size: 13px; font-weight: 600; color: var(--ink-3); line-height: 1.3; }
+
+.tm-group { margin-top: 10px; }
+.tm-group h4 { margin: 0 0 2px; font-size: 12.5px; font-weight: 600; color: var(--ink-2); }
+.tm-group ul { list-style: none; margin: 0 -8px; padding: 0; }
+.tm-group li { padding: 4px 8px; border-radius: 8px; font-size: 13.5px; line-height: 1.4; color: var(--ink); text-wrap: pretty; }
+/* the question the visitor came from */
+.tm-group li[aria-current="true"] { background: var(--fill); font-weight: 500; }
+
+.tm-foot { flex: none; padding: 0 20px 18px; border-top: 0.5px solid var(--line); }
+.tm-access .tm-h { margin-top: 12px; }
+.tm-code { display: flex; gap: 8px; }
+.tm-code input {
+  flex: 1; min-width: 0; height: 40px; padding: 0 12px; border: 0; border-radius: 10px; background: var(--fill); color: var(--ink);
+  font: inherit; font-size: 16px; letter-spacing: 0.02em; font-variant-numeric: tabular-nums; outline: none;
+  box-shadow: inset 0 0 0 1px transparent; transition: box-shadow 200ms var(--ease);
+}
+.tm-code input::placeholder { color: var(--ink-3); letter-spacing: 0; }
+.tm-code input:focus-visible { box-shadow: 0 0 0 3px var(--focus); }
+.tm-code input[aria-invalid="true"] { box-shadow: inset 0 0 0 1px var(--line-strong); }
+.tm-code .btn { height: 40px; flex: none; }
+.tm-msg { margin: 8px 0 0; font-size: 12.5px; color: var(--ink-3); line-height: 1.4; }
+.tm-msg.wrong { color: var(--ink); font-weight: 500; }
+
+.tm-unlocked { display: flex; align-items: center; gap: 8px; margin: 14px 0 0; font-size: 14px; font-weight: 500; }
+.tm-access .t-actions { margin-top: 12px; }
+
+.tm-ask { display: grid; gap: 2px; margin: 12px 0 0; font-size: 13.5px; }
+.tm-ask b { font-size: 13px; font-weight: 600; color: var(--ink-3); }
+.tm-ask span { user-select: all; }
+
+/* phone: a sheet from the bottom edge, as wide as the screen */
+.tm-root.narrow { place-items: end stretch; padding: 0; }
+.tm-root.narrow .tm-sheet { width: 100%; max-height: 92vh; border-radius: 14px 14px 0 0; padding-bottom: env(safe-area-inset-bottom, 0px); }
+.tm-root.narrow .tm-head { padding: 12px 10px 4px 16px; }
+.tm-root.narrow .tm-head h2 { font-size: 17px; }
+.tm-root.narrow .tm-body { padding: 0 16px 12px; }
+.tm-root.narrow .tm-foot { padding: 0 16px 14px; }
+
+@media (prefers-reduced-transparency: reduce) {
+  .tm-sheet { background: var(--glass-solid); }
+}
+@media (prefers-contrast: more) {
+  .tm-foot { border-color: var(--line-strong); }
+  .tm-msg, .tm-h, .tm-ask b { color: var(--ink-2); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tm-code input { transition: none; }
+}

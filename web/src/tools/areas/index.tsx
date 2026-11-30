@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { DataNote, useToolData } from "../common";
+import { usePlan } from "../../plan";
 import type { ToolDef, ToolProps } from "../types";
 import { AreaPage } from "./AreaPage";
 import { AreaTable, METRIC_KEYS, type Metric, type Row, type Sort } from "./AreaTable";
@@ -40,11 +41,15 @@ function Areas({ ctx }: ToolProps) {
   const [query, setQuery] = useState("");
 
   const p = ctx.params;
+  // sorting by a figure and "Compared with Hong Kong" are Teams features in the default plans.json;
+  // a link with a figure sort opens the table in alphabetical order, its headers marked Teams
+  const { can } = usePlan();
+  const canSort = can("areas.sort");
   const data = state.status === "ready" ? state.data : null;
   const areas = useMemo(() => (data ? allAreas(data) : []), [data]);
   const area = findArea(areas, p.area);
   const kind: AreaKind = area?.kind ?? (p.view === "d" ? "d" : "st");
-  const sort: Sort = p.sort === "name" || (METRIC_KEYS as string[]).includes(p.sort ?? "") ? (p.sort as Sort) : "name";
+  const sort: Sort = canSort && (METRIC_KEYS as string[]).includes(p.sort ?? "") ? (p.sort as Sort) : "name";
   const desc = sort === "name" ? p.dir === "desc" : p.dir !== "asc";
   const cols = parseCols(p.cols);
   const units = ctx.units;
@@ -187,7 +192,7 @@ function Areas({ ctx }: ToolProps) {
             frame(area);
             ctx.setSheet("peek");
           }}
-          onFeed={() => ctx.openTool("feed", { area: area.ref })}
+          onFeed={can("feed.filters") ? () => ctx.openTool("feed", { area: area.ref }) : null}
           onBrand={(k) => ctx.openTool("brands", { brand: k })}
         />
       ) : (
@@ -199,6 +204,7 @@ function Areas({ ctx }: ToolProps) {
             cols={cols}
             sort={sort}
             desc={desc}
+            sortLocked={!canSort}
             query={query}
             monthsSpan={new12.span || "the last 12 monthly lists"}
             onKind={(k) => {

@@ -15,6 +15,8 @@ interface Props {
   setAppearance: (a: Appearance) => void;
   /** the open tool's title while it draws its own set of shops on the map */
   toolNote: string | null;
+  /** the plan in use on this device, for About */
+  plan: "free" | "teams";
 }
 
 const LOOKS: [Appearance, string, IconName][] = [
@@ -24,7 +26,7 @@ const LOOKS: [Appearance, string, IconName][] = [
 ];
 
 // Map controls, top right: what the map shows (Shops or Shop lifespan), Filters, appearance, About.
-export function Controls({ heat, setHeat, filters, setFilters, shown, meta, appearance, setAppearance, toolNote }: Props) {
+export function Controls({ heat, setHeat, filters, setFilters, shown, meta, appearance, setAppearance, toolNote, plan }: Props) {
   const [open, setOpen] = useState<"filters" | "about" | "look" | null>(null);
   const box = useRef<HTMLDivElement>(null);
   const active = activeFilters(filters);
@@ -188,13 +190,13 @@ export function Controls({ heat, setHeat, filters, setFilters, shown, meta, appe
         <button className="iconbtn glass square" aria-label="About the data" aria-expanded={open === "about"} onClick={() => setOpen(open === "about" ? null : "about")}>
           <Icon name="info" />
         </button>
-        {open === "about" && meta && <About meta={meta} />}
+        {open === "about" && meta && <About meta={meta} plan={plan} />}
       </div>
     </div>
   );
 }
 
-function About({ meta }: { meta: Meta & { district?: string; district_detail?: string; street_units_total?: number; street_units_mapped?: number; gap_threshold_months?: number } }) {
+function About({ meta, plan }: { plan: "free" | "teams"; meta: Meta & { district?: string; district_detail?: string; street_units_total?: number; street_units_mapped?: number; gap_threshold_months?: number } }) {
   const coverage = meta.street_units_total ? Math.round((100 * (meta.street_units_mapped ?? 0)) / meta.street_units_total) : null;
   return (
     <div className="about glass" role="dialog" aria-label="About OpenWhere">
@@ -232,6 +234,10 @@ function About({ meta }: { meta: Meta & { district?: string; district_detail?: s
           <dd>{coverage != null ? `${meta.street_units_mapped?.toLocaleString()} of ${meta.street_units_total?.toLocaleString()} (${coverage}%)` : <span className="nodata">No data</span>}</dd>
         </dl>
       </section>
+
+      <p className="about-plan">
+        {plan === "teams" ? "Plan in use: Teams, unlocked on this device with an access code." : "Plan in use: Free."}
+      </p>
 
       <section className="about-sources">
         <h3>Sources</h3>
