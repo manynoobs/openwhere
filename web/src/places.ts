@@ -64,6 +64,22 @@ const PATH: Record<string, string> = {
 };
 const DOT_PATH = "M10 7a3 3 0 1 0 0 6 3 3 0 0 0 0-6z";
 
+// Food shops are the biggest and most varied layer, so at street zoom each kind gets its own glyph
+// (a bakery reads differently from a siu mei shop); every other category keeps one glyph.
+const KIND_PATH: Record<string, Record<string, string>> = {
+  food_shop: {
+    bakery: "M3.5 10a6.5 4.2 0 0 1 13 0v5.5h-13zM7.2 8.2l1.1 2.6M10.4 7.6l1.1 2.6M13.4 8.4l.8 2",
+    siu_mei: "M10 2.5v3.2M8.2 5.7h3.6M10 5.7c-2.8 0-4.4 2.6-4.4 5.6 0 3 1.9 5.2 4.4 5.2s4.4-2.2 4.4-5.2c0-3-1.6-5.6-4.4-5.6z",
+    frozen_confection: "M6.3 8.6a3.7 3.7 0 0 1 7.4 0zM6.3 8.6 10 17l3.7-8.4",
+    fresh_provision: "M4.5 15.5c0-6.5 4.5-11 11-11 0 6.5-4.5 11-11 11zM4.5 15.5l6.5-6.5",
+    food_factory: "M3.8 7.6h12.4l-1.6 8.9H5.4zM3.8 7.6l2.1-3.1h8.2l2.1 3.1M10 4.5v3.1",
+    canteen: "M6.5 3.5v13M4.5 3.5v4a2 2 0 0 0 4 0v-4M13.5 16.5v-13c2 1 2.6 3.6 2.6 6.6h-2.6",
+  },
+};
+/** the glyph for a kind within a category, when that category draws kinds apart */
+export const kindPath = (category: string, kind: string) => KIND_PATH[category]?.[kind] ?? null;
+export const kindsWithGlyphs = (category: string) => Object.keys(KIND_PATH[category] ?? {});
+
 // [light, dark]; blues, violets, magentas, cyans, taupe and slate only
 const HUE: Record<string, [string, string]> = {
   food_shop: ["#7D6A5B", "#B3A08F"],

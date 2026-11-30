@@ -52,6 +52,7 @@ export function MapView(p: Props) {
   const latest = useRef(p);
   latest.current = p;
   const themed = useRef(p.dark);
+  const forceLight = useRef(false);
 
   // create the map once
   useEffect(() => {
@@ -74,6 +75,9 @@ export function MapView(p: Props) {
     });
     map.touchZoomRotate.disableRotation();
     mapRef.current = map;
+    // the canvas follows its container, not only the window (a phone's toolbar, a split view)
+    const ro = new ResizeObserver(() => map.resize());
+    ro.observe(el.current!);
     if (import.meta.env.DEV) (window as unknown as { __map: MLMap }).__map = map;
 
     let hovered: number | null = null;
@@ -125,7 +129,7 @@ export function MapView(p: Props) {
     // ---- overlays ----------------------------------------------------------------------------------
     const ovLayers = (id: string) => [`ov-${id}-fill`, `ov-${id}-line`, `ov-${id}-circle`, `ov-${id}-label`];
     function colorOf(style: OverlayStyle) {
-      const base = !style.color || style.color === "ink" ? INK(latest.current.dark) : style.color;
+      const base = !style.color || style.color === "ink" ? INK(themed.current) : style.color;
       return ["coalesce", ["get", "color"], base] as maplibregl.ExpressionSpecification;
     }
     function setOverlay(id: string, data: GeoJSON.FeatureCollection | null, style: OverlayStyle = {}) {
@@ -181,7 +185,7 @@ export function MapView(p: Props) {
           "circle-radius": style.circle?.radius ?? 6,
           "circle-color": color,
           "circle-opacity": style.circle?.opacity ?? 1,
-          "circle-stroke-color": latest.current.dark ? "#1E1F22" : "#ffffff",
+          "circle-stroke-color": themed.current ? "#1E1F22" : "#ffffff",
           "circle-stroke-width": 2.5,
         },
       });
@@ -200,8 +204,8 @@ export function MapView(p: Props) {
             "text-max-width": 10,
           },
           paint: {
-            "text-color": INK(latest.current.dark),
-            "text-halo-color": latest.current.dark ? "#1E1F22" : "#ffffff",
+            "text-color": INK(themed.current),
+            "text-halo-color": themed.current ? "#1E1F22" : "#ffffff",
             "text-halo-width": 1.4,
           },
         });
@@ -257,6 +261,10 @@ export function MapView(p: Props) {
       onViewChange(fn) {
         viewFns.add(fn);
         return () => void viewFns.delete(fn);
+      },
+      printLight(on) {
+        forceLight.current = on;
+        if (ready.current) sync();
       },
     };
 
@@ -368,20 +376,21 @@ export function MapView(p: Props) {
 
     function sync() {
       const s = latest.current;
-      if (themed.current !== s.dark) {
-        themed.current = s.dark;
-        applyBasemap(map, s.dark);
-        setDarkTheme(s.dark);
-        registerBadges(map, s.dark);
+      const dark = s.dark && !forceLight.current;
+      if (themed.current !== dark) {
+        themed.current = dark;
+        applyBasemap(map, dark);
+        setDarkTheme(dark);
+        registerBadges(map, dark);
         themeUnitLayers(map, s.year, s.filters);
-        themePlaces(map, s.dark);
-        themeOverlays(s.dark);
+        themePlaces(map, dark);
+        themeOverlays(dark);
       }
       updateUnitLayers(map, s.year, s.filters);
       setHeatMode(map, s.heat, s.year);
       showUnitLayers(map, s.showUnits);
       const before = map.getLayer("unit-dot") ? "unit-dot" : undefined;
-      for (const c of s.places) setPlaceCategory(map, c.key, c.data, c.on, s.dark, before);
+      for (const c of s.places) setPlaceCategory(map, c.key, c.data, c.on, dark, before);
       showHeat(map, s.heat);
       if (selected !== s.selectedId) {
         setState(selected, "selected", false);
@@ -393,7 +402,10 @@ export function MapView(p: Props) {
     }
     (map as unknown as { _sync: () => void })._sync = sync;
 
-    return () => map.remove();
+    return () => {
+      ro.disconnect();
+      map.remove();
+    };
   }, []);
 
   // keep layers in step with props

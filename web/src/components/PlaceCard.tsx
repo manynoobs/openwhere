@@ -13,15 +13,21 @@ interface Props {
   category: PlaceCategory | undefined;
   dark: boolean;
   units: UnitProps[];
+  /** places of the same brand in this category's file, when the place has a brand */
+  sameBrand: number | null;
+  /** those places are drawn on the map */
+  brandShown: boolean;
+  onShowBrand: () => void;
   onClose: () => void;
   onCheck: () => void;
 }
 
 const RADIUS = 100;
+const NOUN: Record<string, string> = { convenience: "stores", supermarket: "stores", pharmacy: "shops", food_shop: "shops", beauty: "salons", gym: "gyms", hotel: "hotels", mall: "malls" };
 
-export function PlaceCard({ place, at, category, dark, units, onClose, onCheck }: Props) {
+export function PlaceCard({ place, at, category, dark, units, sameBrand, brandShown, onShowBrand, onClose, onCheck }: Props) {
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && !e.defaultPrevented && onClose();
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
@@ -58,7 +64,14 @@ export function PlaceCard({ place, at, category, dark, units, onClose, onCheck }
           {place.b && (
             <div>
               <dt>Brand</dt>
-              <dd>{place.b}</dd>
+              <dd>
+                {place.b}
+                {sameBrand != null && sameBrand > 1 && (
+                  <small>
+                    {sameBrand.toLocaleString("en-GB")} {place.b} {NOUN[place.c] ?? "places"} on the map
+                  </small>
+                )}
+              </dd>
             </div>
           )}
           <div>
@@ -71,6 +84,12 @@ export function PlaceCard({ place, at, category, dark, units, onClose, onCheck }
             <Icon name="target" size={16} />
             Check this spot
           </button>
+          {place.b && sameBrand != null && sameBrand > 1 && (
+            <button className="btn" onClick={onShowBrand} aria-pressed={brandShown}>
+              <Icon name="places" size={16} />
+              {brandShown ? `Showing all ${sameBrand.toLocaleString("en-GB")}` : `Show all ${sameBrand.toLocaleString("en-GB")}`}
+            </button>
+          )}
         </div>
       </div>
       <div className="panel-body">

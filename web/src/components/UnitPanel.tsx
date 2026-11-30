@@ -5,8 +5,19 @@ import { Icon } from "./Icon";
 import { PinMark } from "./PinMark";
 import { shortAddress } from "./Search";
 
+/** what ties a shopfront to the tools: its brand, its station area, a liquor licence on record */
+export interface UnitLinks {
+  brand?: { key: string; name: string; now: number };
+  area?: { ref: string; name: string };
+  /** date of the liquor licence list the unit appears in */
+  liquor?: string;
+}
+
 interface Props {
   id: number | null;
+  links: UnitLinks;
+  onBrand: (key: string) => void;
+  onArea: (ref: string) => void;
   props: UnitProps | null;
   pinned: boolean;
   canPin: boolean;
@@ -20,7 +31,7 @@ interface Props {
 }
 
 /** a shopfront's card; DetailShell provides the sliding panel around it */
-export function UnitPanel({ id, props, pinned, canPin, priceBands, rentMeta, onPin, onClose, onCheck, saved, onSave }: Props) {
+export function UnitPanel({ id, links, onBrand, onArea, props, pinned, canPin, priceBands, rentMeta, onPin, onClose, onCheck, saved, onSave }: Props) {
   const [unit, setUnit] = useState<UnitDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -37,7 +48,8 @@ export function UnitPanel({ id, props, pinned, canPin, priceBands, rentMeta, onP
   }, [id]);
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && id != null && onClose();
+    // Escape closes the card unless something above it (a popover, a sheet, a field) took it first
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && !e.defaultPrevented && id != null && onClose();
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [id, onClose]);
@@ -54,17 +66,15 @@ export function UnitPanel({ id, props, pinned, canPin, priceBands, rentMeta, onP
           <div className="top">
             <div className="who">
               <h2>{listedNow ? props.s || "Sign not recorded" : "No restaurant licence now"}</h2>
-              {listedNow && <Cuisine u={u} props={props} />}
+              {listedNow && <Cuisine u={u} props={props} price={props.pr >= 0 ? priceBands[props.pr] : ""} />}
+              {links.brand && (
+                <button className="panel-link" onClick={() => onBrand(links.brand!.key)}>
+                  {listedNow ? "Part of" : "Last sign was part of"} {links.brand.name} · <span className="num">{links.brand.now.toLocaleString("en-GB")}</span>{" "}
+                  {links.brand.now === 1 ? "branch" : "branches"}
+                  <Icon name="chevron" size={12} />
+                </button>
+              )}
             </div>
-            <button
-              className="close"
-              onClick={onSave}
-              aria-pressed={saved}
-              aria-label={saved ? "Saved to shortlist; remove it" : "Save to shortlist"}
-              title={saved ? "Saved to shortlist" : "Save to shortlist"}
-            >
-              <Icon name={saved ? "bookmarkFilled" : "bookmark"} size={16} />
-            </button>
             <button className="close" aria-label="Close" onClick={onClose}>
               <Icon name="close" size={16} />
             </button>
@@ -75,10 +85,6 @@ export function UnitPanel({ id, props, pinned, canPin, priceBands, rentMeta, onP
           </div>
 
           <dl className="keyfacts num">
-            <div>
-              <dt>Price per person</dt>
-              <dd>{listedNow ? props.pr >= 0 ? priceBands[props.pr] : <span className="nodata">No data</span> : "–"}</dd>
-            </div>
             <div>
               <dt>Store changes since 2016</dt>
               <dd className="with-pin">
@@ -96,9 +102,26 @@ export function UnitPanel({ id, props, pinned, canPin, priceBands, rentMeta, onP
                 {props.mtr} m <small>{props.mtrx}</small>
               </dd>
             </div>
+            <div>
+              <dt>Station area</dt>
+              <dd>
+                {links.area ? (
+                  <button className="linkbtn" onClick={() => onArea(links.area!.ref)}>
+                    {links.area.name}
+                  </button>
+                ) : props.st == null ? (
+                  <span className="nodata">None within 800 m</span>
+                ) : (
+                  "…"
+                )}
+              </dd>
+            </div>
             <div className="wide">
-              <dt>Kitchen</dt>
-              <dd>{kitchen(u, props)}</dd>
+              <dt>Licences on record</dt>
+              <dd>
+                {kitchen(u, props)}
+                {links.liquor && <small>Liquor licence on record, FEHD list of {links.liquor}</small>}
+              </dd>
             </div>
           </dl>
 
@@ -107,9 +130,20 @@ export function UnitPanel({ id, props, pinned, canPin, priceBands, rentMeta, onP
               <Icon name="target" size={16} />
               Check this spot
             </button>
-            <button className="btn" onClick={onPin} disabled={!pinned && !canPin} aria-pressed={pinned}>
+            <button className="btn" onClick={onSave} aria-pressed={saved}>
+              <Icon name={saved ? "bookmarkFilled" : "bookmark"} size={16} />
+              {saved ? "Saved" : "Save"}
+            </button>
+            <button
+              className="btn"
+              onClick={onPin}
+              disabled={!pinned && !canPin}
+              aria-pressed={pinned}
+              aria-label={pinned ? "Pinned to compare histories; unpin" : "Pin to compare histories"}
+              title="Compare this shopfront’s history with up to two others"
+            >
               <Icon name="pin" size={16} />
-              {pinned ? "Pinned" : canPin ? "Pin to compare" : "Compare holds 3"}
+              {pinned ? "Pinned" : canPin ? "Pin" : "3 pinned"}
             </button>
           </div>
         </div>
@@ -124,16 +158,18 @@ export function UnitPanel({ id, props, pinned, canPin, priceBands, rentMeta, onP
   );
 }
 
-function Cuisine({ u, props }: { u: UnitDetail | null; props: UnitProps }) {
+function Cuisine({ u, props, price }: { u: UnitDetail | null; props: UnitProps; price: string }) {
   const or = u?.openrice;
-  if (or) return <p className="cuisine">{or.cuisines.join(" · ")}</p>;
+  const per = price ? ` · ${price} a person` : "";
+  if (or) return <p className="cuisine num">{or.cuisines.join(" · ")}{per}</p>;
   if (props.cu && props.cu !== "unknown")
     return (
-      <p className="cuisine">
+      <p className="cuisine num">
         {CUISINE_LABEL[props.cu]} <small>guessed from the name</small>
+        {per}
       </p>
     );
-  return null;
+  return price ? <p className="cuisine num">{price} a person</p> : null;
 }
 
 const hkd = (n: number) => `$${n.toLocaleString("en-HK")}`;
@@ -250,9 +286,10 @@ function History({ u }: { u: UnitDetail }) {
         })}
       </ol>
 
-      <details className="records">
+      <details className="t-disc records">
         <summary>
-          Records behind this <Icon name="chevron" size={14} />
+          <span>Records behind this</span>
+          <Icon name="chevron" size={14} />
         </summary>
         <ul className="record-notes">
           {hs.map((h, i) => (
@@ -288,7 +325,7 @@ function History({ u }: { u: UnitDetail }) {
         <p className="fine">
           Source: FEHD restaurant licence lists (English and Chinese), monthly files {monthYear(u.first_file)} –{" "}
           {monthYear(u.latest_file)}. Price and cuisine from OpenRice where a listing matched this shop. Not a record of ownership,
-          tenancy or business performance.
+          tenure or trade.
         </p>
       </details>
     </>

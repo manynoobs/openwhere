@@ -1,5 +1,6 @@
+import type maplibregl from "maplibre-gl";
 import type { Map as MLMap } from "maplibre-gl";
-import { placeHue, placePath, type PlaceCollection } from "../places";
+import { kindPath, kindsWithGlyphs, placeHue, placePath, type PlaceCollection } from "../places";
 
 // Places from the Explore chips: one source per category. Small quiet dots in the category's hue
 // at district zoom, a round tile with the category glyph from street zoom, names from zoom 16.6.
@@ -10,7 +11,7 @@ const ICON_FROM = 15.6;
 export const placeLayerIds = (key: string) => [`${PLACE_PREFIX}${key}-dot`, `${PLACE_PREFIX}${key}-icon`];
 export const isPlaceLayer = (id: string) => id.startsWith(PLACE_PREFIX);
 
-function drawTile(key: string, pr: number, dark: boolean) {
+function drawTile(key: string, pr: number, dark: boolean, path = placePath(key)) {
   const s = 18;
   const pad = 3;
   const c = document.createElement("canvas");
@@ -38,7 +39,7 @@ function drawTile(key: string, pr: number, dark: boolean) {
   g.lineCap = "round";
   g.lineJoin = "round";
   g.strokeStyle = "#FFFFFF";
-  g.stroke(new Path2D(placePath(key)));
+  g.stroke(new Path2D(path));
   return g.getImageData(0, 0, c.width, c.height);
 }
 
@@ -46,10 +47,19 @@ const imageName = (key: string) => `plc-${key}`;
 
 function registerImage(map: MLMap, key: string, dark: boolean) {
   const pr = Math.max(2, Math.ceil(window.devicePixelRatio || 1));
-  const img = drawTile(key, pr, dark);
-  if (map.hasImage(imageName(key))) map.updateImage(imageName(key), img);
-  else map.addImage(imageName(key), img, { pixelRatio: pr });
+  const put = (name: string, img: ImageData) => {
+    if (map.hasImage(name)) map.updateImage(name, img);
+    else map.addImage(name, img, { pixelRatio: pr });
+  };
+  put(imageName(key), drawTile(key, pr, dark));
+  // kinds with their own glyph, in the category's hue
+  for (const k of kindsWithGlyphs(key)) put(`${imageName(key)}-${k}`, drawTile(key, pr, dark, kindPath(key, k)!));
 }
+/** the kind's own tile where it has one, else the category's */
+const iconFor = (key: string): maplibregl.ExpressionSpecification | string =>
+  kindsWithGlyphs(key).length
+    ? ["coalesce", ["image", ["concat", `${imageName(key)}-`, ["get", "k"]]], ["image", imageName(key)]]
+    : imageName(key);
 
 /** add (once) or show/hide one category's layers; `beforeId` keeps them under the shop pins */
 export function setPlaceCategory(map: MLMap, key: string, data: PlaceCollection | null, on: boolean, dark: boolean, beforeId?: string) {
@@ -86,7 +96,7 @@ export function setPlaceCategory(map: MLMap, key: string, data: PlaceCollection 
         source: src,
         minzoom: ICON_FROM,
         layout: {
-          "icon-image": imageName(key),
+          "icon-image": iconFor(key),
           "icon-size": ["interpolate", ["linear"], ["zoom"], ICON_FROM, 0.8, 18, 1],
           "icon-allow-overlap": true,
           "icon-ignore-placement": true,

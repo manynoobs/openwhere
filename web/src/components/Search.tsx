@@ -84,7 +84,7 @@ export function Search({ district, onPick, onActive, onFocusField }: Props) {
             if (e.key === "ArrowDown") setActive((a) => Math.min(a + 1, results.length - 1));
             else if (e.key === "ArrowUp") setActive((a) => Math.max(a - 1, 0));
             else if (e.key === "Enter" && results[active]) pick(results[active]);
-            else if (e.key === "Escape") input.current?.blur();
+            else if (e.key === "Escape") (e.preventDefault(), input.current?.blur());
             else return;
             e.preventDefault();
           }}

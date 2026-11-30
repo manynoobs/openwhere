@@ -11,7 +11,10 @@ import { PinMark } from "./PinMark";
 interface Props {
   meta: Meta | null;
   examples: { label: string; unit: UnitProps }[];
-  brandExample: { label: string; on: boolean; toggle: () => void };
+  /** one chain, opened in Brands */
+  brandExample: { label: string; open: () => void };
+  /** restaurants listed now, for the Restaurants chip */
+  restaurantsNow: number;
   onExample: (u: UnitProps) => void;
   categories: PlaceCategory[];
   placesOn: Set<string>;
@@ -24,7 +27,10 @@ interface Props {
   onTool: (id: string) => void;
 }
 
-const FIRST = 5; // place chips shown before "More"
+const FIRST = 4; // place chips shown before "More": food shops, convenience stores, supermarkets, pharmacies
+// shorter chip names where the category's own label is long
+const SHORT: Record<string, string> = { pharmacy: "Pharmacies", beauty: "Hair and beauty", entertainment: "Entertainment", transit: "Transport" };
+const count = (n: number) => n.toLocaleString("en-GB");
 
 export function Home(p: Props) {
   const [more, setMore] = useState(false);
@@ -34,7 +40,8 @@ export function Home(p: Props) {
   return (
     <div className="home">
       <p className="statement">
-        Every licensed restaurant in Hong Kong since 2016. The number on each pin counts how often the shop’s sign changed.
+        Every licensed restaurant in Hong Kong since 2016, and the food shops, stores and services around them. The number on a pin
+        counts how often that shop’s sign changed.
       </p>
       {p.examples.length > 0 && (
         <div className="examples" aria-label="Try">
@@ -44,18 +51,17 @@ export function Home(p: Props) {
               {e.label}
             </button>
           ))}
-          <button aria-pressed={p.brandExample.on} onClick={p.brandExample.toggle}>
-            {p.brandExample.label}
-          </button>
+          <button onClick={p.brandExample.open}>{p.brandExample.label}</button>
         </div>
       )}
 
       <section className="home-group" aria-labelledby="explore-h">
         <h3 id="explore-h">Explore</h3>
         <div className="chips" role="group" aria-label="Map layers">
-          <button className="chip" aria-pressed={p.restaurants} onClick={p.onRestaurants}>
+          <button className="chip" aria-pressed={p.restaurants} onClick={p.onRestaurants} aria-label={`Restaurants, ${p.restaurantsNow.toLocaleString("en-GB")} listed now`}>
             <PinMark n={0} size={12} label="" />
             Restaurants
+            {p.restaurantsNow > 0 && <span className="chip-n num">{count(p.restaurantsNow)}</span>}
           </button>
           {cats.map((c) => (
             <button
@@ -64,10 +70,12 @@ export function Home(p: Props) {
               aria-pressed={p.placesOn.has(c.key)}
               aria-busy={p.loading.has(c.key)}
               onClick={() => p.onPlaces(c.key)}
-              title={`${c.n.toLocaleString()} ${c.label.toLowerCase()}`}
+              aria-label={`${c.label}, ${c.n.toLocaleString("en-GB")}`}
+              title={c.kinds.length > 1 ? c.kinds.map((k) => `${k.label} ${k.n.toLocaleString("en-GB")}`).join(" · ") : undefined}
             >
               <i className="chip-dot" style={{ background: placeHue(c.key, p.dark) }} aria-hidden="true" />
-              {c.label}
+              {SHORT[c.key] ?? c.label}
+              <span className="chip-n num">{count(c.n)}</span>
             </button>
           ))}
           {(hidden > 0 || more) && (

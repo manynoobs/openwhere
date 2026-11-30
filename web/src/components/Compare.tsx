@@ -66,7 +66,7 @@ export function CompareSheet({ ids, facts, onClose, onUnpin, onOpen }: Props) {
   return (
     <section className="sheet glass" aria-label="Compare pinned shopfronts">
       <header className="sheet-head">
-        <h2>Compare</h2>
+        <h2>Compare histories</h2>
         <span className="sheet-count num">{ids.length} of 3 pinned</span>
         <span className="sheet-spacer" />
         <button className="close" aria-label="Close compare" onClick={onClose}>
@@ -88,7 +88,7 @@ export function CompareSheet({ ids, facts, onClose, onUnpin, onOpen }: Props) {
         {Array.from({ length: empty }, (_, i) => (
           <div className="cmp-lane cmp-empty" key={`e${i}`}>
             <span className="cmp-empty-pin" />
-            <span>Pin another shopfront from its history panel to compare it here</span>
+            <span>Pin another shop from its card to compare its history here</span>
           </div>
         ))}
       </div>

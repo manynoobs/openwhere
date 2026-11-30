@@ -4,7 +4,7 @@ import type { MapHandle, MapInsets } from "./map/handle";
 import { Search } from "./components/Search";
 import { Controls } from "./components/Controls";
 import { Legend, YearBar } from "./components/Bottom";
-import { UnitPanel } from "./components/UnitPanel";
+import { UnitPanel, type UnitLinks } from "./components/UnitPanel";
 import { CompareSheet } from "./components/Compare";
 import { Icon } from "./components/Icon";
 import { PinMark } from "./components/PinMark";
@@ -15,9 +15,10 @@ import { DetailShell } from "./components/DetailShell";
 import { PlaceCard } from "./components/PlaceCard";
 import { heatAt, loadHeatGrid, loadMeta, loadOptional, type HeatGrid } from "./data";
 import { metres } from "./map/geo";
-import { kindLabel, loadFacilities, loadPlaceCategory, loadPlaceIndex, type PlaceCategory, type PlaceCollection, type PlaceProps } from "./places";
+import { kindLabel, placeHue, loadFacilities, loadPlaceCategory, loadPlaceIndex, type PlaceCategory, type PlaceCollection, type PlaceProps } from "./places";
 import { TOOLS, toolById } from "./tools";
 import type { SheetDetent, ToolContext } from "./tools/types";
+import { brandName, type AreasFile, type BrandsFile } from "./tools/files";
 import { unitKey, useShortlist } from "./shortlist";
 import { useAppearance } from "./theme";
 import { CUISINE_LABEL, DEFAULT_FILTERS, normName, YEARS, type Filters, type Meta, type UnitProps } from "./types";
@@ -26,6 +27,9 @@ type FullMeta = Meta & { district?: string };
 type Hover = { x: number; y: number; props?: UnitProps; lngLat: [number, number] } | null;
 
 const LAST = YEARS[YEARS.length - 1];
+const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+/** "2026-11-30" -> "30 Nov 2026" */
+const dayMonth = (iso: string) => `${Number(iso.slice(8, 10))} ${MON[Number(iso.slice(5, 7)) - 1]} ${iso.slice(0, 4)}`;
 const listedNow = (u: UnitProps) => u.l[u.l.length - 1] === "1";
 const COMPARE_RADIUS = 200; // metres, for the same-cuisine count in Compare
 const NARROW = "(max-width: 720px)";
@@ -35,7 +39,7 @@ const EXAMPLE_SHOPS = [
   { label: "3B Waterloo Rd", start: "G/F, NO.3B WATERLOO ROAD" },
   { label: "11A Hau Fook", start: "GROUND FLOOR, 11A HAU FOOK STREET" },
 ];
-const EXAMPLE_BRAND = "McDonald’s";
+const EXAMPLE_BRAND = { label: "McDonald’s", key: "mcdonalds" };
 
 /** does the unit pass the filters in the year at index i (the same rules as the map's filter) */
 function passes(u: UnitProps, i: number, f: Filters, brandIds: Set<number> | null) {
@@ -83,7 +87,7 @@ function writeHash(shop: number | null, tool: string | null, params: Record<stri
 }
 
 /** a tool's view of the map: what it draws is cleared when it closes, and it can't draw after */
-function scopeMap(h: MapHandle, tool: string) {
+function scopeMap(h: MapHandle, tool: string, onLit: (on: boolean) => void) {
   let live = true;
   let lit = false;
   let picking = false;
@@ -94,7 +98,8 @@ function scopeMap(h: MapHandle, tool: string) {
     fitBounds: (...a) => live && h.fitBounds(...a),
     highlight: (x) => {
       if (!live) return;
-      lit = !!x;
+      lit = !!(x && (x.primary?.length || x.secondary?.length || x.context?.length));
+      onLit(lit);
       h.highlight(x);
     },
     setOverlay: (id, data, style) => {
@@ -110,6 +115,7 @@ function scopeMap(h: MapHandle, tool: string) {
       h.pickPoint(fn);
     },
     getView: () => h.getView(),
+    printLight: (on) => live && h.printLight(on),
     onViewChange: (fn) => h.onViewChange((v) => live && fn(v)),
   };
   const dispose = () => {
@@ -117,6 +123,7 @@ function scopeMap(h: MapHandle, tool: string) {
     for (const id of overlays) h.setOverlay(ns(id), null);
     if (lit) h.highlight(null);
     if (picking) h.pickPoint(null);
+    onLit(false);
     live = false;
   };
   return { map, dispose };
@@ -152,7 +159,14 @@ export default function App() {
   const [failed, setFailed] = useState<string | null>(null);
   const { appearance, setAppearance, dark } = useAppearance();
   const narrow = useMedia(NARROW);
-  const [detent, setDetent] = useState<SheetDetent>("half");
+  const detentRef = useRef<SheetDetent>("half");
+  const [detent, setDetentState] = useState<SheetDetent>("half");
+  // the ref changes at once, so a fit asked for in the same moment pads for the coming detent
+  const setDetent = useCallback((d: SheetDetent | ((d: SheetDetent) => SheetDetent)) => {
+    const next = typeof d === "function" ? d(detentRef.current) : d;
+    detentRef.current = next;
+    setDetentState(next);
+  }, []);
   const [searching, setSearching] = useState(false);
   const [toolId, setToolId] = useState<string | null>(null);
   const [toolParams, setToolParams] = useState<Record<string, string>>({});
@@ -169,8 +183,14 @@ export default function App() {
   const detailOpen = useRef(false);
   const sheetVisible = useRef(0);
   const insets = useCallback((): MapInsets => {
-    if (narrowRef.current)
-      return { top: 64, left: 0, right: 0, bottom: detailOpen.current ? Math.round(window.innerHeight * 0.62) : sheetVisible.current };
+    if (narrowRef.current) {
+      const H = window.innerHeight;
+      // a tool usually asks for a detent and fits the map in the same moment, so pad for where the
+      // sheet is going as well as where it is; keep at least 40% of the screen for the map
+      const going = detentRef.current === "full" ? H - 56 : detentRef.current === "half" ? Math.round(H * 0.5) : 0;
+      const sheet = detailOpen.current ? Math.round(H * 0.62) : Math.max(sheetVisible.current, going);
+      return { top: 64, left: 0, right: 0, bottom: Math.min(sheet, Math.round(H * 0.6)) };
+    }
     return { top: 56, left: 372, right: detailOpen.current ? 412 : 0, bottom: 84 };
   }, []);
 
@@ -234,23 +254,27 @@ export default function App() {
   }, [all, year, filters, brandIds]);
 
   const byId = useMemo(() => new Map(all.map((u) => [u.id, u])), [all]);
+  const restaurantsNow = useMemo(() => all.filter(listedNow).length, [all]);
 
   /** open a shopfront's card and fly to it */
   const open = useCallback(
     (u: UnitProps, fly = true) => {
       detailOpen.current = true;
       setPlace(null);
+      // the open shop is always drawn (lifted above the rest), so Filters stay as the user set them
       setSelected(u);
-      if (!u.sl) setFilters((f) => (f.streetOnly ? { ...f, streetOnly: false } : f));
       if (fly && u.lon != null && u.lat != null) handle?.flyTo(u.lon, u.lat);
     },
     [handle],
   );
+  const toolOpenRef = useRef(false);
   const closeDetail = useCallback(() => {
+    // on a phone, Home comes back up to where it was before the card lowered it
+    if (detailOpen.current && narrowRef.current && !toolOpenRef.current && detentRef.current === "peek") setDetent("half");
     detailOpen.current = false;
     setSelected(null);
     setPlace(null);
-  }, []);
+  }, [setDetent]);
   const select = useCallback(
     (id: number | null, props?: UnitProps) => {
       if (id == null || !props) return closeDetail();
@@ -258,6 +282,62 @@ export default function App() {
     },
     [byId, open, closeDetail],
   );
+
+  // what ties the open shopfront to the tools: its brand, station area and a liquor licence on record.
+  // The files load the first time a shop opens (and are shared with the tools through loadOptional).
+  const [linkFiles, setLinkFiles] = useState<{ brands?: BrandsFile | null; areas?: AreasFile | null; liquor?: { generated: string; ids: Set<number> } | null }>({});
+  useEffect(() => {
+    if (!selected) return;
+    if (selected.b && linkFiles.brands === undefined)
+      loadOptional<BrandsFile>("brands.json").then((b) => setLinkFiles((f) => ({ ...f, brands: b })), () => setLinkFiles((f) => ({ ...f, brands: null })));
+    if (selected.st != null && linkFiles.areas === undefined)
+      loadOptional<AreasFile>("areas.json").then((a) => setLinkFiles((f) => ({ ...f, areas: a })), () => setLinkFiles((f) => ({ ...f, areas: null })));
+    if (linkFiles.liquor === undefined)
+      loadOptional<{ generated: string; ids: number[] }>("places/liquor_ids.json").then(
+        (l) => setLinkFiles((f) => ({ ...f, liquor: l ? { generated: l.generated, ids: new Set(l.ids) } : null })),
+        () => setLinkFiles((f) => ({ ...f, liquor: null })),
+      );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selected]);
+  const brandByKey = useMemo(() => new Map((linkFiles.brands?.brands ?? []).map((b) => [b.k, b])), [linkFiles.brands]);
+  const links = useMemo<UnitLinks>(() => {
+    if (!selected) return {};
+    const b = selected.b ? brandByKey.get(selected.b) : undefined;
+    const st = selected.st != null ? linkFiles.areas?.stations.find((s) => s.id === selected.st) : undefined;
+    const lq = linkFiles.liquor;
+    return {
+      brand: b ? { key: b.k, name: brandName(b), now: b.now } : undefined,
+      area: st ? { ref: `st:${st.id}`, name: st.tc ? `${st.en} ${st.tc}` : st.en } : undefined,
+      liquor: lq && lq.ids.has(selected.id) ? dayMonth(lq.generated) : undefined,
+    };
+  }, [selected, brandByKey, linkFiles]);
+
+  // a chain store's card can draw every place of its brand in the same category file
+  const [brandShown, setBrandShown] = useState<string | null>(null);
+  const sameBrand = useMemo(() => {
+    const b = place?.props.b;
+    const fc = place ? placeData[place.props.c] : undefined;
+    return b && fc ? fc.features.filter((f) => f.properties.b === b) : [];
+  }, [place, placeData]);
+  useEffect(() => {
+    if (!place || place.props.b !== brandShown) setBrandShown(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [place]);
+  useEffect(() => {
+    if (!handle) return;
+    if (!brandShown || !sameBrand.length || !place) return handle.setOverlay("app-place-brand", null);
+    handle.setOverlay(
+      "app-place-brand",
+      { type: "FeatureCollection", features: sameBrand },
+      { color: placeHue(place.props.c, dark), circle: { radius: 5 } },
+    );
+    handle.fitBounds(sameBrand.map((f) => f.geometry.coordinates as [number, number]), { maxZoom: 15 });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [brandShown, handle]);
+  useEffect(() => {
+    if (handle && brandShown && place) handle.setOverlay("app-place-brand", { type: "FeatureCollection", features: sameBrand }, { color: placeHue(place.props.c, dark), circle: { radius: 5 } });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dark]);
 
   const panelOpen = selected != null || place != null;
   const togglePin = () => {
@@ -277,7 +357,9 @@ export default function App() {
     setToolId(null);
     setToolParams({});
   }, []);
-  const scoped = useMemo(() => (handle && toolId ? scopeMap(handle, toolId) : null), [handle, toolId]);
+  // while a tool draws its own set of shops, Filters says so (its set ignores them; the rest follow them)
+  const [toolLit, setToolLit] = useState(false);
+  const scoped = useMemo(() => (handle && toolId ? scopeMap(handle, toolId, setToolLit) : null), [handle, toolId]);
   useEffect(() => () => scoped?.dispose(), [scoped]);
 
   const checkSpot = useCallback(
@@ -321,6 +403,7 @@ export default function App() {
   }, [scoped, toolId, all, byId, meta, mapFilters, year, heat, dark, narrow, toolParams, open, selected, openTool, goHome, shortlist]);
 
   const activeTool = toolById(toolId);
+  toolOpenRef.current = !!toolId;
   const toolView = activeTool
     ? {
         id: activeTool.id,
@@ -448,11 +531,8 @@ export default function App() {
     <Home
       meta={meta}
       examples={examples}
-      brandExample={{
-        label: EXAMPLE_BRAND,
-        on: normName(filters.brand) === normName(EXAMPLE_BRAND),
-        toggle: () => setFilters((f) => ({ ...f, brand: normName(f.brand) === normName(EXAMPLE_BRAND) ? "" : EXAMPLE_BRAND })),
-      }}
+      brandExample={{ label: EXAMPLE_BRAND.label, open: () => openTool("brands", { brand: EXAMPLE_BRAND.key }) }}
+      restaurantsNow={restaurantsNow}
       onExample={(u) => {
         open(u);
         if (narrowRef.current) setDetent("peek");
@@ -527,6 +607,7 @@ export default function App() {
         meta={meta}
         appearance={appearance}
         setAppearance={setAppearance}
+        toolNote={toolLit && activeTool ? activeTool.title : null}
       />
 
       <div className="mapfoot">
@@ -560,12 +641,24 @@ export default function App() {
             category={categoryOf(place.props)}
             dark={dark}
             units={all}
+            sameBrand={sameBrand.length || null}
+            brandShown={brandShown === place.props.b}
+            onShowBrand={() => setBrandShown((b) => (b === place.props.b ? null : place.props.b ?? null))}
             onClose={closeDetail}
             onCheck={() => checkSpot(place.at[0], place.at[1], "")}
           />
         ) : (
           <UnitPanel
             id={selected?.id ?? null}
+            links={links}
+            onBrand={(k) => {
+              if (narrowRef.current) closeDetail();
+              openTool("brands", { brand: k });
+            }}
+            onArea={(ref) => {
+              if (narrowRef.current) closeDetail();
+              openTool("areas", { area: ref });
+            }}
             props={selected}
             pinned={selected ? pinned.includes(selected.id) : false}
             canPin={pinned.length < 3}

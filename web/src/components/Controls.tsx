@@ -13,6 +13,8 @@ interface Props {
   meta: Meta | null;
   appearance: Appearance;
   setAppearance: (a: Appearance) => void;
+  /** the open tool's title while it draws its own set of shops on the map */
+  toolNote: string | null;
 }
 
 const LOOKS: [Appearance, string, IconName][] = [
@@ -22,7 +24,7 @@ const LOOKS: [Appearance, string, IconName][] = [
 ];
 
 // Map controls, top right: what the map shows (Shops or Shop lifespan), Filters, appearance, About.
-export function Controls({ heat, setHeat, filters, setFilters, shown, meta, appearance, setAppearance }: Props) {
+export function Controls({ heat, setHeat, filters, setFilters, shown, meta, appearance, setAppearance, toolNote }: Props) {
   const [open, setOpen] = useState<"filters" | "about" | "look" | null>(null);
   const box = useRef<HTMLDivElement>(null);
   const active = activeFilters(filters);
@@ -32,12 +34,17 @@ export function Controls({ heat, setHeat, filters, setFilters, shown, meta, appe
     const onDown = (e: MouseEvent) => {
       if (!box.current?.contains(e.target as Node)) setOpen(null);
     };
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(null);
+    // the open popover takes Escape before the cards and sheets underneath it
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.preventDefault();
+      setOpen(null);
+    };
     window.addEventListener("mousedown", onDown);
-    window.addEventListener("keydown", onKey);
+    document.addEventListener("keydown", onKey);
     return () => {
       window.removeEventListener("mousedown", onDown);
-      window.removeEventListener("keydown", onKey);
+      document.removeEventListener("keydown", onKey);
     };
   }, [open]);
 
@@ -57,6 +64,11 @@ export function Controls({ heat, setHeat, filters, setFilters, shown, meta, appe
         </button>
         {open === "filters" && (
           <div className="popover glass" role="dialog" aria-label="Filters">
+            {toolNote && (
+              <p className="ftool">
+                {toolNote} shows its own shops whatever these filters say. They apply to the other shops on the map.
+              </p>
+            )}
             <div className="fgroup">
               <label className="site-field">
                 <span>Brand or shop name</span>
@@ -185,44 +197,58 @@ export function Controls({ heat, setHeat, filters, setFilters, shown, meta, appe
 function About({ meta }: { meta: Meta & { district?: string; district_detail?: string; street_units_total?: number; street_units_mapped?: number; gap_threshold_months?: number } }) {
   const coverage = meta.street_units_total ? Math.round((100 * (meta.street_units_mapped ?? 0)) / meta.street_units_total) : null;
   return (
-    <div className="about glass" role="dialog" aria-label="About the data">
-      <h2>About the data</h2>
-      <p>
-        Every point is a shopfront that has held a restaurant licence in {meta.district_detail}. The counts come from the
-        Food and Environmental Hygiene Department’s licence lists, one archived file per month from{" "}
-        {monthYear(meta.first_file)} to {monthYear(meta.latest_file)}.
-      </p>
-      <p>
-        A <b>store change</b> is a shop with a different sign listed at an address after the previous one stopped being listed.
-      </p>
-      <p>
-        <b>Shop lifespan</b> shows the share of shops that opened here since 2016 and were no longer listed three years later,
-        counting shops that are still open as lasting at least that long. Red means high turnover; green means low. The
-        colour fades where it rests on few shops.
-      </p>
-      <p>
-        <b>Price per person and cuisine</b> come from OpenRice where a listing matched the shop. Otherwise cuisine is guessed
-        from the shop’s name, and left as unclear when the name doesn’t say. <b>Places</b>{" "}
-        in Explore and MTR exits come from the Lands Department’s iGeoCom, and pharmacies from the Drug Office register; distances are
-        straight-line.
-      </p>
-      <p>
-        <b>Rent nearby</b> is the median of shop leases Centaline Commercial recorded within 150 m (300 m where fewer than five)
-        over the last three years, on the same level as the shop: street level or upstairs.
-      </p>
-      <dl className="num">
-        <dt>Monthly files read (English and Chinese)</dt>
-        <dd>{meta.files_good}</dd>
-        <dt>Files set aside as damaged</dt>
-        <dd>{meta.files_quarantined}</dd>
-        <dt>Shopfronts on the map</dt>
-        <dd>{meta.units.toLocaleString()}</dd>
-        <dt>Street-level shopfronts placed</dt>
-        <dd>{coverage != null ? `${meta.street_units_mapped?.toLocaleString()} of ${meta.street_units_total?.toLocaleString()} (${coverage}%)` : "–"}</dd>
-      </dl>
-      <p className="fine">
-        From FEHD licence lists. Not a record of ownership, tenancy or business performance.
-      </p>
+    <div className="about glass" role="dialog" aria-label="About OpenWhere">
+      <h2>About OpenWhere</h2>
+
+      <section>
+        <h3>What this is</h3>
+        <p>
+          Every shopfront that has held a restaurant licence in {meta.district_detail ?? "Hong Kong"}, one archived licence list a month from{" "}
+          {monthYear(meta.first_file)} to {monthYear(meta.latest_file)}, with the food shops, stores and services around them. It shows
+          what the public records say; it is not a record of ownership, tenure or trade, and it gives no advice.
+        </p>
+      </section>
+
+      <section>
+        <h3>How to read it</h3>
+        <p>
+          The number on a pin is its <b>store changes</b>: how often a shop with a different sign was listed at the address after the previous
+          one stopped being listed. A white pin has no licence listed now.
+        </p>
+        <p>
+          <b>Shop lifespan</b> shades the streets by the share of shops first listed since 2016 that were no longer listed three years later.
+          The colour fades where it rests on few shops.
+        </p>
+        <p>
+          <b>Rent</b> is the median of shop leases recorded nearby on the same level, with the number of leases it rests on. Cuisine is from
+          OpenRice where a listing matched, otherwise guessed from the shop’s name and marked as such. Distances are straight-line.
+        </p>
+        <dl className="num">
+          <dt>Monthly files read (English and Chinese)</dt>
+          <dd>{meta.files_good}</dd>
+          <dt>Shopfronts on the map</dt>
+          <dd>{meta.units.toLocaleString()}</dd>
+          <dt>Street-level shopfronts placed</dt>
+          <dd>{coverage != null ? `${meta.street_units_mapped?.toLocaleString()} of ${meta.street_units_total?.toLocaleString()} (${coverage}%)` : <span className="nodata">No data</span>}</dd>
+        </dl>
+      </section>
+
+      <section className="about-sources">
+        <h3>Sources</h3>
+        <p>
+          Contains data from the Government of the Hong Kong SAR: Food and Environmental Hygiene Department (food, trade and hawker
+          licences, public markets); Lands Department (iGeoCom); Department of Health Drug Office (register of medicine sellers); Home
+          Affairs Department (hotels and guesthouses, clubs, karaoke); Education Bureau (schools); Leisure and Cultural Services
+          Department (fitness rooms, sports centres); Culture, Sports and Tourism Bureau (cinemas); Housing Authority (shopping
+          centres); via DATA.GOV.HK and the Common Spatial Data Infrastructure portal.
+        </p>
+        <p>
+          Restaurant licence lists {monthYear(meta.first_file)} to {monthYear(meta.latest_file)}
+          {meta.rent ? `; shop leases since ${monthYear(meta.rent.since)} and asking rents collected ${monthYear(meta.rent.listings_collected)} from Centaline Commercial; area rents (${meta.rent.area_period.replace("-", " ")}) from the Rating and Valuation Department` : ""}
+          ; price per person and cuisine from OpenRice.
+        </p>
+        <p>© OpenStreetMap contributors, available under the Open Database Licence. Basemap by Protomaps.</p>
+      </section>
     </div>
   );
 }
