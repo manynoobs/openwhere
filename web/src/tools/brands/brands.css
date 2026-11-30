@@ -54,3 +54,6 @@
 .br-facts { margin-top: 12px; border-top: 0.5px solid var(--line); }
 .br-vs-actions { display: flex; justify-content: space-between; gap: 12px; margin: 10px 0 0; font-size: 13px; }
 
+
+/* Chinese: no negative tracking on the large figures */
+html:lang(zh) .br-vs-n { letter-spacing: 0; }

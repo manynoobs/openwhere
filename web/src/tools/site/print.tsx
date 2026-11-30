@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import "../../print.css";
 import type { MapHandle } from "../types";
 import type { FactGroup, FactSite } from "./facts";
+import { fmt, useT } from "../../i18n";
 
 // The printed page (A4) for Site check and the Shortlist compare, and the map picture on it.
 // The page is a portal into <body> that only shows under @media print (print.css hides the app).
@@ -17,13 +18,14 @@ export interface PrintDoc {
   notes: string[];
 }
 
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+/** today as "24 Nov 2026" / "2026年11月24日" */
 const today = () => {
   const d = new Date();
-  return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
+  return fmt.day(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`);
 };
 
 export function PrintPage({ doc }: { doc: PrintDoc }) {
+  const t = useT();
   const multi = doc.sites.length > 1;
   return createPortal(
     <div id="ow-print" aria-hidden="true">
@@ -75,8 +77,8 @@ export function PrintPage({ doc }: { doc: PrintDoc }) {
           <p key={n}>{n}</p>
         ))}
         <p>
-          Printed from OpenWhere on {today()}. Figures state what the records show; they are not advice.
-          {!doc.image && " The map picture could not be taken in this browser."}
+          {t("print.printed", { date: today() })}
+          {!doc.image && t("print.noMap")}
         </p>
       </footer>
     </div>,

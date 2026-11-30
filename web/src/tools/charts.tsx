@@ -1,5 +1,6 @@
 import { useId, useState } from "react";
 import { ShowMore } from "./common";
+import { getLang, t, useT } from "../i18n";
 import "./charts.css";
 
 // Small charts any tool may use. Plain HTML, ink only, themed through the stylesheet's variables,
@@ -22,6 +23,11 @@ export function SplitBars(p: {
   /** shorter text under each column (e.g. "’16"); `labels` stays the accessible name */
   ticks?: string[];
 }) {
+  useT();
+  // English labels sit mid-sentence in lower case ("12 first listed"); Chinese has no case
+  const low = (s: string) => (getLang() === "en" ? s.toLowerCase() : s);
+  const upL = low(p.upLabel);
+  const downL = low(p.downLabel);
   const height = p.height ?? 112;
   const dense = p.labels.length > 12;
   const LBL = 15; // room for a value label above and below the bars
@@ -38,13 +44,22 @@ export function SplitBars(p: {
   const sel = p.selected ?? -1;
   const showTick = (i: number) =>
     !dense ? true : (i === 0 || i === p.labels.length - 1 || i % 3 === 0) && (sel < 0 || Math.abs(i - sel) > 1 || i === sel);
+  const colText = (i: number, notCounted: string) =>
+    t("chart.col", {
+      label: p.labels[i],
+      u: fmt(p.up[i] ?? 0),
+      up: upL,
+      d: p.down[i] == null ? notCounted : t("chart.colDown", { n: fmt(p.down[i]!), down: downL }),
+    });
   const readout =
     dense && sel >= 0
-      ? `${p.labels[sel]}: ${fmt(p.up[sel] ?? 0)} ${p.upLabel.toLowerCase()}${p.down[sel] == null ? "" : `, ${fmt(p.down[sel]!)} ${p.downLabel.toLowerCase()}`}`
+      ? t("chart.readout", { label: p.labels[sel], u: fmt(p.up[sel] ?? 0), up: upL }) +
+        (p.down[sel] == null ? "" : t("chart.readoutDown", { d: fmt(p.down[sel]!), down: downL }))
       : "";
   const summary =
-    `${p.upLabel} above, ${p.downLabel.toLowerCase()} below. ` +
-    p.labels.map((l, i) => `${l}: ${fmt(p.up[i] ?? 0)} ${p.upLabel.toLowerCase()}, ${p.down[i] == null ? "not counted yet" : `${fmt(p.down[i]!)} ${p.downLabel.toLowerCase()}`}`).join("; ");
+    t("chart.summary", { up: p.upLabel, down: downL }) +
+    " " +
+    p.labels.map((_, i) => colText(i, t("chart.notCounted"))).join(getLang() === "zh" ? "；" : "; ");
 
   return (
     <figure className="ch-split" aria-label={summary} role="group">
@@ -76,7 +91,7 @@ export function SplitBars(p: {
               <span className="ch-tick num">{showTick(i) ? p.ticks?.[i] ?? label : ""}</span>
             </>
           );
-          const aria = `${label}: ${fmt(u)} ${p.upLabel.toLowerCase()}, ${d == null ? "no longer listed not counted yet" : `${fmt(d)} ${p.downLabel.toLowerCase()}`}`;
+          const aria = colText(i, t("chart.downNotCounted", { down: downL }));
           return p.onSelect ? (
             <button key={label + i} type="button" className="ch-col" aria-pressed={on} aria-label={aria} onClick={() => p.onSelect!(i)}>
               {body}
@@ -140,13 +155,22 @@ export function ShareBars(p: {
 
 /** two figures side by side: this thing and the reference it is compared with */
 export function PairFigure(p: { label: string; value: string; refLabel: string; refValue: string; note?: string }) {
+  useT();
   return (
     <div className="ch-pair">
       <div className="ch-pl">{p.label}</div>
       <div className="ch-pv">
         <span className="ch-pthis num">{p.value}</span>
         <span className="ch-pref">
-          <span className="num">{p.refValue}</span> {p.refLabel}
+          {getLang() === "zh" ? (
+            <>
+              {p.refLabel} <span className="num">{p.refValue}</span>
+            </>
+          ) : (
+            <>
+              <span className="num">{p.refValue}</span> {p.refLabel}
+            </>
+          )}
         </span>
       </div>
       {p.note && <p className="t-note">{p.note}</p>}
@@ -156,6 +180,7 @@ export function PairFigure(p: { label: string; value: string; refLabel: string; 
 
 /** net change (first listed less no longer listed) for a few years, one row per place compared */
 export function NetTable(p: { years: string[]; rows: { label: string; values: number[]; ref?: boolean }[]; caption: string }) {
+  const t = useT();
   const signed = (n: number) => (n > 0 ? `+${fmt(n)}` : n < 0 ? `−${fmt(-n)}` : "0");
   return (
     <table className="ch-net num">
@@ -163,7 +188,7 @@ export function NetTable(p: { years: string[]; rows: { label: string; values: nu
       <thead>
         <tr>
           <th scope="col">
-            <span className="sr">Net change</span>
+            <span className="sr">{t("chart.netChange")}</span>
           </th>
           {p.years.map((y) => (
             <th key={y} scope="col">

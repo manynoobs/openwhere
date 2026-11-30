@@ -1,5 +1,6 @@
 import { useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { brandName, fmt, searchBrands, type Brand, type SearchIndex } from "./model";
+import { namePair, useT } from "../../i18n";
 
 // A search field over every brand, with its results as a keyboard-navigable list beneath it.
 // Used for the main search and, smaller, for picking a second brand.
@@ -17,6 +18,7 @@ export function BrandSearch(p: {
   label: string;
   autoFocus?: boolean;
 }) {
+  const t = useT();
   const id = useId();
   const [active, setActive] = useState(0);
   const [all, setAll] = useState(false);
@@ -75,7 +77,7 @@ export function BrandSearch(p: {
           <button
             type="button"
             className="clear"
-            aria-label="Clear"
+            aria-label={t("common.clear")}
             onClick={() => {
               p.onQuery("");
               input.current?.focus();
@@ -89,17 +91,17 @@ export function BrandSearch(p: {
       </div>
       {open && (
         <>
-          <ul className="t-rows br-results" id={`${id}-list`} role="listbox" aria-label="Brands">
+          <ul className="t-rows br-results" id={`${id}-list`} role="listbox" aria-label={t("brands.results")}>
             {shown.map((b, i) => (
               <li key={b.k} role="presentation">
                 <BrandRow b={b} id={`${id}-${i}`} active={i === a} onPick={() => p.onPick(b)} option />
               </li>
             ))}
           </ul>
-          {!results.length && <p className="t-empty">No brand by that name. Brands here have three or more branches.</p>}
+          {!results.length && <p className="t-empty">{t("brands.noMatch")}</p>}
           {results.length > shown.length && (
             <button type="button" className="linkbtn t-more num" onClick={() => setAll(true)}>
-              Show all {fmt(results.length)}
+              {t("common.showAll", { n: results.length })}
             </button>
           )}
         </>
@@ -109,9 +111,11 @@ export function BrandSearch(p: {
 }
 
 export function BrandRow(p: { b: Brand; onPick: () => void; active?: boolean; id?: string; option?: boolean; pressed?: boolean }) {
+  const t = useT();
   const { b } = p;
-  const first = b.tc || b.en || b.k;
-  const second = b.tc && b.en ? b.en : "";
+  const [name, other] = namePair(b);
+  const first = name || b.k;
+  const second = other;
   return (
     <button
       type="button"
@@ -119,7 +123,7 @@ export function BrandRow(p: { b: Brand; onPick: () => void; active?: boolean; id
       role={p.option ? "option" : undefined}
       aria-selected={p.option ? p.active : undefined}
       aria-pressed={p.pressed}
-      aria-label={`${brandName(b)}, ${b.now} branches listed now`}
+      aria-label={t("brands.rowAria", { name: brandName(b), n: b.now })}
       className="t-row"
       tabIndex={p.option ? -1 : undefined}
       onMouseDown={p.option ? (e) => e.preventDefault() : undefined}
@@ -131,7 +135,7 @@ export function BrandRow(p: { b: Brand; onPick: () => void; active?: boolean; id
       </span>
       <span className="t-row-end num">
         {fmt(b.now)}
-        <small>now</small>
+        <small>{t("brands.now")}</small>
       </span>
     </button>
   );

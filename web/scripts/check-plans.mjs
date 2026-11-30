@@ -55,10 +55,10 @@ for (const f of files) {
   for (const m of s.matchAll(/\bfeature="([^"]+)"/g)) add(m[1], f);
   for (const m of s.matchAll(/\bopenTeams\(\s*"([^"]+)"\s*\)/g)) add(m[1], f);
 }
-// the list in plan.ts: lines like   "site.mybrand": {
+// the list in plan.ts: lines like   "site.mybrand": feature("site.mybrand", "site"),   (or an object literal)
 const planSrc = readFileSync(join(web, "src/plan.ts"), "utf8");
 const block = planSrc.slice(planSrc.indexOf("export const FEATURES = {"), planSrc.indexOf("} as const;"));
-const declared = [...block.matchAll(/^ {2}"([a-z]+\.[a-z0-9]+)": \{/gm)].map((m) => m[1]);
+const declared = [...block.matchAll(/^ {2}"([a-z]+\.[a-z0-9]+)": (?:\{|feature\()/gm)].map((m) => m[1]);
 if (!declared.length) fail.push("could not read FEATURES from src/plan.ts");
 for (const k of declared) add(k, join(web, "src/plan.ts"));
 
@@ -76,3 +76,6 @@ if (fail.length) {
 }
 const teams = Object.entries(cfg.features).filter(([, v]) => v === "teams").map(([k]) => k);
 console.log(`plans.json ok: ${declared.length} features (${teams.length} Teams), ${cfg.codes.length} access code hash${cfg.codes.length === 1 ? "" : "es"}, free shortlist ${cfg.free_shortlist_sites}.`);
+
+// interface text belongs in the message catalogues (src/i18n); run here so `npm run build` covers it
+await import("./check-i18n.mjs");

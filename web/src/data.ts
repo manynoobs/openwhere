@@ -1,11 +1,12 @@
 import type { Meta, SearchRow, UnitDetail } from "./types";
+import { fmt, licenceTypeLabel } from "./i18n";
 
 const url = (p: string) => new URL(`data/${p}`, document.baseURI).href;
 export const dataUrl = url;
 
 async function json<T>(p: string): Promise<T> {
   const r = await fetch(url(p));
-  if (!r.ok) throw new Error(`Could not load ${p} (${r.status})`);
+  if (!r.ok) throw new Error(`Could not load ${p} (${r.status})`); // i18n-ok: developer detail after a translated sentence
   return r.json() as Promise<T>;
 }
 
@@ -18,7 +19,7 @@ export function loadOptional<T>(p: string): Promise<T | null> {
   if (!optional.has(p)) {
     const req = fetch(url(p)).then(async (r) => {
       if (r.status === 404 || (r.ok && (r.headers.get("content-type") ?? "").includes("text/html"))) return null;
-      if (!r.ok) throw new Error(`Could not load ${p} (${r.status})`);
+      if (!r.ok) throw new Error(`Could not load ${p} (${r.status})`); // i18n-ok: developer detail after a translated sentence
       return (await r.json()) as T;
     });
     // a failed request may succeed later (the file is being built), so don't cache failures
@@ -71,8 +72,8 @@ export function heatAt(g: HeatGrid, lon: number, lat: number) {
 
 // --- formatting -------------------------------------------------------------
 
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-export const monthYear = (iso: string) => `${MONTHS[Number(iso.slice(5, 7)) - 1]} ${iso.slice(0, 4)}`;
+/** "2026-11-01" -> "Nov 2026" / "2026年11月", in the interface language */
+export const monthYear = (iso: string) => fmt.month(iso);
 export const yearOf = (iso: string) => iso.slice(0, 4);
 
 const PLACEHOLDER = /^\(?\s*(no record( found)?|沒有記錄|没有記錄|沒有紀錄|---+|-|n\/?a|nil)\s*\)?$/i;
@@ -85,8 +86,9 @@ export function signNames(s: { en: string | null; tc: string | null }) {
   return uniq;
 }
 
-export const TYPE_LABEL: Record<string, string> = {
-  RL: "General restaurant",
-  RR: "Light refreshment",
-  MR: "Marine restaurant",
-};
+/** licence type code -> name, in the interface language (reads go through licenceTypeLabel) */
+export const TYPE_LABEL: Record<string, string> = Object.defineProperties({} as Record<string, string>, {
+  RL: { get: () => licenceTypeLabel("RL"), enumerable: true },
+  RR: { get: () => licenceTypeLabel("RR"), enumerable: true },
+  MR: { get: () => licenceTypeLabel("MR"), enumerable: true },
+});

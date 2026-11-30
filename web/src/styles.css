@@ -129,6 +129,9 @@ button { cursor: pointer; }
   border: 0; background: transparent; padding: 6px 16px; border-radius: 8px; font-weight: 500; color: var(--ink-2);
 }
 .segmented button[aria-pressed="true"] { background: var(--glass-solid); color: var(--ink); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.14); }
+/* the language control: 中 | EN, compact; on a phone one square button that switches to the other */
+.langseg button { padding: 6px 10px; min-width: 34px; }
+.iconbtn.langbtn { display: none; }
 .iconbtn {
   height: 40px; display: inline-flex; align-items: center; gap: 8px; padding: 0 12px;
   border: 0.5px solid var(--line); font-weight: 500; color: var(--ink);
@@ -500,12 +503,18 @@ button:active:not(:disabled), summary:active { scale: 0.96; transition-duration:
   .topright .segmented button { flex: 1; white-space: nowrap; padding: 6px 8px; }
   .topright .iconbtn { font-size: 0; gap: 0; width: 40px; padding: 0; justify-content: center; position: relative; flex: none; }
   .topright .iconbtn .count { position: absolute; top: -4px; right: -4px; font-size: 11.5px; }
+  .topright .langseg { display: none; }
+  .topright .iconbtn.langbtn { display: inline-flex; font-size: 14px; font-weight: 600; }
   .popover { right: 0; width: min(300px, calc(100vw - 24px)); }
+  /* popovers hang from the whole control row, not their button, so none runs off the left edge */
+  .topright > div[style] { position: static !important; }
   .about { right: 0; top: 46px; }
 
   /* the key sits under the controls; the year bar rides above the sheet's lowest stop */
   .mapfoot { left: 12px; right: 12px; bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
   .legend { position: fixed; top: calc(60px + env(safe-area-inset-top, 0px)); left: 12px; padding: 8px 10px; display: flex; align-items: center; gap: 10px; }
+  /* two even lines in Chinese: "2016 年至今" over "更換招牌次數" */
+  html:lang(zh) .legend .cap { width: 6.3em; }
   .legend .cap { margin: 0; max-width: 92px; line-height: 1.2; }
   .legend .key, .legend .gticks { display: none; }
   .legend .gradient { width: 150px; }
@@ -528,3 +537,13 @@ button:active:not(:disabled), summary:active { scale: 0.96; transition-duration:
   .sheet { z-index: 7; }
 }
 .chip.more { color: var(--ink-2); background: var(--fill); border-color: transparent; padding: 0 11px; }
+
+/* Chinese interface: no Latin-sized negative tracking on headings and figures, a little more leading
+   for headings set in CJK, and no 450 weight (PingFang HK rounds it up to Medium). */
+html:lang(zh) :is(.panel-head h2, .sheet-head h2, .keyfacts dd, .tool-bar h2, .t-title h3, .t-big, .tm-head h2, .cs-head h2) {
+  letter-spacing: 0;
+}
+html:lang(zh) :is(.panel-head h2, .t-title h3, .tm-head h2) { line-height: 1.35; }
+html:lang(zh) :is(.figure .what small, .chip-n, .t-fig-tx small, .nodata, .t-row-main > .none, .t-disc > summary small, .fseg .num) {
+  font-weight: 400;
+}

@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import type { Map as MLMap, StyleSpecification } from "maplibre-gl";
 import { layers, namedFlavor, type Flavor } from "@protomaps/basemaps";
 
@@ -78,7 +79,7 @@ export function basemapStyle(dark: boolean): StyleSpecification {
         type: "vector",
         url: "pmtiles://" + new URL("tiles/hk.pmtiles", document.baseURI).href,
         attribution:
-          '© <a href="https://openstreetmap.org/copyright">OpenStreetMap</a> · <a href="https://protomaps.com">Protomaps</a> · Licence records: FEHD via DATA.GOV.HK',
+          '© <a href="https://openstreetmap.org/copyright">OpenStreetMap</a> · <a href="https://protomaps.com">Protomaps</a> · <span class="ow-attr-lic">' + t("map.attrLicence") + "</span>",
       },
     },
     layers: base,

@@ -1,4 +1,5 @@
 import { normName, type UnitProps } from "../../types";
+import { fmt as f, getLang } from "../../i18n";
 
 // brands.json and areas.json as docs/chains-spec.md describes them, and the sums the Brands tool
 // works out from them. Nothing here touches React.
@@ -11,11 +12,11 @@ export type Unit = UnitProps;
 
 
 
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const MONTHS_LONG = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-/** "2018-04" -> "Apr 2018" */
-export const monthYear = (ym: string) => `${MONTHS[Number(ym.slice(5, 7)) - 1]} ${ym.slice(0, 4)}`;
-export const monthName = (ym: string) => MONTHS_LONG[Number(ym.slice(5, 7)) - 1];
+/** "2018-04" -> "Apr 2018" / "2018年4月" */
+export const monthYear = (ym: string) => f.month(ym);
+/** "2018-04" -> "April" / "4月" */
+export const monthName = (ym: string) => (getLang() === "zh" ? f.monthShort(ym) : MONTHS_LONG[Number(ym.slice(5, 7)) - 1]);
 /** "2026-11" minus n months */
 export function addMonths(ym: string, n: number) {
   const t = Number(ym.slice(0, 4)) * 12 + Number(ym.slice(5, 7)) - 1 + n;
@@ -123,6 +124,8 @@ export function stationSet(ids: number[], unitById: Map<number, Unit>) {
   return s;
 }
 
-export const pct = (x: number | null | undefined) => (x == null ? "No data" : `${Math.round(x * 100)}%`);
-export const fmt = (n: number) => n.toLocaleString("en-GB");
-export const plural = (n: number, one: string, many = `${one}s`) => `${fmt(n)} ${n === 1 ? one : many}`;
+export const pct = (x: number | null | undefined) => f.pct(x);
+export const fmt = (n: number) => f.num(n);
+/** a count in words in English prose ("three months"), as figures in Chinese */
+export const countWord = (n: number) =>
+  getLang() === "zh" ? String(n) : ["zero", "one", "two", "three", "four", "five", "six"][n] ?? String(n);

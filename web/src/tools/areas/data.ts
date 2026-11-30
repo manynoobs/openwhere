@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef } from "react";
 import { circlePolygon } from "../../map/geo";
 import { crossFade, prefersReducedMotion, Spring } from "../../motion/spring";
 import type { UnitProps } from "../../types";
+import { fmt as f, getLang } from "../../i18n";
 
 // Shared by Areas and New and gone: the derived files' shapes (docs/chains-spec.md), area keys,
 // and small formatting helpers.
@@ -42,22 +43,22 @@ export const findArea = (areas: Area[], ref: string | undefined) => (ref ? areas
 export const inArea = (u: Unit, a: Pick<Area, "kind" | "key">) => (a.kind === "st" ? u.st != null && String(u.st) === a.key : u.d === a.key);
 export const listedNow = (u: UnitProps) => u.l[u.l.length - 1] === "1";
 
-export const fmt = (n: number) => n.toLocaleString("en-GB");
-export const pct = (x: number | null) => (x == null ? "No data" : `${Math.round(x * 100)}%`);
-export const money = (x: number | null) => (x == null ? "No data" : `HK$${fmt(Math.round(x))}`);
+export const fmt = (n: number) => f.num(n);
+export const pct = (x: number | null) => f.pct(x);
+export const money = (x: number | null) => f.money(x);
 export const signed = (n: number) => (n > 0 ? `+${fmt(n)}` : n < 0 ? `−${fmt(-n)}` : "0");
 
 const WORDS = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
-export const word = (n: number) => WORDS[n] ?? String(n);
+/** a count in words in English prose ("three months"), as figures in Chinese */
+export const word = (n: number) => (getLang() === "zh" ? String(n) : WORDS[n] ?? String(n));
 
-const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const MONTH = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-/** "2026-11" -> "November 2026" */
-export const longMonth = (ym: string) => `${MONTH[Number(ym.slice(5, 7)) - 1]} ${ym.slice(0, 4)}`;
-/** "2026-11" -> "Nov 2026" */
-export const shortMonth = (ym: string) => `${MON[Number(ym.slice(5, 7)) - 1]} ${ym.slice(0, 4)}`;
-/** "2026-11" -> "Nov" (chart ticks; the chart's note gives the years) */
-export const tickMonth = (ym: string) => MON[Number(ym.slice(5, 7)) - 1];
+/** "2026-11" -> "November 2026" / "2026年11月" */
+export const longMonth = (ym: string) => (getLang() === "zh" ? f.month(ym) : `${MONTH[Number(ym.slice(5, 7)) - 1]} ${ym.slice(0, 4)}`);
+/** "2026-11" -> "Nov 2026" / "2026年11月" */
+export const shortMonth = (ym: string) => f.month(ym);
+/** "2026-11" -> "Nov" / "11月" (chart ticks; the chart's note gives the years) */
+export const tickMonth = (ym: string) => f.monthShort(ym);
 export function prevMonth(ym: string, back = 1) {
   const n = Number(ym.slice(0, 4)) * 12 + Number(ym.slice(5, 7)) - 1 - back;
   return `${Math.floor(n / 12)}-${String((n % 12) + 1).padStart(2, "0")}`;

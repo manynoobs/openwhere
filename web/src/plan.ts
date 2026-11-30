@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { t, type Key } from "./i18n";
 
 // Plans: the one place that answers "may this visitor use feature X".
 //
@@ -20,85 +21,42 @@ import { useSyncExternalStore } from "react";
 export type Plan = "free" | "teams";
 
 /** every feature the plans can gate; plans.json `features` must list each one (scripts/check-plans.mjs) */
+/**
+ * The words for a feature (tool, title, what it answers, the question it settles) are messages:
+ * plan.<feature>.title / .says / .question in the catalogue, read in the language in force.
+ */
+function feature(id: string, tool: "site" | "brands" | "areas" | "feed" | "shortlist") {
+  return {
+    toolId: tool,
+    get tool() {
+      return t(`tool.${tool}` as Key);
+    },
+    get title() {
+      return t(`plan.${id}.title` as Key);
+    },
+    get says() {
+      return t(`plan.${id}.says` as Key);
+    },
+    get question() {
+      return t(`plan.${id}.question` as Key);
+    },
+  };
+}
+
 export const FEATURES = {
-  "site.mybrand": {
-    tool: "Site check",
-    title: "My brand",
-    says: "How near your own branches are to this spot.",
-    question: "How near are my own branches to this spot?",
-  },
-  "site.chains": {
-    tool: "Site check",
-    title: "Chains nearby",
-    says: "Which chains have a branch within this radius, and how many.",
-    question: "Which chains already have a branch around this spot?",
-  },
-  "site.places": {
-    tool: "Site check",
-    title: "Shops and services nearby",
-    says: "Convenience stores, supermarkets, pharmacies, schools, hotels and malls within this radius.",
-    question: "Which shops and services are around it: convenience stores, supermarkets, schools, malls?",
-  },
-  "site.rent": {
-    tool: "Site check",
-    title: "Rent nearby",
-    says: "The median street-level lease per sq ft within this radius, beside the area average.",
-    question: "What do street-level leases around this spot cost per square foot?",
-  },
-  "site.print": {
-    tool: "Site check",
-    title: "Print this check",
-    says: "The check on one A4 page, with the map and every source.",
-    question: "Can I print this check on one A4 page for an approval paper?",
-  },
-  "brands.notin": {
-    tool: "Brands",
-    title: "Where it is not",
-    says: "Busy station areas with no branch of this brand listed now.",
-    question: "Which busy station areas have no branch of this brand?",
-  },
-  "brands.compare": {
-    tool: "Brands",
-    title: "Compare with another brand",
-    says: "Where two brands both have branches, where only one does, and how close they sit.",
-    question: "Where do two brands overlap, and where is only one of them listed?",
-  },
-  "areas.sort": {
-    tool: "Areas",
-    title: "Sort by any figure",
-    says: "Order the table by restaurants, first listed, turnover, rent or chain share.",
-    question: "How do areas line up when sorted by rent, turnover, openings or chain share?",
-  },
-  "areas.vshk": {
-    tool: "Areas",
-    title: "Compared with Hong Kong",
-    says: "Turnover, street rent, chain share and typical price here, beside Hong Kong’s.",
-    question: "How does this area compare with Hong Kong on turnover, rent, chain share and price?",
-  },
-  "feed.filters": {
-    tool: "New and gone",
-    title: "Area and chain filters",
-    says: "Narrow the months to one district or station area, or to chain branches only.",
-    question: "Which signs were first listed or stopped being listed in one area, or among chains only?",
-  },
-  "feed.csv": {
-    tool: "New and gone",
-    title: "Export as CSV",
-    says: "The month’s two lists as a table: sign, address, brand, cuisine and district.",
-    question: "Can I take a month’s signs away as a spreadsheet?",
-  },
-  "shortlist.more": {
-    tool: "Shortlist",
-    title: "More than three sites",
-    says: "Keep every candidate site you are weighing on this device.",
-    question: "Can I keep more than three candidate sites?",
-  },
-  "shortlist.compare": {
-    tool: "Shortlist",
-    title: "Compare sites",
-    says: "Two to five sites side by side in one table, to print or export as CSV.",
-    question: "How do my candidate sites compare side by side, printed or as CSV?",
-  },
+  "site.mybrand": feature("site.mybrand", "site"),
+  "site.chains": feature("site.chains", "site"),
+  "site.places": feature("site.places", "site"),
+  "site.rent": feature("site.rent", "site"),
+  "site.print": feature("site.print", "site"),
+  "brands.notin": feature("brands.notin", "brands"),
+  "brands.compare": feature("brands.compare", "brands"),
+  "areas.sort": feature("areas.sort", "areas"),
+  "areas.vshk": feature("areas.vshk", "areas"),
+  "feed.filters": feature("feed.filters", "feed"),
+  "feed.csv": feature("feed.csv", "feed"),
+  "shortlist.more": feature("shortlist.more", "shortlist"),
+  "shortlist.compare": feature("shortlist.compare", "shortlist"),
 } as const;
 
 export type Feature = keyof typeof FEATURES;
@@ -116,7 +74,7 @@ export interface PlansConfig {
   features: Record<Feature, Plan>;
 }
 
-export const CONTACT_PLACEHOLDER = "Set contact in plans.json";
+export const CONTACT_PLACEHOLDER = "Set contact in plans.json"; // i18n-ok a marker in plans.json, never shown
 
 /** used until plans.json arrives, and if it cannot be read: the documented default split */
 const FALLBACK: PlansConfig = {

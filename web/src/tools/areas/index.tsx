@@ -22,6 +22,7 @@ import {
   type BrandsFile,
   type FeedFile,
 } from "./data";
+import { districtLabel, nameOf, t, useLang, useT } from "../../i18n";
 import "./areas.css";
 
 // Areas: how station areas and districts compare, and how one area has changed.
@@ -35,6 +36,8 @@ function parseCols(v: string | undefined): [Metric, Metric] {
 }
 
 function Areas({ ctx }: ToolProps) {
+  const t = useT();
+  const lang = useLang();
   const state = useToolData<AreasFile>(ctx, "areas.json");
   const feed = useToolData<FeedFile>(ctx, "feed.json");
   const brandsState = useToolData<BrandsFile>(ctx, "brands.json");
@@ -67,7 +70,7 @@ function Areas({ ctx }: ToolProps) {
   const new12 = useMemo(() => {
     const c = new Map<string, number>();
     let hk = 0;
-    if (feed.status !== "ready" || !units.length) return { c, hk, span: "" };
+    if (feed.status !== "ready" || !units.length) return { c, hk, span: "", range: "" };
     const f = feed.data;
     for (const [m, t, id] of f.events) {
       if (m >= 12 || t !== "n") continue;
@@ -77,15 +80,16 @@ function Areas({ ctx }: ToolProps) {
       if (u.st != null) c.set(`st:${u.st}`, (c.get(`st:${u.st}`) ?? 0) + 1);
       c.set(`d:${u.d}`, (c.get(`d:${u.d}`) ?? 0) + 1);
     }
-    const span = f.months.length >= 12 ? `${shortMonth(f.months[11])} to ${shortMonth(f.months[0])}, from the monthly lists` : "";
-    return { c, hk, span };
-  }, [feed, units, ctx.unitById]);
+    const range = f.months.length >= 12 ? t("areas.span", { from: shortMonth(f.months[11]), to: shortMonth(f.months[0]) }) : "";
+    const span = range ? t("areas.spanLists", { span: range }) : "";
+    return { c, hk, span, range };
+  }, [feed, units, ctx.unitById, lang]);
 
   const rows: Row[] = useMemo(
     () => areas.filter((a) => a.kind === kind).map((a) => ({ area: a, en: a.en, tc: a.tc, stats: a.stats, new12: new12.c.get(a.ref) ?? 0 })),
     [areas, kind, new12],
   );
-  const hkRow: Row | null = data ? { area: null, en: "Hong Kong", tc: "香港", stats: data.hk, new12: new12.hk } : null;
+  const hkRow: Row | null = data ? { area: null, en: "Hong Kong", tc: "香港", stats: data.hk, new12: new12.hk } : null; // i18n-ok: the reference row's names as recorded
 
   // the open area's restaurants listed now
   const here = useMemo(() => (area ? units.filter((u) => inArea(u, area)) : []), [area, units]);
@@ -148,7 +152,7 @@ function Areas({ ctx }: ToolProps) {
     for (const a of areas) {
       const c = centroids.get(a.ref);
       if (a.kind !== kind || !c || !show.has(a.ref)) continue;
-      features.push({ type: "Feature", properties: { ref: a.ref, name: a.en }, geometry: { type: "Point", coordinates: c } });
+      features.push({ type: "Feature", properties: { ref: a.ref, name: nameOf(a) }, geometry: { type: "Point", coordinates: c } });
     }
     ctx.map.setOverlay(
       "areas-points",
@@ -160,7 +164,7 @@ function Areas({ ctx }: ToolProps) {
       },
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [area, data, kind, visibleRefs, centroids, ctx.map]);
+  }, [area, data, kind, visibleRefs, centroids, ctx.map, lang]);
 
   useEffect(
     () => () => {
@@ -173,7 +177,7 @@ function Areas({ ctx }: ToolProps) {
 
   const enterRef = useEnter<HTMLDivElement>(area?.ref ?? `table-${kind}`);
 
-  if (state.status !== "ready" || !data || !hkRow) return <DataNote state={state} missing="Area figures have not been built yet." />;
+  if (state.status !== "ready" || !data || !hkRow) return <DataNote state={state} missing={t("areas.missing")} />;
   const hold = data.hold_months;
 
   return (
@@ -182,7 +186,7 @@ function Areas({ ctx }: ToolProps) {
         <AreaPage
           area={area}
           hk={data.hk}
-          districtName={area.d ? ctx.meta?.district_names?.[area.d] ?? null : null}
+          districtName={area.d && ctx.meta?.district_names?.[area.d] ? districtLabel(area.d, ctx.meta.district_names[area.d]) : null}
           hold={hold}
           bands={ctx.meta?.price_bands ?? []}
           chains={chains}
@@ -206,7 +210,7 @@ function Areas({ ctx }: ToolProps) {
             desc={desc}
             sortLocked={!canSort}
             query={query}
-            monthsSpan={new12.span || "the last 12 monthly lists"}
+            monthsSpan={new12.span || t("areas.spanFallback")}
             onKind={(k) => {
               setQuery("");
               set({ view: k });
@@ -225,11 +229,7 @@ function Areas({ ctx }: ToolProps) {
         </div>
       )}
       <HowCounted meta={ctx.meta} hold={hold}>
-        <li>
-          “First listed in the last 12 months” counts signs that appear in a monthly list for the first time
-          {new12.span ? ` (${new12.span.replace(", from the monthly lists", "")})` : ""}; a sign already in the first 2016 file is never
-          counted as first listed.
-        </li>
+        <li>{t("areas.howNew", { span: new12.range ? t("areas.howNewSpan", { span: new12.range }) : "" })}</li>
       </HowCounted>
     </div>
   );
@@ -237,8 +237,12 @@ function Areas({ ctx }: ToolProps) {
 
 const tool: ToolDef = {
   id: "areas",
-  title: "Areas",
-  summary: "How station areas and districts compare on restaurants, turnover and rent",
+  get title() {
+    return t("tool.areas");
+  },
+  get summary() {
+    return t("areas.summary");
+  },
   icon: "M3.5 6 8 3.5l4 2.5 4.5-2.5v10.5L12 16.5 8 14l-4.5 2.5zM8 3.5V14M12 6v10.5",
   Component: Areas,
 };

@@ -8,14 +8,14 @@ import { useBrands, useFacilities, useGrid, usePlaceIndex, usePlaceSets, useRent
 import { ANCHORS, brandName } from "../site/metrics";
 import { captureMap, usePrint } from "../site/print";
 import type { ToolContext } from "../types";
+import { fmt, useT } from "../../i18n";
 
 // Compare: a wide sheet over the map with one column per selected site. It rises on the house spring
 // and leaves along the same path; Escape, the close button and the scrim close it; focus stays inside
 // while it is open and returns to the button that opened it.
 
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-
 export function CompareSheet({ ctx, sites, numbers, onClose }: { ctx: ToolContext; sites: FactSite[]; numbers: number[]; onClose: () => void }) {
+  const t = useT();
   const grid = useGrid(ctx);
   const facilities = useFacilities(ctx);
   const placeIndex = usePlaceIndex(ctx);
@@ -112,11 +112,11 @@ export function CompareSheet({ ctx, sites, numbers, onClose }: { ctx: ToolContex
       );
       const d = new Date();
       print({
-        title: `Shortlist: ${sites.length} sites compared`,
+        title: t("sheet.printTitle", { n: sites.length }),
         subtitle: [
-          `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`,
-          "restaurants within 200 m, anchors within 300 m",
-          brand ? `my brand ${brandName(brand)}` : "",
+          fmt.day(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`),
+          t("sheet.printRadii", { r: String(COMPARE_RADII.restaurants), a: String(COMPARE_RADII.anchors) }),
+          brand ? t("site.myBrandLower", { name: brandName(brand) }) : "",
         ]
           .filter(Boolean)
           .join(" · "),
@@ -136,16 +136,16 @@ export function CompareSheet({ ctx, sites, numbers, onClose }: { ctx: ToolContex
       <div className="cs-sheet glass" ref={sheet} role="dialog" aria-modal="true" aria-labelledby="cs-title">
         <header className="cs-head">
           <h2 id="cs-title" ref={heading} tabIndex={-1}>
-            Compare {sites.length} sites
+            {t("sheet.title", { n: sites.length })}
           </h2>
           <span className="cs-spacer" />
           <button className="btn" onClick={doPrint} disabled={!ready || busy} aria-busy={busy}>
-            {busy ? "Preparing…" : "Print"}
+            {busy ? t("site.preparing") : t("sheet.print")}
           </button>
           <button className="btn" onClick={exportCsv} disabled={!ready}>
-            Export CSV
+            {t("sheet.csv")}
           </button>
-          <button className="close" onClick={close} aria-label="Close compare">
+          <button className="close" onClick={close} aria-label={t("sheet.close")}>
             <Icon name="close" size={16} />
           </button>
         </header>
@@ -154,7 +154,7 @@ export function CompareSheet({ ctx, sites, numbers, onClose }: { ctx: ToolContex
             <thead>
               <tr>
                 <th className="cs-corner" scope="col">
-                  <span className="sr">Figure</span>
+                  <span className="sr">{t("sheet.figure")}</span>
                 </th>
                 {sites.map((s, i) => (
                   <th key={i} scope="col" className="cs-site">
@@ -187,7 +187,7 @@ export function CompareSheet({ ctx, sites, numbers, onClose }: { ctx: ToolContex
               </tbody>
             ))}
           </table>
-          {!brand && <p className="t-note cs-hint">Set your brand in Site check to add your own branches to this table.</p>}
+          {!brand && <p className="t-note cs-hint">{t("sheet.hint")}</p>}
           <div className="cs-notes">
             {notes.map((n) => (
               <p key={n} className="t-note">

@@ -1,4 +1,5 @@
 import { loadOptional } from "./data";
+import { categoryLabel, kindLabel as kindName, partialLabel, sourceLabel } from "./i18n";
 
 // Place categories for the Explore chips. The pipeline will write places/index.json and one
 // places/<category>.geojson per category (see docs/chains-spec.md). Until it does, the categories
@@ -124,17 +125,17 @@ const FALLBACK_LABEL: Record<string, string> = {
 };
 const FALLBACK_KIND: Record<string, string> = {
   mtr: "MTR exit",
-  transit: "Station or terminus",
+  transit: "Station or terminus", // i18n-ok: English fallback, Chinese from i18n/labels.ts
   hotel: "Hotel",
-  school: "School or university",
-  mall: "Mall or market",
-  landmark: "Landmark or venue",
+  school: "School or university", // i18n-ok: English fallback, Chinese from i18n/labels.ts
+  mall: "Mall or market", // i18n-ok: English fallback, Chinese from i18n/labels.ts
+  landmark: "Landmark or venue", // i18n-ok: English fallback, Chinese from i18n/labels.ts
   hospital: "Hospital",
-  pharmacy: "Pharmacy or medicine shop",
+  pharmacy: "Pharmacy or medicine shop", // i18n-ok: English fallback, Chinese from i18n/labels.ts
 };
 const FALLBACK_ORDER = ["pharmacy", "hotel", "school", "mall", "transit", "mtr", "landmark", "hospital"];
-const IGEOCOM: PlaceSource = { key: "igeocom", name: "Lands Department iGeoCom", date: "" };
-const DRUG_OFFICE: PlaceSource = { key: "drug_office", name: "Drug Office register of pharmacies and medicine shops", date: "" };
+const IGEOCOM: PlaceSource = { key: "igeocom", name: "Lands Department iGeoCom", date: "" }; // i18n-ok: English fallback, Chinese from i18n/labels.ts
+const DRUG_OFFICE: PlaceSource = { key: "drugoffice", name: "Drug Office register of pharmacies and medicine shops", date: "" }; // i18n-ok: English fallback, Chinese from i18n/labels.ts
 
 let facilities: Promise<PlaceCollection> | null = null;
 /** the older combined file; Site check still counts places from it */
@@ -190,5 +191,13 @@ export function loadPlaceCategory(key: string): Promise<PlaceCollection> {
   return cats.get(key)!;
 }
 
+/** a kind's name in the interface language (English from places/index.json, Chinese from i18n/labels.ts) */
 export const kindLabel = (cat: PlaceCategory | undefined, k: string) =>
-  cat?.kinds.find((x) => x.key === k)?.label ?? FALLBACK_KIND[k] ?? k.replace(/_/g, " ");
+  kindName(cat?.key ?? k, k, cat?.kinds.find((x) => x.key === k)?.label ?? FALLBACK_KIND[k] ?? k.replace(/_/g, " "));
+
+/** a category's name in the interface language */
+export const categoryName = (cat: PlaceCategory) => categoryLabel(cat.key, cat.label);
+/** a source's name in the interface language */
+export const sourceName = (src: PlaceSource) => sourceLabel(src.key, src.name);
+/** the category's "known to be incomplete" sentence in the interface language */
+export const partialText = (cat: PlaceCategory) => (cat.partial ? partialLabel(cat.key, cat.partial) : "");

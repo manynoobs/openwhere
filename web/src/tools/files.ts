@@ -1,3 +1,5 @@
+import { nameOf, namePair } from "../i18n";
+
 // The derived data files the tools read (web/public/data/), as docs/chains-spec.md defines them.
 // One definition for every tool. Fields marked optional may be missing from older builds of the data;
 // tools must work without them.
@@ -68,7 +70,7 @@ export interface FeedFile {
   events: FeedEvent[];
 }
 
-/** a brand's name on one line: Chinese, then English */
-export const brandName = (b: Pick<Brand, "en" | "tc" | "k">) => (b.tc && b.en && b.tc !== b.en ? `${b.tc} ${b.en}` : b.tc || b.en || b.k);
-/** a brand's name where space is short: Chinese, else English */
-export const brandShort = (b: Pick<Brand, "en" | "tc" | "k">) => b.tc || b.en || b.k;
+/** a brand's name on one line: the interface language's name first, then the other */
+export const brandName = (b: Pick<Brand, "en" | "tc" | "k">) => namePair(b).filter(Boolean).join(" ") || b.k;
+/** a brand's name where space is short: the interface language's name, else the other */
+export const brandShort = (b: Pick<Brand, "en" | "tc" | "k">) => nameOf(b) || b.k;

@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
-import { CUISINES, CUISINE_LABEL, type UnitProps } from "../../types";
+import { CUISINES, type UnitProps } from "../../types";
+import { cuisineLabel, fmt, priceBandLabel, useT } from "../../i18n";
 import { Icon } from "../../components/Icon";
 import { PinMark } from "../../components/PinMark";
 import { fmtDist, fmtPct, type Exit, type Surroundings, type Turnover } from "./metrics";
@@ -44,26 +45,28 @@ interface Props {
 const SHORT = 4; // rows shown before "Show all"
 
 export function SiteCheck({ site, result, turn, mtr, typical, typicalWhere, counts, priceBands, onChange, onOpen, saved, saveLocked, onSave, printLocked, printing, onPrint, mine, more, notes }: Props) {
+  const t = useT();
   const [showAll, setShowAll] = useState(false);
   const list = result ? (site.cuisine ? result.comp : result.inside) : [];
-  const label = site.cuisine ? CUISINE_LABEL[site.cuisine] : "";
+  const label = site.cuisine ? cuisineLabel(site.cuisine) : "";
+  const r = String(site.radius);
   return (
-    <section className="sitecard" aria-label="Site check">
+    <section className="sitecard" aria-label={t("tool.site")}>
       <div className="site-controls">
         <label className="site-field">
-          <span>Your cuisine</span>
+          <span>{t("site.yourCuisine")}</span>
           <select value={site.cuisine} onChange={(e) => onChange({ ...site, cuisine: e.target.value })}>
-            <option value="">Any cuisine</option>
-            {CUISINES.map(([k, l]) => (
+            <option value="">{t("site.anyCuisine")}</option>
+            {CUISINES.map(([k]) => (
               <option key={k} value={k}>
-                {l} ({counts[k] ?? 0})
+                {cuisineLabel(k)} ({counts[k] ?? 0})
               </option>
             ))}
           </select>
         </label>
         <label className="site-field">
           <span>
-            Radius <b className="num">{site.radius} m</b>
+            {t("site.radius")} <b className="num">{fmt.metres(site.radius)}</b>
           </span>
           <input
             type="range"
@@ -72,7 +75,7 @@ export function SiteCheck({ site, result, turn, mtr, typical, typicalWhere, coun
             step={25}
             value={site.radius}
             onChange={(e) => onChange({ ...site, radius: Number(e.target.value) })}
-            aria-label="Radius in metres"
+            aria-label={t("site.radiusAria")}
           />
         </label>
       </div>
@@ -80,48 +83,53 @@ export function SiteCheck({ site, result, turn, mtr, typical, typicalWhere, coun
       {site.lon == null || !result ? (
         <p className="site-hint">
           <Icon name="target" size={18} />
-          Click or tap a spot on the map to check it
+          {t("site.hint")}
         </p>
       ) : (
         <div className="site-body">
           <Figure
             n={site.cuisine ? result.comp.length : result.inside.length}
-            label={site.cuisine ? `${label} ${result.comp.length === 1 ? "shop" : "shops"} listed now` : "restaurants listed now"}
-            sub={`within ${site.radius} m${site.cuisine ? ` · ${result.inside.length} restaurants in all` : ""}`}
+            label={site.cuisine ? t("site.figCuisine", { cuisine: label, n: result.comp.length }) : t("site.figAll")}
+            sub={t("site.within", { r }) + (site.cuisine ? ` · ${t("site.figInAll", { n: result.inside.length })}` : "")}
           />
           {typical != null && (
             <Note>
-              Around a typical restaurant in {typicalWhere ?? "this district"}: {typical} other {label ? `${label} shops` : "restaurants"} within {site.radius} m.
+              {t("site.typical", {
+                where: typicalWhere ?? t("site.typicalWhere"),
+                n: typical,
+                what: label ? t("site.typicalCuisine", { cuisine: label }) : t("site.typicalAll"),
+                r,
+              })}
             </Note>
           )}
 
           <div className="t-actions">
             {saveLocked ? (
-              <button className="btn" onClick={onSave} aria-haspopup="dialog" title="The free shortlist is full. Teams keeps more sites.">
+              <button className="btn" onClick={onSave} aria-haspopup="dialog" title={t("site.saveFull")}>
                 <Icon name="lock" size={16} />
-                Save to shortlist
+                {t("site.save")}
               </button>
             ) : (
               <button className="btn" onClick={onSave} aria-pressed={saved}>
                 <Icon name={saved ? "bookmarkFilled" : "bookmark"} size={16} />
-                {saved ? "Saved to shortlist" : "Save to shortlist"}
+                {saved ? t("site.saved") : t("site.save")}
               </button>
             )}
             {printLocked ? (
-              <button className="btn" onClick={onPrint} aria-haspopup="dialog" aria-label="Print this check: Teams" title="Printing is part of Teams">
+              <button className="btn" onClick={onPrint} aria-haspopup="dialog" aria-label={t("site.printAria")} title={t("site.printTeams")}>
                 <Icon name="lock" size={16} />
-                Print this check
+                {t("site.print")}
               </button>
             ) : (
               <button className="btn" onClick={onPrint} disabled={printing} aria-busy={printing}>
-                {printing ? "Preparing…" : "Print this check"}
+                {printing ? t("site.preparing") : t("site.print")}
               </button>
             )}
           </div>
 
-          <Group title={label ? `Nearest ${label} shops` : "Nearest restaurants"}>
+          <Group title={label ? t("site.nearestCuisine", { cuisine: label }) : t("site.nearestAll")}>
             {list.length === 0 ? (
-              <Empty>None listed now within {site.radius} m.</Empty>
+              <Empty>{t("site.noneWithin", { r })}</Empty>
             ) : (
               <ul className="t-rows">
                 {(showAll ? list : list.slice(0, SHORT)).map((u) => (
@@ -129,8 +137,8 @@ export function SiteCheck({ site, result, turn, mtr, typical, typicalWhere, coun
                     <button className="t-row" onClick={() => onOpen(u)}>
                       <PinMark n={u.chg} size={18} />
                       <span className="t-row-main">
-                        <b>{u.s || "Sign not recorded"}</b>
-                        <span className="t-row-meta num">{u.pr >= 0 ? priceBands[u.pr] : "Price: no data"}</span>
+                        <b>{u.s || t("site.signNotRecorded")}</b>
+                        <span className="t-row-meta num">{u.pr >= 0 ? priceBandLabel(priceBands[u.pr], u.pr) : t("site.priceNoData")}</span>
                       </span>
                       <span className="t-row-end num">{fmtDist(u.dist)}</span>
                     </button>
@@ -141,28 +149,28 @@ export function SiteCheck({ site, result, turn, mtr, typical, typicalWhere, coun
             <ShowMore total={list.length} shown={SHORT} all={showAll} onToggle={() => setShowAll(!showAll)} />
           </Group>
 
-          <Group title="Around this spot">
+          <Group title={t("site.around")}>
             <dl className="t-facts num">
               <div>
-                <dt>No longer listed within three years</dt>
+                <dt>{t("site.gone3")}</dt>
                 <dd>
                   {turn && turn.share != null ? fmtPct(turn.share) : <NoData />}
-                  {turn && turn.share != null && turn.hk != null && <small>Hong Kong {fmtPct(turn.hk)}</small>}
+                  {turn && turn.share != null && turn.hk != null && <small>{t("site.hk", { v: fmtPct(turn.hk) })}</small>}
                 </dd>
               </div>
               <div>
-                <dt>Licensed before, none listed now</dt>
+                <dt>{t("site.prev")}</dt>
                 <dd>{result.prev}</dd>
               </div>
               <div>
-                <dt>Licences listed now</dt>
+                <dt>{t("site.licencesNow")}</dt>
                 <dd>
-                  {result.general} general
-                  <small>{result.light} light refreshment</small>
+                  {t("site.general", { n: result.general })}
+                  <small>{t("site.light", { n: result.light })}</small>
                 </dd>
               </div>
               <div>
-                <dt>Nearest MTR exit</dt>
+                <dt>{t("site.nearestExit")}</dt>
                 <dd>
                   {mtr ? (
                     <>
@@ -193,19 +201,20 @@ export function SiteCheck({ site, result, turn, mtr, typical, typicalWhere, coun
 
 /** What nearby shops charge per person (OpenRice), as one bar per price band, behind a disclosure. */
 function Prices({ shops, bands, cuisine }: { shops: UnitProps[]; bands: string[]; cuisine: string }) {
+  const t = useT();
   if (!shops.length || !bands.length) return null;
   const counts = bands.map((_, i) => shops.filter((u) => u.pr === i).length);
   const known = counts.reduce((a, b) => a + b, 0);
   const max = Math.max(1, ...counts);
   return (
-    <Disclosure title={`What ${cuisine ? `${cuisine} shops` : "they"} charge per person`} className="site-prices">
+    <Disclosure title={cuisine ? t("site.pricesCuisine", { cuisine }) : t("site.pricesAll")} className="site-prices">
       {known === 0 ? (
-        <Empty>No price data for these shops.</Empty>
+        <Empty>{t("site.pricesNone")}</Empty>
       ) : (
         <ul>
           {bands.map((b, i) => (
             <li key={b} className={counts[i] ? "" : "zero"}>
-              <span className="pl num">{b}</span>
+              <span className="pl num">{priceBandLabel(b, i)}</span>
               <span className="pb">
                 <i style={{ width: `${(counts[i] / max) * 100}%` }} />
               </span>
@@ -215,7 +224,7 @@ function Prices({ shops, bands, cuisine }: { shops: UnitProps[]; bands: string[]
         </ul>
       )}
       <Note>
-        {known} of {shops.length} have a price on OpenRice{shops.length - known ? `; ${shops.length - known} no data` : ""}.
+        {t("site.pricesNote", { known, total: shops.length, rest: shops.length - known ? t("site.pricesRest", { n: shops.length - known }) : "" })}
       </Note>
     </Disclosure>
   );

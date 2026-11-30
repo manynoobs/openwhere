@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { crossFade, prefersReducedMotion, Spring } from "../motion/spring";
 import { attachSheetDrag } from "../motion/sheetDrag";
+import { useT } from "../i18n";
 
 // The detail panel (a shopfront or a place). On a wide screen it slides in from the right edge and
 // leaves the same way; on a phone it rises from the bottom as a sheet that can be dragged taller,
@@ -17,6 +18,7 @@ interface Props {
 }
 
 export function DetailShell({ open, narrow, label, onClose, onVisible, children }: Props) {
+  const t = useT();
   const el = useRef<HTMLElement>(null);
   const [kept, setKept] = useState<ReactNode>(children);
   const [present, setPresent] = useState(open);
@@ -102,7 +104,7 @@ export function DetailShell({ open, narrow, label, onClose, onVisible, children 
       {...(open ? {} : { inert: "", "aria-hidden": true })}
     >
       {narrow && (
-        <button className="grabber" aria-label="Close" onClick={onClose} tabIndex={-1}>
+        <button className="grabber" aria-label={t("common.close")} onClick={onClose} tabIndex={-1}>
           <span />
         </button>
       )}

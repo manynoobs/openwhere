@@ -1,6 +1,6 @@
 import { NetTable, PairFigure, ShareBars, SplitBars } from "../charts";
 import { Disclosure, Empty, Figure, Group, Locked, Note, Title } from "../common";
-import { CUISINE_LABEL } from "../../types";
+import { cuisineLabel, fmt as f, getLang, namePair, priceBandLabel, useT } from "../../i18n";
 import { busiestBand, fmt, money, pct, word, YEAR_LABELS, type Area, type AreaStats, type Brand } from "./data";
 
 // One station area or district, top to bottom: name and headline, then three groups (change by year,
@@ -25,7 +25,10 @@ interface Props {
 const LAST3 = [8, 9, 10]; // 2024, 2025, 2026
 
 export function AreaPage({ area, hk, districtName, hold, bands, chains, enterRef, onBack, onShowMap, onFeed, onBrand }: Props) {
+  const t = useT();
   const s = area.stats;
+  const [main, second] = namePair(area);
+  const band$ = (i: number) => (i >= 0 && bands[i] ? priceBandLabel(bands[i], i) : t("common.noData"));
   const net = (x: AreaStats) => LAST3.map((i) => x.opened[i] - x.gone[i]);
   const band = busiestBand(s.pr);
   const hkBand = busiestBand(hk.pr);
@@ -36,7 +39,11 @@ export function AreaPage({ area, hk, districtName, hold, bands, chains, enterRef
   const unclear = s.cu.unknown ?? 0;
   const rentFrom =
     s.psf != null && s.psf_n != null
-      ? `From ${fmt(s.psf_n)} street-level units with lease records${s.psf_pools != null ? `, ${fmt(s.psf_pools)} distinct sets of nearby leases` : ""}${(s.psf_pools ?? s.psf_n) < 10 ? ", a small sample" : ""}.`
+      ? t("areas.rentFrom", {
+          n: s.psf_n,
+          pools: s.psf_pools != null ? t("areas.rentPools", { p: s.psf_pools }) : "",
+          small: (s.psf_pools ?? s.psf_n) < 10 ? t("areas.smallSample") : "",
+        })
       : "";
 
   return (
@@ -45,110 +52,112 @@ export function AreaPage({ area, hk, districtName, hold, bands, chains, enterRef
         <svg width="12" height="12" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <path d="M12 5.5 7.5 10l4.5 4.5" />
         </svg>
-        All {area.kind === "st" ? "station areas" : "districts"}
+        {area.kind === "st" ? t("areas.allStations") : t("areas.allDistricts")}
       </button>
 
-      <Title main={area.tc} second={area.en} lines={[area.kind === "st" ? `Station area${districtName ? ` · ${districtName}` : ""}` : "District"]} />
-      <Figure n={fmt(s.now)} label="restaurants listed now" sub={`${fmt(s.street)} at street level`} />
-      {area.kind === "st" && <Note>Restaurants whose nearest MTR exit is one of {area.en}’s, within {fmt(800)} m.</Note>}
+      <Title
+        main={main}
+        second={second}
+        lines={[area.kind === "st" ? (districtName ? t("areas.stationIn", { district: districtName }) : t("areas.station")) : t("areas.district")]}
+      />
+      <Figure n={fmt(s.now)} label={t("areas.headline")} sub={t("areas.street", { n: s.street })} />
+      {area.kind === "st" && <Note>{t("areas.ringNote", { name: getLang() === "zh" ? area.tc || area.en : area.en, d: f.metres(800) })}</Note>}
 
-      <Group title="Change by year">
+      <Group title={t("areas.change")}>
         <SplitBars
           labels={YEAR_LABELS}
-          ticks={YEAR_LABELS.map((y) => `’${y.slice(2)}`)}
+          ticks={YEAR_LABELS.map((y) => f.yearTick(y))}
           up={s.opened}
           down={s.gone}
-          upLabel="First listed"
-          downLabel="No longer listed"
+          upLabel={t("brands.firstListed")}
+          downLabel={t("brands.noLonger")}
           height={104}
         />
         <NetTable
-          caption="Net change, first listed less no longer listed"
+          caption={t("areas.netCaption")}
           years={LAST3.map((i) => YEAR_LABELS[i])}
           rows={[
-            { label: "Net change here", values: net(s) },
-            { label: "Hong Kong", values: net(hk), ref: true },
+            { label: t("areas.netHere"), values: net(s) },
+            { label: t("areas.hkRow"), values: net(hk), ref: true },
           ]}
         />
         <Note>
-          Counted on signs. {YEAR_LABELS[10]} is to November. A sign counts as no longer listed after {word(hold)} months off the list.
+          {t("areas.changeNote", { year: YEAR_LABELS[10], n: word(hold) })}
         </Note>
       </Group>
 
       <Locked feature="areas.vshk">
-      <Group title="Compared with Hong Kong">
+      <Group title={t("areas.vsHk")}>
         <PairFigure
-          label="No longer listed within three years"
+          label={t("areas.gone3")}
           value={pct(s.gone3)}
-          refLabel="across Hong Kong"
+          refLabel={t("areas.acrossHk")}
           refValue={pct(hk.gone3)}
-          note={s.gone3 == null ? "Fewer than 20 street-level signs here to count." : undefined}
+          note={s.gone3 == null ? t("areas.gone3Few") : undefined}
         />
         <PairFigure
-          label="Median street rent per sq ft a month"
+          label={t("areas.rent")}
           value={money(s.psf)}
-          refLabel="across Hong Kong"
+          refLabel={t("areas.acrossHk")}
           refValue={money(hk.psf)}
-          note={s.psf == null ? "Fewer than 5 street-level units here with lease records." : rentFrom || undefined}
+          note={s.psf == null ? t("areas.rentFew") : rentFrom || undefined}
         />
         <PairFigure
-          label="Chain share"
-          value={s.now ? pct(s.chain / s.now) : "No data"}
-          refLabel="across Hong Kong"
+          label={t("areas.chainShare")}
+          value={s.now ? pct(s.chain / s.now) : t("common.noData")}
+          refLabel={t("areas.acrossHk")}
           refValue={pct(hk.chain / hk.now)}
-          note={`${fmt(s.chain)} of ${fmt(s.now)} belong to a brand with 3 or more branches.`}
+          note={t("areas.chainNote", { c: s.chain, n: s.now })}
         />
         <PairFigure
-          label="Typical price per person"
-          value={band >= 0 ? bands[band] ?? "No data" : "No data"}
-          refLabel="across Hong Kong"
-          refValue={hkBand >= 0 ? bands[hkBand] ?? "No data" : "No data"}
-          note={band >= 0 ? `The most common OpenRice price band; ${fmt(priced)} of ${fmt(s.now)} have a price.` : "No restaurant here has an OpenRice price."}
+          label={t("areas.price")}
+          value={band$(band)}
+          refLabel={t("areas.acrossHk")}
+          refValue={band$(hkBand)}
+          note={band >= 0 ? t("areas.priceNote", { p: priced, n: s.now }) : t("areas.priceNone")}
         />
       </Group>
       </Locked>
 
-      <Group title="What is here">
+      <Group title={t("areas.whatIsHere")}>
         {cuisines.length ? (
-          <ShareBars rows={cuisines.map(([k, n]) => ({ key: k, label: CUISINE_LABEL[k] ?? k, value: n }))} limit={6} />
+          <ShareBars rows={cuisines.map(([k, n]) => ({ key: k, label: cuisineLabel(k), value: n }))} limit={6} />
         ) : (
-          <Empty>No cuisine on record.</Empty>
+          <Empty>{t("areas.noCuisine")}</Empty>
         )}
-        {unclear > 0 && <Note>{fmt(unclear)} more with a cuisine that is unclear from the name.</Note>}
+        {unclear > 0 && <Note>{t("areas.unclear", { n: unclear })}</Note>}
       </Group>
 
-      <Disclosure title="Chains here" aside={chains.length ? fmt(chains.length) : undefined}>
+      <Disclosure title={t("areas.chainsHere")} aside={chains.length ? fmt(chains.length) : undefined}>
         {chains.length ? (
           <ShareBars
             rows={chains.map(({ brand, n }) => ({
               key: brand.k,
-              label: brand.tc || brand.en,
-              sub: brand.tc ? brand.en : undefined,
+              label: namePair(brand)[0],
+              sub: namePair(brand)[1] || undefined,
               value: n,
-              display: `${n} ${n === 1 ? "branch" : "branches"}`,
+              display: t("areas.branchesN", { n }),
               onClick: () => onBrand(brand.k),
             }))}
           />
         ) : (
-          <Empty>No restaurant here belongs to a brand with 3 or more branches.</Empty>
+          <Empty>{t("areas.noChains")}</Empty>
         )}
       </Disclosure>
       {priced > 0 && (
-        <Disclosure title="Price per person">
-          <ShareBars rows={bands.map((b, i) => ({ key: b, label: b, value: s.pr[i] ?? 0 }))} />
-          <Note>
-            From OpenRice; {fmt(s.now - priced)} of {fmt(s.now)} have no price there.
-          </Note>
+        <Disclosure title={t("areas.pricePP")}>
+          <ShareBars rows={bands.map((b, i) => ({ key: b, label: priceBandLabel(b, i), value: s.pr[i] ?? 0 }))} />
+          <Note>{t("areas.priceFrom", { x: s.now - priced, n: s.now })}</Note>
         </Disclosure>
       )}
 
       <div className="t-actions aw-end">
         <button type="button" className="btn" onClick={onShowMap}>
-          Show its restaurants on the map
+          {t("areas.showMap")}
         </button>
         {onFeed && (
           <button type="button" className="btn" onClick={onFeed}>
-            New and gone here
+            {t("areas.feedHere")}
           </button>
         )}
       </div>

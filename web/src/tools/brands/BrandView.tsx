@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { shortAddress } from "../../components/Search";
 import { metres } from "../../map/geo";
-import { CUISINE_LABEL, YEARS } from "../../types";
+import { YEARS } from "../../types";
+import { cuisineLabel, districtLabel, fmt as f, getLang, namePair, stationLabel, t, useLang, useT } from "../../i18n";
 import { ShareBars, SplitBars } from "../charts";
 import { dayMonthYear, Disclosure, Empty, Figure, Group, HowCounted, Locked, Note, NoData, ShowMore, Title } from "../common";
 import { usePlan } from "../../plan";
@@ -10,13 +11,13 @@ import {
   addMonths,
   brandName,
   fmt,
+  countWord,
   inArea,
   monthName,
   monthYear,
   nextSign,
   parseArea,
   pct,
-  plural,
   splitBranches,
   stationSet,
   stayCount,
@@ -48,6 +49,8 @@ interface Props {
 }
 
 export function BrandView({ ctx, file, brand, byKey, ix, areas }: Props) {
+  const t = useT();
+  const lang = useLang();
   const P = ctx.params;
   // "Where it is not" and "Compare with another brand" are Teams features in the default plans.json;
   // while locked, a link asking for them opens the brand with the locked row in view
@@ -76,10 +79,14 @@ export function BrandView({ ctx, file, brand, byKey, ix, areas }: Props) {
   const also = canNotIn && P.also ? byKey.get(P.also) : undefined;
   const minRest = MINS.includes(Number(P.min)) ? Number(P.min) : 100;
 
-  const districtName = (code: string) =>
-    areas?.districts.find((d) => d.code === code)?.en ?? meta?.district_names?.[code] ?? `District ${code}`;
+  const districtName = (code: string) => {
+    const en = areas?.districts.find((d) => d.code === code)?.en ?? meta?.district_names?.[code];
+    return en ? districtLabel(code, en) : t("brands.district", { code });
+  };
+  const stationName = (s: Station) => stationLabel(s.en, s.tc);
   const stationById = useMemo(() => new Map((areas?.stations ?? []).map((s) => [s.id, s])), [areas]);
-  const areaLabel = !area ? "" : area.kind === "d" ? districtName(area.code) : stationById.get(area.id)?.en ?? `Station area ${area.id}`;
+  const areaSt = area?.kind === "s" ? stationById.get(area.id) : undefined;
+  const areaLabel = !area ? "" : area.kind === "d" ? districtName(area.code) : areaSt ? stationName(areaSt) : t("brands.stationArea", { id: area.id });
 
   const nowIds = useMemo(() => split.now.map((r) => r[0]), [split]);
   const nowShown = useMemo(() => split.now.filter((r) => inArea(unitById.get(r[0]), area)), [split, unitById, area]);
@@ -143,14 +150,14 @@ export function BrandView({ ctx, file, brand, byKey, ix, areas }: Props) {
         type: "FeatureCollection",
         features: notIn.rows.map((s) => ({
           type: "Feature",
-          properties: { id: s.id, en: s.en },
+          properties: { id: s.id, en: stationName(s) },
           geometry: { type: "Point", coordinates: [s.lon, s.lat] },
         })),
       },
       { circle: { radius: 4.5, opacity: 0.9 }, label: { field: "en", minzoom: 12, size: 11.5 }, onClick: (_p, ll) => ctx.map.flyTo(ll[0], ll[1], { zoom: 15 }) },
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [show, notIn, dark]);
+  }, [show, notIn, dark, lang]);
 
   useEffect(
     () => () => {
@@ -189,35 +196,34 @@ export function BrandView({ ctx, file, brand, byKey, ix, areas }: Props) {
   const year = (y: number) => String(y);
   const net = YEARS.map((_, i) => brand.opened[i] - brand.gone[i]);
   const notCounted = Array.from({ length: hold - 1 }, (_, i) => monthName(addMonths(latest, -hold + 1 + i)));
-  const nameA = brand.tc || brand.en || brand.k;
-  const nameB = vs ? vs.tc || vs.en || vs.k : "";
-  const cuLabel = brand.cu ? CUISINE_LABEL[brand.cu] ?? brand.cu : "";
+  const nameA = shortName(brand);
+  const nameB = vs ? shortName(vs) : "";
+  const [main, second] = namePair(brand);
+  const cuLabel = brand.cu ? cuisineLabel(brand.cu) : "";
   // branches the median stay rests on: from the data when it says, else counted here
   const stayN = brand.stay_n ?? stayCount(split.gone, firstMonth);
-  const pendingNote = split.pending.length
-    ? `${plural(split.pending.length, "branch", "branches")} missing from the ${monthYear(latest)} file ${split.pending.length === 1 ? "is" : "are"} not counted either way yet.`
-    : "";
+  const pendingNote = split.pending.length ? t("brands.pendingNote", { n: split.pending.length, month: monthYear(latest) }) : "";
 
   return (
     <article className="br-view" aria-label={brandName(brand)}>
       {/* 1. name and headline */}
-      <Title main={brand.tc || brand.en || brand.k} lines={[brand.tc && brand.en ? brand.en : "", cuLabel]} />
-      <Figure n={fmt(brand.now)} label={`${brand.now === 1 ? "branch" : "branches"} listed now`} sub={`${fmt(brand.ever)} since 2016`} />
-      {brand.ever < 5 && <Note>Small groups can be unrelated shops sharing a name.</Note>}
+      <Title main={main || brand.k} lines={[second, cuLabel]} />
+      <Figure n={fmt(brand.now)} label={t("brands.headline", { n: brand.now })} sub={t("brands.since2016", { n: brand.ever })} />
+      {brand.ever < 5 && <Note>{t("brands.smallGroup")}</Note>}
 
       {/* 2. network by year */}
-      <Group title="Network by year">
+      <Group title={t("brands.network")}>
         <SplitBars
           labels={YEARS.map(year)}
-          ticks={YEARS.map((y) => `’${String(y).slice(2)}`)}
+          ticks={YEARS.map((y) => f.yearTick(y))}
           up={brand.opened}
           down={brand.gone}
-          upLabel="First listed"
-          downLabel="No longer listed"
+          upLabel={t("brands.firstListed")}
+          downLabel={t("brands.noLonger")}
           height={120}
         />
-        <div className="br-net" aria-label={`Net change: ${YEARS.slice(-3).map((y, i) => `${y} ${signed(net[8 + i])}`).join(", ")}`}>
-          <span className="br-net-l">Net change</span>
+        <div className="br-net" aria-label={t("brands.netAria", { list: YEARS.slice(-3).map((y, i) => `${y} ${signed(net[8 + i])}`).join(getLang() === "zh" ? "，" : ", ") })}>
+          <span className="br-net-l">{t("brands.netChange")}</span>
           {net.slice(-3).map((n, i) => (
             <span key={i} className="num">
               {signed(n)}
@@ -225,26 +231,26 @@ export function BrandView({ ctx, file, brand, byKey, ix, areas }: Props) {
           ))}
         </div>
         <Note>
-          {YEARS[YEARS.length - 1]} is to {monthName(latest)}. A branch counts as no longer listed after {words(hold)} months off the list.
+          {t("brands.networkNote", { year: String(YEARS[YEARS.length - 1]), month: monthName(latest), n: countWord(hold) })}
         </Note>
       </Group>
 
       {/* 3. where it is */}
-      <Group title="Where it is">
+      <Group title={t("brands.whereItIs")}>
         {area ? (
           <p className="br-filter">
             <span>
-              Showing <b>{areaLabel}</b>
+              {t("brands.showing")} <b>{areaLabel}</b>
             </span>
             <button type="button" className="linkbtn" onClick={() => set({ area: null })}>
-              Show all areas
+              {t("brands.showAllAreas")}
             </button>
           </p>
         ) : (
-          <Note className="above">Branches listed now, by district. Choose one to see its station areas.</Note>
+          <Note className="above">{t("brands.byDistrict")}</Note>
         )}
         {!districts.length ? (
-          <Empty>{unitById.size ? "No branch listed now." : "Loading branches…"}</Empty>
+          <Empty>{unitById.size ? t("brands.noneNow") : t("brands.loadingBranches")}</Empty>
         ) : (
           <ShareBars
             limit={focusDistrict ? 3 : 6}
@@ -267,8 +273,8 @@ export function BrandView({ ctx, file, brand, byKey, ix, areas }: Props) {
                 const on = area?.kind === "s" && area.id === id;
                 return {
                   key: s.key || "none",
-                  label: s.key ? (st ? `${st.en}${on ? " (showing)" : ""}` : `Station area ${s.key}`) : "Not near a station",
-                  sub: st?.tc,
+                  label: s.key ? (st ? (on ? t("brands.stationShowing", { name: stationName(st) }) : stationName(st)) : t("brands.stationArea", { id: s.key })) : t("brands.noStation"),
+                  sub: st ? (getLang() === "zh" ? st.en : st.tc) : undefined,
                   value: s.n,
                   onClick: s.key ? () => set({ area: on ? `d:${focusDistrict}` : `s:${id}` }) : undefined,
                 };
@@ -279,58 +285,58 @@ export function BrandView({ ctx, file, brand, byKey, ix, areas }: Props) {
       </Group>
 
       {/* 4. branches */}
-      <Group title={`Branches${area ? ` in ${areaLabel}` : ""}`}>
-        <div className="fseg t-seg" role="group" aria-label="Which branches">
+      <Group title={area ? t("brands.branchesIn", { area: areaLabel }) : t("brands.branches")}>
+        <div className="fseg t-seg" role="group" aria-label={t("brands.whichBranches")}>
           <button type="button" aria-pressed={seg === "now"} onClick={() => set({ seg: null })}>
-            Listed now<span className="num">{fmt(nowShown.length)}</span>
+            {t("brands.listedNow")}<span className="num">{fmt(nowShown.length)}</span>
           </button>
           <button type="button" aria-pressed={seg === "gone"} onClick={() => set({ seg: "gone" })}>
-            No longer listed<span className="num">{fmt(goneShown.length)}</span>
+            {t("brands.noLonger")}<span className="num">{fmt(goneShown.length)}</span>
           </button>
         </div>
         {seg === "now" ? (
-          <BranchList key={`now${P.area}`} rows={[...nowShown].sort(byFromDesc)} ctx={ctx} kind="now" order="Newest first" />
+          <BranchList key={`now${P.area}`} rows={[...nowShown].sort(byFromDesc)} ctx={ctx} kind="now" order={t("brands.newestFirst")} />
         ) : (
           <>
             <dl className="t-facts br-stay">
               <div>
-                <dt>Median stay of branches no longer listed</dt>
+                <dt>{t("brands.medianStay")}</dt>
                 <dd className="num">
                   {brand.stay_median_months == null ? <NoData /> : fmtMonths(brand.stay_median_months)}
                   <small>
                     {stayN === 0
-                      ? `no branch first listed after ${monthYear(firstMonth)} is no longer listed`
-                      : `from ${plural(stayN, "branch", "branches")}${stayN < 5 ? ", a small sample" : ""}${area ? ", all areas" : ""}`}
+                      ? t("brands.stayNone", { month: monthYear(firstMonth) })
+                      : t("brands.stayFrom", { n: stayN }) + (stayN < 5 ? t("brands.smallSample") : "") + (area ? t("brands.allAreas") : "")}
                   </small>
                 </dd>
               </div>
             </dl>
             {pendingShown.length > 0 && (
               <>
-                <h5 className="t-sub">Missing from the latest file, not counted yet ({fmt(pendingShown.length)})</h5>
+                <h5 className="t-sub">{t("brands.pendingHead", { n: pendingShown.length })}</h5>
                 <BranchList key={`p${P.area}`} rows={[...pendingShown].sort(byToDesc)} ctx={ctx} kind="pending" />
               </>
             )}
-            {pendingShown.length > 0 && goneShown.length > 0 && <h5 className="t-sub">No longer listed ({fmt(goneShown.length)})</h5>}
-            <BranchList key={`gone${P.area}`} more={brand.next_more} rows={[...goneShown].sort(byToDesc)} ctx={ctx} kind="gone" order="Most recent first" />
+            {pendingShown.length > 0 && goneShown.length > 0 && <h5 className="t-sub">{t("brands.goneHead", { n: goneShown.length })}</h5>}
+            <BranchList key={`gone${P.area}`} more={brand.next_more} rows={[...goneShown].sort(byToDesc)} ctx={ctx} kind="gone" order={t("brands.recentFirst")} />
           </>
         )}
       </Group>
 
       {/* 5. where it is not */}
-      <Locked feature="brands.notin" reveal={show === "notin"} says={`Busy station areas with no ${nameA} branch listed now.`}>
+      <Locked feature="brands.notin" reveal={show === "notin"} says={t("brands.notInSays", { name: nameA })}>
       <Disclosure
-        title="Where it is not"
+        title={t("brands.notIn")}
         open={show === "notin"}
         onToggle={(o) => set({ show: o ? "notin" : show === "notin" ? null : show })}
       >
         {!areas || !notIn ? (
-          <Empty>Station area figures are not available.</Empty>
+          <Empty>{t("brands.noAreaFigures")}</Empty>
         ) : (
           <>
-            <h5 className="t-sub first">Station areas without a {nameA} branch</h5>
+            <h5 className="t-sub first">{t("brands.notInHead", { name: nameA })}</h5>
             <div className="t-ctl">
-              <span id="br-min">Restaurants listed now, at least</span>
+              <span id="br-min">{t("brands.minRestaurants")}</span>
               <div className="fseg" role="group" aria-labelledby="br-min">
                 {MINS.map((m) => (
                   <button key={m} type="button" aria-pressed={m === minRest} onClick={() => set({ min: m === 100 ? null : String(m) })}>
@@ -340,21 +346,26 @@ export function BrandView({ ctx, file, brand, byKey, ix, areas }: Props) {
               </div>
             </div>
             <div className="t-ctl">
-              <span>Also without</span>
+              <span>{t("brands.alsoWithout")}</span>
               {also ? (
                 <span className="br-chosen">
                   <b>{brandName(also)}</b>
                   <button type="button" className="linkbtn" onClick={() => set({ also: null })}>
-                    Remove
+                    {t("brands.remove")}
                   </button>
                 </span>
               ) : (
-                <PickOther ix={ix} exclude={brand.k} label="Also without another brand" onPick={(b) => set({ also: b.k })} />
+                <PickOther ix={ix} exclude={brand.k} label={t("brands.alsoWithoutLabel")} onPick={(b) => set({ also: b.k })} />
               )}
             </div>
             <Note>
-              {fmt(notIn.rows.length)} of {fmt(notIn.big)} station areas with {minRest} or more restaurants listed now have no {nameA}
-              {also ? ` and no ${also.tc || also.en}` : ""} branch listed now. Ordered by restaurants listed now, most first.
+              {t("brands.notInNote", {
+                n: notIn.rows.length,
+                big: notIn.big,
+                min: minRest,
+                name: nameA,
+                also: also ? t("brands.notInAlso", { name: shortName(also) }) : "",
+              })}
             </Note>
             <NotInTable rows={notIn.rows} cu={brand.cu} cuLabel={cuLabel} hk={areas.hk} ctx={ctx} />
           </>
@@ -366,12 +377,12 @@ export function BrandView({ ctx, file, brand, byKey, ix, areas }: Props) {
       {/* 6. compare */}
       <Locked feature="brands.compare" reveal={show === "compare" || !!P.vs}>
       <Disclosure
-        title="Compare with another brand"
+        title={t("brands.compare")}
         open={show === "compare" || !!vs}
         onToggle={(o) => set(o ? { show: "compare" } : { show: show === "compare" ? null : show, vs: null })}
       >
         {!vs || !compare ? (
-          <PickOther ix={ix} exclude={brand.k} label="Compare with another brand" onPick={(b) => set({ vs: b.k, show: "compare" })} autoFocus={!ctx.narrow} />
+          <PickOther ix={ix} exclude={brand.k} label={t("brands.compare")} onPick={(b) => set({ vs: b.k, show: "compare" })} autoFocus={!ctx.narrow} />
         ) : (
           <>
             <div className="br-vs">
@@ -380,33 +391,31 @@ export function BrandView({ ctx, file, brand, byKey, ix, areas }: Props) {
             </div>
             <dl className="t-facts br-facts">
               <div>
-                <dt>Station areas with both</dt>
+                <dt>{t("brands.bothAreas")}</dt>
                 <dd className="num">{fmt(compare.both)}</dd>
               </div>
               <div>
-                <dt>Only {nameA}</dt>
+                <dt>{t("brands.onlyOne", { name: nameA })}</dt>
                 <dd className="num">{fmt(compare.onlyA)}</dd>
               </div>
               <div>
-                <dt>Only {nameB}</dt>
+                <dt>{t("brands.onlyOne", { name: nameB })}</dt>
                 <dd className="num">{fmt(compare.onlyB)}</dd>
               </div>
               <div>
-                <dt>
-                  {nameA} branches with a {nameB} branch within {NEAR} m
-                </dt>
+                <dt>{t("brands.nearBoth", { a: nameA, b: nameB, d: f.metres(NEAR) })}</dt>
                 <dd className="num">
-                  {fmt(compare.near)} <small>of {fmt(compare.a.length)}</small>
+                  {fmt(compare.near)} <small>{t("brands.ofN", { n: compare.a.length })}</small>
                 </dd>
               </div>
             </dl>
-            <Note>Branches listed now. Straight-line distance.</Note>
+            <Note>{t("brands.compareNote")}</Note>
             <p className="br-vs-actions">
               <button type="button" className="linkbtn" onClick={() => set({ vs: null })}>
-                Change brand
+                {t("brands.changeBrand")}
               </button>
               <button type="button" className="linkbtn" onClick={() => set({ brand: vs.k, vs: brand.k, area: null, seg: null })}>
-                Open {nameB}
+                {t("brands.openBrand", { name: nameB })}
               </button>
             </p>
           </>
@@ -417,28 +426,20 @@ export function BrandView({ ctx, file, brand, byKey, ix, areas }: Props) {
       {/* how this is counted */}
       <HowCounted>
           <li>
-            From the FEHD licensed restaurant lists, one file a month from {monthYear(firstMonth)} to {monthYear(latest)}
-            {meta?.latest_file ? ` (latest file ${dayMonthYear(meta.latest_file)})` : ""}. Brands are grouped by the name on the licence; figures
-            are as of {dayMonthYear(file.generated)}.
+            {t("brands.how1", {
+              first: monthYear(firstMonth),
+              latest: monthYear(latest),
+              file: meta?.latest_file ? t("brands.how1File", { day: dayMonthYear(meta.latest_file) }) : "",
+              generated: dayMonthYear(file.generated),
+            })}
           </li>
-          <li>
-            A branch is a shopfront whose sign carries the brand’s name. A brand needs {file.min_branches} or more branches since 2016 at different
-            addresses; a hotel or mall block counts once.
-          </li>
-          <li>
-            Licences often drop off the list for a month or two at renewal, so a branch counts as no longer listed only after {words(hold)} months
-            off the list. {pendingNote}
-          </li>
-          <li>A sign that names two brands is counted under the first.</li>
-          <li>
-            Brands whose shops do not hold restaurant licences, such as many coffee kiosks and takeaway counters, are under-counted or missing.
-          </li>
-          <li>{YEARS[0]}: branches in the first file, {monthYear(firstMonth)}, are not counted as first listed.</li>
-          {notCounted.length > 0 && <li>Branches last listed in {notCounted.join(" or ")} are not counted as no longer listed yet.</li>}
-          <li>
-            A station area is the shops within 800 m whose nearest MTR exit belongs to that station. Station areas, restaurants listed now, the
-            three-year share and street rents come from the Areas figures built from the same files.
-          </li>
+          <li>{t("brands.how2", { min: file.min_branches })}</li>
+          <li>{t("brands.how3", { n: countWord(hold), pending: pendingNote })}</li>
+          <li>{t("brands.how4")}</li>
+          <li>{t("brands.how5")}</li>
+          <li>{t("brands.how6", { year: String(YEARS[0]), month: monthYear(firstMonth) })}</li>
+          {notCounted.length > 0 && <li>{t("brands.how7", { months: notCounted.join(t("brands.or")) })}</li>}
+          <li>{t("brands.how8")}</li>
       </HowCounted>
     </article>
   );
@@ -454,13 +455,12 @@ const pointOf = (u: Unit, color: string): GeoJSON.Feature => ({
 const byFromDesc = (a: BranchRow, b: BranchRow) => b[1].localeCompare(a[1]) || a[0] - b[0];
 const byToDesc = (a: BranchRow, b: BranchRow) => (b[2] ?? "").localeCompare(a[2] ?? "") || a[0] - b[0];
 const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : "0");
-const words = (n: number) => ["zero", "one", "two", "three", "four", "five", "six"][n] ?? String(n);
+/** a brand's name where space is short: the interface language's, else the other */
+const shortName = (b: Brand) => namePair(b)[0] || b.k;
 function fmtMonths(m: number) {
   const r = Math.round(m);
-  if (r < 24) return plural(r, "month");
-  const y = Math.floor(r / 12);
-  const mo = r % 12;
-  return `${y} years${mo ? ` ${mo} month${mo === 1 ? "" : "s"}` : ""}`;
+  if (r < 24) return t("unit.monthsN", { m: r });
+  return f.months(r);
 }
 
 function PickOther(p: { ix: SearchIndex; exclude: string; label: string; onPick: (b: Brand) => void; autoFocus?: boolean }) {
@@ -475,7 +475,7 @@ function PickOther(p: { ix: SearchIndex; exclude: string; label: string; onPick:
         p.onPick(b);
       }}
       exclude={p.exclude}
-      placeholder="Another brand"
+      placeholder={t("brands.another")}
       label={p.label}
       limit={6}
       compact
@@ -485,6 +485,7 @@ function PickOther(p: { ix: SearchIndex; exclude: string; label: string; onPick:
 }
 
 function VsFigure(p: { hue: "a" | "b"; name: string; n: number }) {
+  const t = useT();
   return (
     <div className={`br-vs-one ${p.hue}`}>
       <span className="br-vs-name">
@@ -492,16 +493,31 @@ function VsFigure(p: { hue: "a" | "b"; name: string; n: number }) {
         {p.name}
       </span>
       <span className="br-vs-n num">{fmt(p.n)}</span>
-      <small>listed now</small>
+      <small>{t("brands.vsListedNow")}</small>
     </div>
   );
 }
 
+/** a branch's address, the interface language's first (English is shortened, as in search) */
+function addressLines(u: Unit | undefined, id: number) {
+  if (!u) return <b>{t("brands.shop", { id })}</b>;
+  const en = shortAddress(u.en);
+  const tc = u.tc && /[\u3400-\u9fff]/.test(u.tc) ? u.tc : "";
+  const [a, b] = getLang() === "zh" && tc ? [tc, en] : [en, tc];
+  return (
+    <>
+      <b>{a}</b>
+      {b && <small>{b}</small>}
+    </>
+  );
+}
+
 function BranchList(p: { rows: BranchRow[]; ctx: ToolContext; kind: "now" | "gone" | "pending"; order?: string; more?: Record<string, number> }) {
+  const t = useT();
   const [n, setN] = useState(ROWS);
   const unitById = p.ctx.unitById;
   if (!p.rows.length)
-    return p.kind === "pending" ? null : <Empty>{p.kind === "now" ? "No branch listed now here." : "No branch here is no longer listed."}</Empty>;
+    return p.kind === "pending" ? null : <Empty>{p.kind === "now" ? t("brands.noneHere") : t("brands.noneGoneHere")}</Empty>;
   return (
     <>
       {p.order && p.rows.length > 1 && <p className="t-order">{p.order}</p>}
@@ -513,20 +529,19 @@ function BranchList(p: { rows: BranchRow[]; ctx: ToolContext; kind: "now" | "gon
             <li key={r[0]}>
               <button type="button" className="t-row" aria-current={p.ctx.selectedUnitId === r[0] ? "true" : undefined} onClick={() => p.ctx.openUnit(r[0])}>
                 <span className="t-row-main">
-                <b>{u ? shortAddress(u.en) : `Shop ${r[0]}`}</b>
-                {u?.tc && /[\u3400-\u9fff]/.test(u.tc) && <small>{u.tc}</small>}
+                {addressLines(u, r[0])}
                 <span className="t-row-meta num">
-                  {p.kind === "now" ? `First listed ${monthYear(r[1])}` : `Listed ${monthYear(r[1])} – ${monthYear(r[2]!)}`}
+                  {p.kind === "now" ? t("brands.rowFirst", { month: monthYear(r[1]) }) : t("brands.rowSpan", { from: monthYear(r[1]), to: monthYear(r[2]!) })}
                 </span>
                 {p.kind === "gone" && (
                   <small>
                     {after ? (
                       <>
-                        Now: {after.first}
-                        {after.more > 0 && ` and ${plural(after.more, "other sign")}`}
+                        {t("brands.rowNow", { sign: after.first })}
+                        {after.more > 0 && t("brands.rowMore", { n: after.more })}
                       </>
                     ) : (
-                      "No licence listed now"
+                      t("brands.noLicenceNow")
                     )}
                   </small>
                 )}
@@ -542,29 +557,30 @@ function BranchList(p: { rows: BranchRow[]; ctx: ToolContext; kind: "now" | "gon
 }
 
 function NotInTable(p: { rows: Station[]; cu: string; cuLabel: string; hk: AreasFile["hk"]; ctx: ToolContext }) {
+  const t = useT();
   const [all, setAll] = useState(false);
   const shown = all ? p.rows : p.rows.slice(0, ROWS);
-  if (!p.rows.length) return <Empty>No station area of this size is without a branch.</Empty>;
+  if (!p.rows.length) return <Empty>{t("brands.allHaveBranch")}</Empty>;
   return (
     <>
       <div className="br-table-wrap">
         <table className="br-table">
           <thead>
             <tr>
-              <th scope="col">Station area</th>
+              <th scope="col">{t("brands.thArea")}</th>
               <th scope="col" className="n">
-                Restau&shy;rants
+                {t("brands.thRestaurants")}
               </th>
               {p.cu && (
                 <th scope="col" className="n" title={p.cuLabel}>
-                  Same group
+                  {t("brands.thSame")}
                 </th>
               )}
               <th scope="col" className="n wide">
-                No longer listed in 3&nbsp;yrs
+                {t("brands.thGone")}
               </th>
               <th scope="col" className="n">
-                Rent /ft²
+                {t("brands.thRent")}
               </th>
             </tr>
           </thead>
@@ -573,8 +589,8 @@ function NotInTable(p: { rows: Station[]; cu: string; cuLabel: string; hk: Areas
               <tr key={s.id}>
                 <th scope="row">
                   <button type="button" onClick={() => p.ctx.map.flyTo(s.lon, s.lat, { zoom: 15.2 })}>
-                    {s.en}
-                    <small>{s.tc}</small>
+                    {namePair(s)[0]}
+                    <small>{namePair(s)[1]}</small>
                   </button>
                 </th>
                 <td className="n num">{fmt(s.now)}</td>
@@ -588,9 +604,9 @@ function NotInTable(p: { rows: Station[]; cu: string; cuLabel: string; hk: Areas
       </div>
       <ShowMore total={p.rows.length} shown={ROWS} all={all} onToggle={() => setAll(!all)} />
       <Note>
-        {p.cu ? `Same group: restaurants listed now in ${p.cuLabel}, this brand’s cuisine group. ` : ""}
-        No longer listed in 3 yrs: share of street-level signs first listed that were no longer listed three years later ({pct(p.hk.gone3)} across Hong Kong). Rent: median
-        street-level lease, HK$ per sq ft a month, shown from 5 units with lease records{p.hk.psf != null ? ` ($${fmt(p.hk.psf)} across Hong Kong)` : ""}.
+        {p.cu ? t("brands.tableSame", { cu: p.cuLabel }) : ""}
+        {t("brands.tableGone", { p: pct(p.hk.gone3) })}
+        {t("brands.tableRent", { hk: p.hk.psf != null ? t("brands.tableRentHk", { v: `$${fmt(p.hk.psf)}` }) : "" })}
       </Note>
     </>
   );

@@ -24,6 +24,8 @@ It reports what the records show, with the source and date beside every figure. 
 - **New and gone**: signs first listed and no longer listed, month by month for 24 months, filtered by area, cuisine or chains only, exported as CSV.
 - **Shortlist**: sites saved from Site check or a shop's card, kept in the browser, with a name and note each. Compare two to five side by side (surroundings, stability, cost, access, own network, anchors), print the table or export it as CSV.
 
+**Language.** The interface is in Traditional Chinese (Hong Kong) or English: Chinese when the browser asks for any Chinese, otherwise English, and "中 | EN" beside Appearance switches it (kept in the browser; links stay language-neutral). CSV exports and printed pages follow the interface language. Every string lives in `web/src/i18n/en.ts` and `zh.ts`, and `npm run build` fails on interface text written into a component (`web/scripts/check-i18n.mjs`). The Chinese glossary is in DESIGN.md.
+
 **Plans.** Everything above is free except the parts site-selection teams use for approval papers, which are marked **Teams** where they sit: in Site check, my brand, chains nearby, shops and services, rent nearby and print; in Brands, where it is not and the comparison with another brand; in Areas, sorting by a figure and the comparison with Hong Kong; in New and gone, the area and chains filters and the CSV; in Shortlist, more than three sites and the Compare sheet with its print and CSV. A locked part keeps its heading and one sentence on what it answers; tapping it opens the Teams sheet, where an access code unlocks Teams on that device. See [Plans](#plans).
 
 ![Site check: Japanese competitors within 200 m](docs/site.png)

@@ -1,11 +1,10 @@
 import type { HeatGrid } from "../../data";
 import type { PlaceCollection, PlaceIndex } from "../../places";
-import { CUISINE_LABEL, type Meta, type UnitProps } from "../../types";
-import { monthYear } from "../../data";
+import type { Meta, UnitProps } from "../../types";
 import { shortAddress } from "../../components/Search";
+import { categoryLabel, cuisineLabel, fmt, sourceLabel, t } from "../../i18n";
 import {
   ANCHORS,
-  PLACE_LABEL,
   areaLabel,
   awayFrom,
   brandName,
@@ -14,6 +13,7 @@ import {
   hkd,
   nearestExit,
   network,
+  placeLabel,
   placesWithin,
   streetPart,
   surroundings,
@@ -26,6 +26,7 @@ import type { Loaded } from "./load";
 
 // The figures table shared by the Shortlist compare, its CSV and both printed pages. One column per
 // site; every cell is worked out with the functions in metrics.ts. Nothing is ranked or coloured.
+// Labels are in the interface language in force when the table is built.
 
 export interface FactSite {
   label: string;
@@ -78,90 +79,97 @@ export interface FactDeps {
   rents: Loaded<RentNear>[];
 }
 
-const NONE: Cell = { v: "No data", none: true };
 const WAIT: Cell = { v: "…", none: true };
-const n = (x: number) => x.toLocaleString("en-GB");
+const n = (x: number) => fmt.num(x);
+
+/** "2026-Q3" -> ", 2026 Q3" / "（2026 年第 3 季）" */
+const periodText = (p: string) => {
+  const m = /^(\d{4})-Q(\d)$/.exec(p);
+  return m ? t("site.r.period", { y: m[1], q: m[2] }) : `, ${p}`;
+};
 
 export function factGroups(sites: FactSite[], d: FactDeps, radii: Radii): FactGroup[] {
+  const NONE: Cell = { v: t("common.noData"), none: true };
   const sur = sites.map((s) => surroundings(d.units, s.lon, s.lat, radii.restaurants, s.cuisine));
   const turn = sites.map((s) => (d.grid ? turnover(d.grid, d.meta, s.lon, s.lat) : null));
   const hk = d.meta?.heat.district != null ? fmtPct(1 - d.meta.heat.district) : null;
   const groups: FactGroup[] = [];
+  const r = String(radii.restaurants);
 
   groups.push({
-    title: "Surroundings",
+    title: t("site.g.surroundings"),
     rows: [
-      { label: `Restaurants listed now within ${radii.restaurants} m`, cells: sur.map((x) => ({ v: n(x.inside.length) })) },
+      { label: t("site.r.restaurants", { r }), cells: sur.map((x) => ({ v: n(x.inside.length) })) },
       {
-        label: `Same cuisine within ${radii.restaurants} m`,
+        label: t("site.r.sameCuisine", { r }),
         cells: sur.map((x, i) =>
-          sites[i].cuisine ? { v: n(x.comp.length), sub: CUISINE_LABEL[sites[i].cuisine] } : { v: "No cuisine chosen", none: true },
+          sites[i].cuisine ? { v: n(x.comp.length), sub: cuisineLabel(sites[i].cuisine) } : { v: t("site.r.noCuisine"), none: true },
         ),
       },
       {
-        label: `Chain branches among them`,
-        cells: sur.map((x) => (x.inside.length ? { v: fmtPct(x.chain / x.inside.length), sub: `${n(x.chain)} of ${n(x.inside.length)}` } : NONE)),
+        label: t("site.r.chainShare"),
+        cells: sur.map((x) => (x.inside.length ? { v: fmtPct(x.chain / x.inside.length), sub: t("site.ofN", { a: x.chain, b: x.inside.length }) } : NONE)),
       },
     ],
   });
 
   groups.push({
-    title: "Stability",
+    title: t("site.g.stability"),
     rows: [
       {
-        label: `No longer listed within three years nearby${hk ? ` (Hong Kong ${hk})` : ""}`,
-        cells: turn.map((t) =>
-          d.grid === undefined ? WAIT : t && t.share != null ? { v: fmtPct(t.share), sub: `from ${n(t.n)} shops` } : NONE,
+        label: t("site.r.gone3", { hk: hk ? t("site.r.gone3hk", { v: hk }) : "" }),
+        cells: turn.map((tu) =>
+          d.grid === undefined ? WAIT : tu && tu.share != null ? { v: fmtPct(tu.share), sub: t("site.r.gone3from", { n: tu.n }) } : NONE,
         ),
       },
       {
-        label: "Store changes at this shopfront since 2016",
+        label: t("site.r.changes"),
         cells: sites.map((s) => {
           const u = s.unitId != null ? d.unitById.get(s.unitId) : undefined;
-          return u ? { v: n(u.chg) } : { v: "Not a shopfront", none: true };
+          return u ? { v: n(u.chg) } : { v: t("site.r.notShopfront"), none: true };
         }),
       },
     ],
   });
 
   const rents = d.rents;
-  const period = rents.find((r) => r?.areaPeriod)?.areaPeriod;
+  const period = rents.find((x) => x?.areaPeriod)?.areaPeriod;
   groups.push({
-    title: "Cost",
+    title: t("site.g.cost"),
     rows: [
       {
-        label: "Median street-level lease, per sq ft a month",
-        cells: rents.map((r) =>
-          r === undefined
+        label: t("site.r.lease"),
+        cells: rents.map((x) =>
+          x === undefined
             ? WAIT
-            : r?.leases
-              ? { v: hkd(r.leases.psf), sub: `${n(r.leases.n)} leases within ${r.leases.radius} m of ${awayFrom(r.leases.dist)}` }
+            : x?.leases
+              ? { v: hkd(x.leases.psf), sub: t("site.r.leaseSub", { n: x.leases.n, r: String(x.leases.radius), away: awayFrom(x.leases.dist) }) }
               : NONE,
         ),
       },
       {
-        label: "Asking rent nearby, per sq ft a month",
-        cells: rents.map((r) =>
-          r === undefined
+        label: t("site.r.asking"),
+        cells: rents.map((x) =>
+          x === undefined
             ? WAIT
-            : r?.asking
-              ? { v: hkd(r.asking.psf), sub: `${n(r.asking.n)} ${r.asking.n === 1 ? "unit" : "units"} within ${r.asking.radius} m` }
+            : x?.asking
+              ? { v: hkd(x.asking.psf), sub: t("site.r.askingSub", { n: x.asking.n, r: String(x.asking.radius) }) }
               : NONE,
         ),
       },
       {
-        label: `Area average${period ? `, ${period.replace("-", " ")}` : ""}`,
-        cells: rents.map((r) =>
-          r === undefined ? WAIT : r?.area && r.areaPsf != null ? { v: hkd(r.areaPsf), sub: areaLabel(r.area) } : NONE,
+        label: t("site.r.area", { period: period ? periodText(period) : "" }),
+        cells: rents.map((x) =>
+          x === undefined ? WAIT : x?.area && x.areaPsf != null ? { v: hkd(x.areaPsf), sub: areaLabel(x.area) } : NONE,
         ),
       },
     ],
   });
   groups.push({
-    title: "Access",
+    title: t("site.g.access"),
     rows: [
       {
-        label: "Nearest MTR exit",
+        label: t("site.nearestExit"),
         cells: sites.map((s) => {
           if (d.facilities === undefined) return WAIT;
           const e = nearestExit(d.facilities, s.lon, s.lat);
@@ -175,22 +183,22 @@ export function factGroups(sites: FactSite[], d: FactDeps, radii: Radii): FactGr
     const b = d.brand;
     const nets = sites.map((s) => network(b, d.unitById, s.lon, s.lat));
     groups.push({
-      title: `Own network: ${brandName(b)}`,
+      title: t("site.g.own", { brand: brandName(b) }),
       rows: [
         {
-          label: "Nearest branch listed now",
+          label: t("site.r.nearestBranch"),
           cells: nets.map((x) => (x.nearest ? { v: fmtDist(x.nearest.dist), sub: streetPart(shortAddress(x.nearest.en)) } : NONE)),
         },
-        { label: "Branches within 500 m", cells: nets.map((x) => ({ v: n(x.within500.length) })) },
-        { label: "Branches within 1 km", cells: nets.map((x) => ({ v: n(x.within1k.length) })) },
+        { label: t("site.r.within500"), cells: nets.map((x) => ({ v: n(x.within500.length) })) },
+        { label: t("site.r.within1k"), cells: nets.map((x) => ({ v: n(x.within1k.length) })) },
       ],
     });
   }
 
   groups.push({
-    title: `Anchors within ${radii.anchors} m`,
+    title: t("site.g.anchors", { r: String(radii.anchors) }),
     rows: ANCHORS.map((k) => ({
-      label: d.placeIndex?.categories.find((c) => c.key === k)?.label ?? PLACE_LABEL[k],
+      label: categoryLabel(k, d.placeIndex?.categories.find((c) => c.key === k)?.label ?? placeLabel(k)),
       cells: sites.map((s) => {
         const fc = d.places[k];
         if (fc === undefined) return WAIT;
@@ -206,20 +214,26 @@ export function factGroups(sites: FactSite[], d: FactDeps, radii: Radii): FactGr
 /** what the table counts and where it comes from, one sentence each */
 export function factNotes(d: FactDeps, radii: Radii, sameRadii: boolean, straightLine = true): string[] {
   const m = d.meta;
-  const rent = d.rents.find((r) => r?.since);
+  const rent = d.rents.find((x) => x?.since);
   const srcs = new Map<string, string>();
   for (const k of ANCHORS)
-    for (const s of d.placeIndex?.categories.find((c) => c.key === k)?.sources ?? []) srcs.set(s.name, s.date);
+    for (const s of d.placeIndex?.categories.find((c) => c.key === k)?.sources ?? []) srcs.set(sourceLabel(s.key, s.name), s.date);
+  const sl = straightLine ? t("site.n.straight") : "";
   const notes = [
     sameRadii
-      ? `Every column uses the same radii: restaurants within ${radii.restaurants} m, anchors within ${radii.anchors} m, rent from the nearest street-level shopfront within ${radii.rent} m that has lease records.${straightLine ? " Distances are straight-line." : ""}`
-      : `Restaurants and places within ${radii.restaurants} m; rent from the nearest street-level shopfront within ${radii.rent} m that has lease records.${straightLine ? " Distances are straight-line." : ""}`,
-    m
-      ? `Restaurants from the FEHD licence lists, ${monthYear(m.first_file)} to ${monthYear(m.latest_file)}; a sign counts as no longer listed after three months off the list. Chain branches are signs that belong to a brand with three or more branches.`
-      : "Restaurants from the FEHD licence lists.",
-    `No longer listed within three years: the share of signs first listed nearby that were off the list three years later, from the shop lifespan map; Hong Kong's own share beside it.`,
-    `Rent: each figure is the median of street-level leases recorded by Centaline Commercial${rent?.since ? ` since ${monthYear(rent.since)}` : ""} within 150 m of one shopfront (300 m where 150 m holds fewer than five), with the number of leases; area averages from the Rating and Valuation Department${m?.rent?.area_provisional ? " (provisional)" : ""}.`,
-    `Places: ${[...srcs].map(([name, date]) => (date ? `${name} (${date})` : name)).join("; ") || "Lands Department iGeoCom"}. MTR exits from the Lands Department iGeoCom.`,
+      ? t("site.n.same", { r: String(radii.restaurants), a: String(radii.anchors), rent: String(radii.rent), sl })
+      : t("site.n.one", { r: String(radii.restaurants), rent: String(radii.rent), sl }),
+    m ? t("site.n.fehd", { from: fmt.month(m.first_file), to: fmt.month(m.latest_file) }) : t("site.n.fehdShort"),
+    t("site.n.gone3"),
+    t("site.n.rent", {
+      since: rent?.since ? t("site.n.rentSince", { month: fmt.month(rent.since) }) : "",
+      prov: m?.rent?.area_provisional ? t("site.n.provisional") : "",
+    }),
+    t("site.n.places", {
+      list:
+        [...srcs].map(([name, date]) => (date ? t("site.n.srcDate", { name, date: fmt.day(date) }) : name)).join(t("site.n.listSep")) ||
+        sourceLabel("igeocom", "Lands Department iGeoCom"), // i18n-ok source name, English fallback of labels.ts
+    }),
   ];
   return notes;
 }
@@ -228,11 +242,12 @@ export function factNotes(d: FactDeps, radii: Radii, sameRadii: boolean, straigh
 export function factCsv(sites: FactSite[], groups: FactGroup[], notes: string[]): string {
   const q = (s: string) => (/[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
   const lines: string[][] = [];
-  lines.push(["Group", "Figure", ...sites.map((s) => (s.n != null ? `${s.n}. ${s.label}` : s.label))]);
-  lines.push(["Site", "Where", ...sites.map((s) => s.where)]);
-  lines.push(["Site", "Note", ...sites.map((s) => s.note ?? "")]);
+  const num = (s: FactSite) => (s.n != null ? `${s.n}. ${s.label}` : s.label);
+  lines.push([t("site.csv.group"), t("site.csv.figure"), ...sites.map(num)]);
+  lines.push([t("site.csv.site"), t("site.csv.where"), ...sites.map((s) => s.where)]);
+  lines.push([t("site.csv.site"), t("site.csv.note"), ...sites.map((s) => s.note ?? "")]);
   for (const g of groups)
-    for (const r of g.rows) lines.push([g.title, r.label, ...r.cells.map((c) => (c.sub ? `${c.v} (${c.sub})` : c.v))]);
+    for (const r of g.rows) lines.push([g.title, r.label, ...r.cells.map((c) => (c.sub ? t("site.csv.cell", { v: c.v, sub: c.sub }) : c.v))]);
   lines.push([]);
   for (const nt of notes) lines.push([nt]);
   return lines.map((l) => l.map(q).join(",")).join("\r\n");

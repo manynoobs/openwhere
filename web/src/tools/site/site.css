@@ -30,3 +30,6 @@
 .site-prices .pc { text-align: right; font-weight: 600; }
 
 @media (prefers-reduced-motion: reduce) { .sx-chev { transition: none; } }
+
+/* Chinese: PingFang HK has no 450 (it would round up to Medium) */
+html:lang(zh) .sx-prow:disabled .t-row-end { font-weight: 400; }

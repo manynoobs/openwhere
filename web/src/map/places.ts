@@ -100,9 +100,10 @@ export function setPlaceCategory(map: MLMap, key: string, data: PlaceCollection 
           "icon-size": ["interpolate", ["linear"], ["zoom"], ICON_FROM, 0.8, 18, 1],
           "icon-allow-overlap": true,
           "icon-ignore-placement": true,
-          // map label glyphs are Latin only, so names show in English where the source gives one
+          // map label glyphs are Latin only (offline glyph files), so names show in English where the source
+          // gives one, in both interface languages; the place card and hover give the Chinese name
           "text-field": ["step", ["zoom"], "", 16.6, ["coalesce", ["get", "b"], ["get", "en"], ""]],
-          "text-font": ["Noto Sans Medium"],
+          "text-font": ["Noto Sans Medium"], // i18n-ok glyph set name
           "text-size": 10.5,
           "text-offset": [0, 1.1],
           "text-anchor": "top",

@@ -44,4 +44,9 @@
 
   .pr-notes { margin-top: 5mm; font-size: 7.5pt; color: #333 !important; }
   .pr-notes p { margin: 0 0 1.2mm; }
+
+  /* Chinese: no Latin tracking; a little more leading for CJK lines */
+  html:lang(zh) .pr-brand, html:lang(zh) #ow-print h1 { letter-spacing: 0; }
+  html:lang(zh) #ow-print h1 { line-height: 1.3; }
+  html:lang(zh) #ow-print { line-height: 1.45; }
 }

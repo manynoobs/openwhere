@@ -47,7 +47,7 @@ Used on a laptop at a desk while scanning districts and preparing approval paper
 - Places layers (food shops, convenience stores, supermarkets, pharmacies and more) come from government registers and OpenStreetMap; categories known to be incomplete say so.
 - Cuisine is from OpenRice where matched, otherwise guessed from the shop's name and labelled as such. OpenRice and Centaline terms restrict copying, so raw scraped data is never committed; only matched labels and medians reach the app.
 - The shop lifespan layer and the places layers are off by default.
-- Interface language: English. Shop signs and addresses are shown in Chinese and English side by side.
+- Interface language: Traditional Chinese (Hong Kong) or English, Chinese when the browser asks for any Chinese, switched with "中 | EN" beside Appearance and kept in the browser; links stay language-neutral. The Chinese follows the glossary in DESIGN.md and keeps the record-only wording (在列, 首次列出, 不再列出). Shop signs and addresses are records, shown in Chinese and English side by side, the interface language first.
 
 ## Evidence on Hand
 

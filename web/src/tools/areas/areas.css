@@ -46,3 +46,6 @@ button.aw-row:hover { background: var(--fill); }
 
 /* sorting by a figure outside the plan: the header carries a small lock and opens the Teams sheet */
 .aw-h.locked svg { flex: none; margin-bottom: 2px; }
+
+/* Chinese headers: two short lines, never broken mid-word */
+html:lang(zh) .aw-h span { word-break: keep-all; white-space: nowrap; }

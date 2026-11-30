@@ -7,6 +7,7 @@ import { spotKey } from "../../shortlist";
 import { openTeams, usePlan } from "../../plan";
 import { Locked } from "../common";
 import { CUISINE_LABEL, type UnitProps } from "../../types";
+import { cuisineLabel, districtLabel, getLang, t, useLang } from "../../i18n";
 import type { Highlight, ToolDef, ToolProps } from "../types";
 import { factGroups, factNotes, type FactSite } from "./facts";
 import { useBrands, useFacilities, useGrid, usePlaceIndex, usePlaceSets, useRent } from "./load";
@@ -42,6 +43,7 @@ const OTHERS = SITE_PLACES.filter((k) => k !== "food_shop");
 
 function SiteTool({ ctx }: ToolProps) {
   const { units, meta, map } = ctx;
+  useLang();
   const all = units;
   // My brand, chains, shops and services, rent and Print are Teams features in the default plans.json
   const { can } = usePlan();
@@ -202,7 +204,12 @@ function SiteTool({ ctx }: ToolProps) {
   const key = has ? spotKey(site.lon!, site.lat!) : "";
   // named after the nearest shopfront's street only when it is close enough to mean that street
   const nearM = nearest && site.lon != null && site.lat != null ? metres(site.lon, site.lat, nearest.lon!, nearest.lat!) : Infinity;
-  const label = nearest && nearM <= 250 ? `Near ${streetPart(shortAddress(nearest.en))}` : has ? `Spot at ${site.lat!.toFixed(4)}, ${site.lon!.toFixed(4)}` : "Spot on the map";
+  const label =
+    nearest && nearM <= 250
+      ? t("site.spotNear", { street: (getLang() === "zh" && zhStreet(nearest.tc)) || streetPart(shortAddress(nearest.en)) })
+      : has
+        ? t("site.spotAt", { lat: site.lat!.toFixed(4), lon: site.lon!.toFixed(4) })
+        : t("site.spotNone");
 
   const factSite = (): FactSite => ({
     label,
@@ -242,12 +249,12 @@ function SiteTool({ ctx }: ToolProps) {
         () => hl && map.highlight(hl),
       );
       print({
-        title: `Site check: ${label}`,
+        title: t("site.printTitle", { label }),
         subtitle: [
           `${site.lat!.toFixed(5)}, ${site.lon!.toFixed(5)}`,
-          `within ${site.radius} m`,
-          site.cuisine ? CUISINE_LABEL[site.cuisine] : "any cuisine",
-          brand ? `my brand ${brandName(brand)}` : "",
+          t("site.within", { r: String(site.radius) }),
+          site.cuisine ? cuisineLabel(site.cuisine) : t("site.anyCuisineLower"),
+          brand ? t("site.myBrandLower", { name: brandName(brand) }) : "",
         ]
           .filter(Boolean)
           .join(" · "),
@@ -269,7 +276,7 @@ function SiteTool({ ctx }: ToolProps) {
         turn={turn}
         mtr={mtr}
         typical={typical}
-        typicalWhere={district ? meta?.district_names?.[district] ?? null : null}
+        typicalWhere={district ? districtLabel(district, meta?.district_names?.[district] ?? district) : null}
         counts={cuisineCounts}
         priceBands={meta?.price_bands ?? []}
         onChange={setSite}
@@ -331,9 +338,19 @@ function SiteTool({ ctx }: ToolProps) {
 
 const tool: ToolDef = {
   id: "site",
-  title: "Site check",
-  summary: "What is around a spot: competitors, chains, rent, my own branches",
+  get title() {
+    return t("tool.site");
+  },
+  get summary() {
+    return t("site.summary");
+  },
   icon: "M10 3.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM10 8a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM10 1.5v3M10 15.5v3M1.5 10h3M15.5 10h3",
   Component: SiteTool,
 };
 export default tool;
+
+/** "九龍旺角彌敦道655號地下" -> "旺角彌敦道655號": the street and number of a Chinese address, without the region */
+function zhStreet(tc: string | undefined) {
+  const m = /([\u4e00-\u9fff]+?(?:道|街|路|里|徑|坊|巷|圍|臺|台)(?:\d+[A-Z]?(?:[-至及]\d+[A-Z]?)?號)?)/.exec(tc ?? "");
+  return m ? m[1].replace(/^(香港|九龍|新界)/, "") : "";
+}

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { monthYear } from "../data";
+import { categoryLabel, fmt, kindLabel as i18nKind, useT, type Key } from "../i18n";
 import { placeHue, type PlaceCategory } from "../places";
 import type { ToolDef } from "../tools/types";
 import type { Meta, UnitProps } from "../types";
@@ -33,10 +33,11 @@ interface Props {
 
 const FIRST = 4; // place chips shown before "More": food shops, convenience stores, supermarkets, pharmacies
 // shorter chip names where the category's own label is long
-const SHORT: Record<string, string> = { pharmacy: "Pharmacies", beauty: "Hair and beauty", entertainment: "Entertainment", transit: "Transport" };
-const count = (n: number) => n.toLocaleString("en-GB");
+const SHORT: Record<string, Key> = { pharmacy: "home.chip.pharmacy", beauty: "home.chip.beauty", entertainment: "home.chip.entertainment", transit: "home.chip.transit" };
+const count = (n: number) => fmt.num(n);
 
 export function Home(p: Props) {
+  const t = useT();
   const [more, setMore] = useState(false);
   // the first few, plus any switched on further down, so an active layer is never hidden
   const cats = more ? p.categories : p.categories.filter((c, i) => i < FIRST || p.placesOn.has(c.key));
@@ -44,11 +45,10 @@ export function Home(p: Props) {
   return (
     <div className="home">
       <p className="statement">
-        Every licensed restaurant in Hong Kong since 2016, and the food shops, stores and services around them. The number on a pin
-        counts how often that shop’s sign changed.
+        {t("home.statement")}
       </p>
       {p.examples.length > 0 && (
-        <div className="examples" aria-label="Try">
+        <div className="examples" aria-label={t("home.try")}>
           {p.examples.map((e) => (
             <button key={e.label} onClick={() => p.onExample(e.unit)}>
               <PinMark n={e.unit.chg} size={15} />
@@ -60,11 +60,11 @@ export function Home(p: Props) {
       )}
 
       <section className="home-group" aria-labelledby="explore-h">
-        <h3 id="explore-h">Explore</h3>
-        <div className="chips" role="group" aria-label="Map layers">
-          <button className="chip" aria-pressed={p.restaurants} onClick={p.onRestaurants} aria-label={`Restaurants, ${p.restaurantsNow.toLocaleString("en-GB")} listed now`}>
+        <h3 id="explore-h">{t("home.explore")}</h3>
+        <div className="chips" role="group" aria-label={t("home.layers")}>
+          <button className="chip" aria-pressed={p.restaurants} onClick={p.onRestaurants} aria-label={t("home.restaurantsAria", { n: p.restaurantsNow })}>
             <PinMark n={0} size={12} label="" />
-            Restaurants
+            {t("home.restaurants")}
             {p.restaurantsNow > 0 && <span className="chip-n num">{count(p.restaurantsNow)}</span>}
           </button>
           {cats.map((c) => (
@@ -74,34 +74,34 @@ export function Home(p: Props) {
               aria-pressed={p.placesOn.has(c.key)}
               aria-busy={p.loading.has(c.key)}
               onClick={() => p.onPlaces(c.key)}
-              aria-label={`${c.label}, ${c.n.toLocaleString("en-GB")}`}
-              title={c.kinds.length > 1 ? c.kinds.map((k) => `${k.label} ${k.n.toLocaleString("en-GB")}`).join(" · ") : undefined}
+              aria-label={`${categoryLabel(c.key, c.label)}, ${fmt.num(c.n)}`}
+              title={c.kinds.length > 1 ? c.kinds.map((k) => `${i18nKind(c.key, k.key, k.label)} ${fmt.num(k.n)}`).join(" · ") : undefined}
             >
               <i className="chip-dot" style={{ background: placeHue(c.key, p.dark) }} aria-hidden="true" />
-              {SHORT[c.key] ?? c.label}
+              {SHORT[c.key] ? t(SHORT[c.key]) : categoryLabel(c.key, c.label)}
               <span className="chip-n num">{count(c.n)}</span>
             </button>
           ))}
           {(hidden > 0 || more) && (
             <button className="chip more" aria-expanded={more} onClick={() => setMore(!more)}>
-              {more ? "Fewer" : `${hidden} more`}
+              {more ? t("home.fewer") : t("home.more", { n: hidden })}
             </button>
           )}
         </div>
       </section>
 
       <section className="home-group" aria-labelledby="tools-h">
-        <h3 id="tools-h">Tools</h3>
+        <h3 id="tools-h">{t("home.tools")}</h3>
         <ul className="toolrows">
-          {p.tools.map((t) => (
-            <li key={t.id}>
-              <button data-tool={t.id} onClick={() => p.onTool(t.id)}>
+          {p.tools.map((tool) => (
+            <li key={tool.id}>
+              <button data-tool={tool.id} onClick={() => p.onTool(tool.id)}>
                 <span className="tool-ic">
-                  <PathIcon d={t.icon} size={18} />
+                  <PathIcon d={tool.icon} size={18} />
                 </span>
                 <span className="tool-tx">
-                  <b>{t.title}</b>
-                  <small>{t.summary}</small>
+                  <b>{tool.title}</b>
+                  <small>{tool.summary}</small>
                 </span>
                 <Icon name="chevron" size={16} />
               </button>
@@ -112,7 +112,7 @@ export function Home(p: Props) {
 
       {p.meta && (
         <p className="fine home-foot num">
-          FEHD licence lists, {monthYear(p.meta.first_file)} to {monthYear(p.meta.latest_file)}, via DATA.GOV.HK.
+          {t("home.foot", { from: fmt.month(p.meta.first_file), to: fmt.month(p.meta.latest_file) })}
         </p>
       )}
 
@@ -121,15 +121,15 @@ export function Home(p: Props) {
         {p.plan === "teams" ? (
           <>
             <button className="home-teams-main" onClick={p.onTeams} aria-haspopup="dialog">
-              Teams · unlocked on this device
+              {t("home.teamsOn")}
             </button>
             <button className="linkbtn" onClick={p.onLock}>
-              Lock
+              {t("home.lock")}
             </button>
           </>
         ) : (
           <button className="home-teams-main" onClick={p.onTeams} aria-haspopup="dialog">
-            OpenWhere for teams
+            {t("teams.title")}
             <Icon name="chevron" size={14} />
           </button>
         )}

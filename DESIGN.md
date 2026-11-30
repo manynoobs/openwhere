@@ -230,7 +230,7 @@ The basemap ground, a Protomaps "light" flavour retuned toward Apple Maps.
 **Body Font:** system UI stack (-apple-system / SF Pro Text, Helvetica Neue, PingFang HK, Noto Sans HK, Microsoft JhengHei)
 **Map Label Font:** Noto Sans glyph sets bundled with the basemap (Regular, Medium, Italic), because map labels need offline glyph files.
 
-**Character:** Native and unadorned. Hierarchy comes from size steps of 1 to 4px and from weight (400, 450, 500, 600), never from a second family, uppercase, or tracking.
+**Character:** Native and unadorned. Chinese text sets with zero tracking (see Interface language). Hierarchy comes from size steps of 1 to 4px and from weight (400, 450, 500, 600), never from a second family, uppercase, or tracking.
 
 ### Hierarchy
 - **Figure** (600, 22px, tabular): the large change chip at the top of the unit panel; the single biggest number in the interface.
@@ -376,6 +376,105 @@ A tool's highlighted shops are drawn whatever Filters and the Restaurants chip s
 
 ### Wording
 "Listed", "first listed", "no longer listed", "sign", "branch", "No data". Never closed, failed, vacant, operator, tenant, best, score or a verdict such as "more than usual"; comparisons name what they compare with ("24% across Hong Kong", "around a typical restaurant in Yau Tsim: 131").
+
+## Interface language
+
+The interface speaks Traditional Chinese (Hong Kong) or English. Chinese is chosen when any of the browser's languages is `zh*`, English otherwise; the "中 | EN" segmented control in the top-right group, beside Appearance, switches it and the choice is kept in this browser. Links stay language-neutral. `<html lang>` is `zh-Hant-HK` or `en`, and the page title and description follow. Every interface string lives in `web/src/i18n/en.ts` and `zh.ts` (same keys, checked by TypeScript); names that come from the data (categories, kinds, districts, stations, sources) have their Chinese in `web/src/i18n/labels.ts`. `web/scripts/check-i18n.mjs`, run by the build, fails on interface text written into a component.
+
+**Register.** Hong Kong written Chinese (書面語) in Traditional characters, the register of a well-edited Hong Kong app: short, plain, no Cantonese particles (嘅、咗、喺), no Mainland terms (门店、信息、数据), no translationese. Full-width punctuation (，。：；「」（）) and half-width figures; a space between Chinese and Latin letters or figures ("105 間分店", "120 米", "2016 年至今"), none inside a date ("2026年11月", "2026年11月24日"). Shop names and addresses are records and are never translated; when the interface is Chinese they show Chinese first.
+
+**The record-only rules hold in Chinese.** A sign is 在列, 首次列出 or 不再列出. Never 結業, 倒閉, 執笠, 空置, 經營者, 租客; never 評分, 推薦, 最佳, 預測. Unknown is 沒有資料.
+
+### Glossary
+
+One term per concept, used everywhere without exception.
+
+| English | 中文 |
+| --- | --- |
+| OpenWhere | OpenWhere (not translated) |
+| listed / listed now | 在列 / 現時在列 |
+| first listed | 首次列出 |
+| last listed | 最後列出 |
+| no longer listed | 不再列出 |
+| no licence listed now | 現時沒有牌照在列 |
+| sign | 招牌 |
+| sign history | 招牌紀錄 |
+| store change(s) | 更換招牌 ("3 store changes" 更換招牌 3 次) |
+| Store changes since 2016 | 2016 年至今更換招牌次數 |
+| shopfront (a unit on the map) | 舖位 |
+| shop (a business under a sign) | 店舖 |
+| restaurant | 食肆 |
+| restaurants listed now | 現時在列食肆 |
+| street level / upstairs / all floors | 地舖 / 樓上 / 所有樓層 |
+| licence / licence list / licence records | 牌照 / 牌照名單 / 牌照紀錄 |
+| general restaurant / light refreshment / marine restaurant | 普通食肆 / 小食食肆 / 水上食肆 |
+| provisional licence | 暫准牌照 |
+| liquor licence | 酒牌 |
+| outside seating | 露天座位 |
+| brand | 品牌 |
+| chain | 連鎖品牌 |
+| branch | 分店 |
+| chain share | 連鎖佔比 |
+| cuisine | 菜式 |
+| price per person | 人均消費 |
+| district | 地區 |
+| station area | 車站一帶 (旺角站一帶) |
+| across Hong Kong (a comparison) | 全港 ("24% across Hong Kong" 全港為 24%) |
+| nearest MTR exit | 最近港鐵站出口 |
+| rent | 租金 |
+| median | 中位數 |
+| lease (recorded) | 租約 ("from 7 leases" 根據 7 宗租約) |
+| asking rent | 叫價租金 |
+| per sq ft / sq ft | 每呎 / 平方呎 |
+| no longer listed within three years | 三年內不再列出 |
+| distance | 距離 (straight-line 直線距離) |
+| Shops (map mode) | 舖位 |
+| Shop lifespan (map mode) | 招牌存續 |
+| Explore / Tools | 探索 / 工具 |
+| Site check | 選址查看 |
+| Brands | 品牌 |
+| Areas | 地區比較 |
+| New and gone | 新舊招牌 |
+| Shortlist | 候選名單 |
+| Save to shortlist | 加入候選名單 |
+| Compare / Pin (to compare) | 比較 / 加入比較 |
+| My brand | 我的品牌 |
+| Where it is not | 沒有分店的地方 |
+| Chains nearby | 附近的連鎖品牌 |
+| Shops and services nearby | 附近的商店及服務 |
+| Rent nearby | 附近租金 |
+| Check this spot | 查看這個地點 |
+| Filters / Reset | 篩選 / 重設 |
+| Appearance: Light, Dark, Match system | 外觀：淺色、深色、跟隨系統 |
+| About | 關於 |
+| How this is counted | 計算方法 |
+| Show all 156 / Show fewer | 顯示全部 156 項 / 顯示較少 |
+| No data | 沒有資料 |
+| Print / Export CSV | 列印 / 匯出 CSV |
+| Free / Teams (plans) | 免費版 / 團隊版 |
+| access code / Unlock | 存取碼 / 解鎖 |
+| Name not on record | 紀錄上沒有名稱 |
+| Loading… | 載入中… |
+| Save / Saved (shop card) | 儲存 / 已儲存 |
+| Surroundings · Stability · Cost · Access · Anchors (Compare groups) | 周邊 · 招牌變動 · 租金 · 交通 · 商店及服務 |
+| Network by year / Change by year / Net change | 分店網絡逐年變化 / 逐年變化 / 淨變化 |
+| Where it is / What is here / Chains here | 分店分佈 / 菜式分佈 / 區內連鎖品牌 |
+| median stay (of branches no longer listed) | 在列時間中位數 |
+| same cuisine group | 同類菜式 |
+| typical price per person | 常見人均消費 |
+| Also without | 同時沒有 |
+| a small sample | 樣本較少 |
+| area average (rent) | 地區平均 |
+| asking listings | 放盤 |
+| provisional (figure) | 臨時數字 |
+| Chains only | 只顯示連鎖品牌 |
+| approval paper | 審批文件 |
+| Lock / Ask for access | 上鎖 / 申請使用 |
+| Centaline Commercial / Rating and Valuation Department | 中原工商舖 / 差餉物業估價署 |
+
+Cuisine groups, licence types and price bands are in `en.ts` / `zh.ts` (`cuisine.*`, `licence.*`) and `labels.ts`; categories, kinds, districts, MTR stations and exits ("油麻地站 A1 出口") in `labels.ts`.
+
+**Chinese typography.** The size-specific negative tracking on Latin headings and figures is zero when the interface is Chinese (`html:lang(zh)`), headings get a little more leading, and weights stay at 400/500/600 (PingFang HK has no 450). Chart ticks keep "’16" for years and use "11月" for months.
 
 ## Do's and Don'ts
 

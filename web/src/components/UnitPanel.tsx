@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import { isPlaceholder, loadUnit, monthYear, signNames, TYPE_LABEL, yearOf } from "../data";
-import { CUISINE_LABEL, type RentMeta, type SignHistory, type UnitDetail, type UnitProps } from "../types";
+import { isPlaceholder, loadUnit, monthYear, signNames, yearOf } from "../data";
+import type { RentMeta, SignHistory, UnitDetail, UnitProps } from "../types";
+import { cuisineLabel, exitLabel, fmt, getLang, licenceTypeLabel, t, tMaybe, useT } from "../i18n";
 import { Icon } from "./Icon";
 import { PinMark } from "./PinMark";
 import { shortAddress } from "./Search";
@@ -34,6 +35,8 @@ interface Props {
 
 /** a shopfront's card; DetailShell provides the sliding panel around it */
 export function UnitPanel({ id, links, onBrand, onArea, props, pinned, canPin, priceBands, rentMeta, onPin, onClose, onCheck, saved, saveLocked, onSave }: Props) {
+  const t = useT();
+  const lang = getLang();
   const [unit, setUnit] = useState<UnitDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -67,62 +70,70 @@ export function UnitPanel({ id, links, onBrand, onArea, props, pinned, canPin, p
         <div className="panel-head">
           <div className="top">
             <div className="who">
-              <h2>{listedNow ? props.s || "Sign not recorded" : "No restaurant licence now"}</h2>
+              <h2>{listedNow ? props.s || t("record.signNotRecorded") : t("panel.noRestaurantNow")}</h2>
               {listedNow && <Cuisine u={u} props={props} price={props.pr >= 0 ? priceBands[props.pr] : ""} />}
               {links.brand && (
                 <button className="panel-link" onClick={() => onBrand(links.brand!.key)}>
-                  {listedNow ? "Part of" : "Last sign was part of"} {links.brand.name} · <span className="num">{links.brand.now.toLocaleString("en-GB")}</span>{" "}
-                  {links.brand.now === 1 ? "branch" : "branches"}
+                  <span className="num">{t(listedNow ? "panel.partOf" : "panel.lastPartOf", { brand: links.brand.name, n: links.brand.now })}</span>
                   <Icon name="chevron" size={12} />
                 </button>
               )}
             </div>
-            <button className="close" aria-label="Close" onClick={onClose}>
+            <button className="close" aria-label={t("common.close")} onClick={onClose}>
               <Icon name="close" size={16} />
             </button>
           </div>
           <div className="addr">
-            {shortAddress(props.en)}
-            {props.tc && <span>{props.tc}</span>}
+            {lang === "zh" && props.tc ? (
+              <>
+                {props.tc}
+                <span>{shortAddress(props.en)}</span>
+              </>
+            ) : (
+              <>
+                {shortAddress(props.en)}
+                {props.tc && <span>{props.tc}</span>}
+              </>
+            )}
           </div>
 
           <dl className="keyfacts num">
             <div>
-              <dt>Store changes since 2016</dt>
+              <dt>{t("panel.storeChanges")}</dt>
               <dd className="with-pin">
                 <PinMark n={props.chg} size={16} hollow={!listedNow} />
                 {props.chg}
               </dd>
             </div>
             <div>
-              <dt>{listedNow ? "This shop here since" : "Last licence listed"}</dt>
-              <dd>{u ? (now ? (now.listed_before_2016 ? "before 2016" : monthYear(now.first_seen)) : lastListed(u)) : "…"}</dd>
+              <dt>{listedNow ? t("panel.hereSince") : t("panel.lastLicence")}</dt>
+              <dd>{u ? (now ? (now.listed_before_2016 ? t("record.before2016") : monthYear(now.first_seen)) : lastListed(u)) : "…"}</dd>
             </div>
             <div>
-              <dt>Nearest MTR exit</dt>
+              <dt>{t("panel.nearestExit")}</dt>
               <dd>
-                {props.mtr} m <small>{props.mtrx}</small>
+                {fmt.metres(props.mtr)} <small>{exitLabel(props.mtrx)}</small>
               </dd>
             </div>
             <div>
-              <dt>Station area</dt>
+              <dt>{t("panel.stationArea")}</dt>
               <dd>
                 {links.area ? (
                   <button className="linkbtn" onClick={() => onArea(links.area!.ref)}>
                     {links.area.name}
                   </button>
                 ) : props.st == null ? (
-                  <span className="nodata">None within 800 m</span>
+                  <span className="nodata">{t("panel.noStation")}</span>
                 ) : (
                   "…"
                 )}
               </dd>
             </div>
             <div className="wide">
-              <dt>Licences on record</dt>
+              <dt>{t("panel.licences")}</dt>
               <dd>
                 {kitchen(u, props)}
-                {links.liquor && <small>Liquor licence on record, FEHD list of {links.liquor}</small>}
+                {links.liquor && <small>{t("panel.liquor", { date: links.liquor })}</small>}
               </dd>
             </div>
           </dl>
@@ -130,17 +141,17 @@ export function UnitPanel({ id, links, onBrand, onArea, props, pinned, canPin, p
           <div className="actions">
             <button className="btn primary" onClick={() => onCheck(props)}>
               <Icon name="target" size={16} />
-              Check this spot
+              {t("panel.check")}
             </button>
             {saveLocked ? (
-              <button className="btn" onClick={onSave} aria-haspopup="dialog" aria-label="Save: the free shortlist is full, Teams keeps more sites" title="The free shortlist is full. Teams keeps more sites.">
+              <button className="btn" onClick={onSave} aria-haspopup="dialog" aria-label={t("panel.saveLockedAria")} title={t("panel.saveLockedTitle")}>
                 <Icon name="lock" size={16} />
-                Save
+                {t("panel.save")}
               </button>
             ) : (
               <button className="btn" onClick={onSave} aria-pressed={saved}>
                 <Icon name={saved ? "bookmarkFilled" : "bookmark"} size={16} />
-                {saved ? "Saved" : "Save"}
+                {saved ? t("panel.saved") : t("panel.save")}
               </button>
             )}
             <button
@@ -148,18 +159,18 @@ export function UnitPanel({ id, links, onBrand, onArea, props, pinned, canPin, p
               onClick={onPin}
               disabled={!pinned && !canPin}
               aria-pressed={pinned}
-              aria-label={pinned ? "Pinned to compare histories; unpin" : "Pin to compare histories"}
-              title="Compare this shopfront’s history with up to two others"
+              aria-label={pinned ? t("panel.unpinAria") : t("panel.pinAria")}
+              title={t("panel.pinTitle")}
             >
               <Icon name="pin" size={16} />
-              {pinned ? "Pinned" : canPin ? "Pin" : "3 pinned"}
+              {pinned ? t("panel.pinned") : canPin ? t("panel.pin") : t("panel.pinFull", { n: 3 })}
             </button>
           </div>
         </div>
       )}
       <div className="panel-body">
-        {error && <p className="loading">This shopfront’s history could not be loaded. {error}</p>}
-        {!u && !error && open && <p className="loading">Loading history…</p>}
+        {error && <p className="loading">{t("panel.loadError", { error })}</p>}
+        {!u && !error && open && <p className="loading">{t("panel.loading")}</p>}
         {u && <Rent u={u} areas={rentMeta} />}
         {u && <History u={u} />}
       </div>
@@ -168,81 +179,81 @@ export function UnitPanel({ id, links, onBrand, onArea, props, pinned, canPin, p
 }
 
 function Cuisine({ u, props, price }: { u: UnitDetail | null; props: UnitProps; price: string }) {
+  const t = useT();
   const or = u?.openrice;
-  const per = price ? ` · ${price} a person` : "";
+  const per = price ? ` · ${t("panel.perPerson", { price })}` : "";
+  // OpenRice's own cuisine names are English; in Chinese the cuisine group (worked out from them) stands in
+  if (or && getLang() === "zh" && props.cu && props.cu !== "unknown") return <p className="cuisine num">{cuisineLabel(props.cu)}{per}</p>;
   if (or) return <p className="cuisine num">{or.cuisines.join(" · ")}{per}</p>;
   if (props.cu && props.cu !== "unknown")
     return (
       <p className="cuisine num">
-        {CUISINE_LABEL[props.cu]} <small>guessed from the name</small>
+        {cuisineLabel(props.cu)} <small>{t("panel.guessed")}</small>
         {per}
       </p>
     );
-  return price ? <p className="cuisine num">{price} a person</p> : null;
+  return price ? <p className="cuisine num">{t("panel.perPerson", { price })}</p> : null;
 }
 
-const hkd = (n: number) => `$${n.toLocaleString("en-HK")}`;
+const hkd = (n: number) => `$${fmt.num(n)}`;
 
-const AREA_LABEL: Record<string, string> = { "Hong Kong": "Hong Kong Island" };
+/** Rating and Valuation Department area: "Hong Kong" is the island */
+const areaName = (a: string) => tMaybe(`panel.area.${a}`, a);
+/** "2026-Q3" -> "2026 Q3" / "2026年第3季" */
+const period = (p: string) => {
+  const m = /^(\d{4})-Q(\d)$/.exec(p);
+  return m ? t("panel.quarter", { y: m[1], q: m[2] }) : p.replace("-", " ");
+};
 
 function Rent({ u, areas }: { u: UnitDetail; areas: RentMeta | null }) {
+  const t = useT();
   const r = u.rent;
   if (!r) return null;
   const area = areas && r.area && areas.area_psf?.[r.area] != null ? areas : null;
-  const where = r.level === "street" ? "street-level shops" : "upstairs shops";
+  const where = r.level === "street" ? t("panel.streetShops") : t("panel.upstairsShops");
   return (
     <section className="rent">
-      <h3>Rent nearby</h3>
+      <h3>{t("panel.rent")}</h3>
       {r.leases ? (
         <dl className="keyfacts num">
           <div>
-            <dt>Per sq ft a month</dt>
+            <dt>{t("panel.psfMonth")}</dt>
             <dd>
               {hkd(r.leases.psf)}
-              <small>
-                most {hkd(r.leases.psf_low)}–{hkd(r.leases.psf_high)}
-              </small>
+              <small>{t("panel.psfRange", { low: hkd(r.leases.psf_low), high: hkd(r.leases.psf_high) })}</small>
             </dd>
           </div>
           <div>
-            <dt>Typical lease</dt>
+            <dt>{t("panel.typicalLease")}</dt>
             <dd>
               {hkd(r.leases.rent)}
-              <small>a month for {r.leases.area.toLocaleString("en-HK")} sq ft</small>
+              <small>{t("panel.leaseArea", { area: r.leases.area })}</small>
             </dd>
           </div>
           {r.asking && (
             <div>
-              <dt>Asking now</dt>
+              <dt>{t("panel.askingNow")}</dt>
               <dd>
                 {hkd(r.asking.psf)}
-                <small>
-                  per sq ft, {r.asking.n} {r.asking.n === 1 ? "unit" : "units"} within {r.asking.radius} m
-                </small>
+                <small>{t("panel.askingSub", { n: r.asking.n, r: r.asking.radius })}</small>
               </dd>
             </div>
           )}
           {area && r.area && (
             <div>
-              <dt>{AREA_LABEL[r.area] ?? r.area} average</dt>
+              <dt>{t("panel.areaAverage", { area: areaName(r.area) })}</dt>
               <dd>
                 {hkd(Math.round(area.area_psf[r.area]))}
-                <small>
-                  per sq ft, {area.area_period.replace("-", " ")}
-                  {area.area_provisional ? ", provisional" : ""}
-                </small>
+                <small>{t(area.area_provisional ? "panel.areaSubProvisional" : "panel.areaSub", { period: period(area.area_period) })}</small>
               </dd>
             </div>
           )}
         </dl>
       ) : (
-        <p className="nodata-line">Fewer than five recorded leases of {where} within 300 m since {monthYear(r.since)}.</p>
+        <p className="nodata-line">{t("panel.fewLeases", { where, month: monthYear(r.since) })}</p>
       )}
       {r.leases && (
-        <p className="fine">
-          Median of {r.leases.n} {where} leased within {r.leases.radius} m since {monthYear(r.since)}, from Centaline Commercial.
-          Area average from the Rating and Valuation Department.
-        </p>
+        <p className="fine">{t("panel.rentSource", { n: r.leases.n, where, r: r.leases.radius, month: monthYear(r.since) })}</p>
       )}
     </section>
   );
@@ -256,9 +267,9 @@ function lastListed(u: UnitDetail) {
 /** what a would-be tenant needs from the licence type: can they run a full kitchen here */
 function kitchen(u: UnitDetail | null, props: UnitProps) {
   const types = u?.lic_types_ever ?? [props.t];
-  if (types.includes("RL")) return "Full kitchen on record (general restaurant licence)";
-  if (types.includes("RR")) return "Light refreshment only, no general licence on record";
-  return TYPE_LABEL[props.t] ?? "–";
+  if (types.includes("RL")) return t("panel.fullKitchen");
+  if (types.includes("RR")) return t("panel.lightOnly");
+  return props.t ? licenceTypeLabel(props.t) : "–";
 }
 
 function nameOf(h: SignHistory) {
@@ -270,11 +281,12 @@ function nameOf(h: SignHistory) {
 }
 
 function History({ u }: { u: UnitDetail }) {
+  const t = useT();
   const hs = [...u.sign_histories].reverse(); // newest first
   const gapsByEnd = new Map(u.unlisted_gaps.map((g) => [g.to, g]));
   return (
     <>
-      <h3>Shops at this address</h3>
+      <h3>{t("panel.shopsHere")}</h3>
       <ol className="shops">
         {hs.map((h, i) => {
           const names = nameOf(h);
@@ -283,13 +295,15 @@ function History({ u }: { u: UnitDetail }) {
           return (
             <li key={h.first_seen + i} className={ended ? "ended" : "now"}>
               <span className="yrs num">
-                {h.listed_before_2016 ? "≤2016" : yearOf(h.first_seen)}–{ended ? yearOf(h.last_seen) : "now"}
+                {ended
+                  ? t("record.span", { from: h.listed_before_2016 ? "≤2016" : yearOf(h.first_seen), to: yearOf(h.last_seen) })
+                  : t("record.spanNow", { from: h.listed_before_2016 ? "≤2016" : yearOf(h.first_seen) })}
               </span>
               <span className="nm">
-                {names[0] ?? "Sign not recorded"}
+                {names[0] ?? t("record.signNotRecorded")}
                 {names[1] && <small>{names[1]}</small>}
               </span>
-              {gap && <span className="gapnote num">after {gap.months} months with no licence</span>}
+              {gap && <span className="gapnote num">{t("panel.gapBefore", { n: gap.months })}</span>}
             </li>
           );
         })}
@@ -297,7 +311,7 @@ function History({ u }: { u: UnitDetail }) {
 
       <details className="t-disc records">
         <summary>
-          <span>Records behind this</span>
+          <span>{t("panel.records")}</span>
           <Icon name="chevron" size={14} />
         </summary>
         <ul className="record-notes">
@@ -309,11 +323,11 @@ function History({ u }: { u: UnitDetail }) {
           <table className="rtable num">
             <thead>
               <tr>
-                <th>Licence no.</th>
-                <th>First listed</th>
-                <th>Last listed</th>
-                <th>Recorded expiry</th>
-                <th>Type</th>
+                <th>{t("panel.colLicence")}</th>
+                <th>{t("record.firstListed")}</th>
+                <th>{t("record.lastListed")}</th>
+                <th>{t("panel.colExpiry")}</th>
+                <th>{t("panel.colType")}</th>
               </tr>
             </thead>
             <tbody>
@@ -331,32 +345,31 @@ function History({ u }: { u: UnitDetail }) {
             </tbody>
           </table>
         </div>
-        <p className="fine">
-          Source: FEHD restaurant licence lists (English and Chinese), monthly files {monthYear(u.first_file)} –{" "}
-          {monthYear(u.latest_file)}. Price and cuisine from OpenRice where a listing matched this shop. Not a record of ownership,
-          tenure or trade.
-        </p>
+        <p className="fine">{t("panel.recordSource", { from: monthYear(u.first_file), to: monthYear(u.latest_file) })}</p>
       </details>
     </>
   );
 }
 
 const END_LABEL: Record<string, (h: SignHistory) => string> = {
-  not_observed_before_recorded_expiry: (h) => `stopped being listed ${h.end?.months_early ?? ""} months before its licence expired`,
-  not_observed_after_recorded_expiry: () => "not listed after its licence expired",
+  not_observed_before_recorded_expiry: (h) => t("panel.endEarly", { n: h.end?.months_early ?? "" }),
+  not_observed_after_recorded_expiry: () => t("panel.endAfter"),
 };
 
 function RecordNotes({ h }: { h: SignHistory }) {
+  const t = useT();
   const names = h.signs.map(signNames).filter((n) => n.length);
   const notes: string[] = [];
-  if (names.length > 1) notes.push(`sign changed under the same licence (${names.map((n) => n[0]).join(" → ")})`);
+  if (names.length > 1) notes.push(t("panel.renamed", { names: names.map((n) => n[0]).join(" → ") }));
   if (h.end && END_LABEL[h.end.label]) notes.push(END_LABEL[h.end.label](h));
-  if (h.signs.every((s) => isPlaceholder(s.en) && isPlaceholder(s.tc))) notes.push("no sign given in the licence list");
-  const types = h.lic_types.map((t) => TYPE_LABEL[t] ?? t).join(", ");
+  if (h.signs.every((s) => isPlaceholder(s.en) && isPlaceholder(s.tc))) notes.push(t("panel.noSignGiven"));
+  const types = h.lic_types.map((x) => licenceTypeLabel(x)).join(getLang() === "zh" ? "、" : ", ");
   return (
     <li>
-      <b>{names[names.length - 1]?.[0] ?? "Sign not recorded"}</b>: {types}
-      {notes.length > 0 && `; ${notes.join("; ")}`}
+      <b>{names[names.length - 1]?.[0] ?? t("record.signNotRecorded")}</b>
+      {t("record.sep")}
+      {types}
+      {notes.length > 0 && `${t("record.listSep")}${notes.join(t("record.listSep"))}`}
     </li>
   );
 }

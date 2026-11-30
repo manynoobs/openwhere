@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { crossFade, prefersReducedMotion, Spring } from "../motion/spring";
+import { useT } from "../i18n";
 import { attachSheetDrag } from "../motion/sheetDrag";
 import type { SheetDetent } from "../tools/types";
 import { Icon } from "./Icon";
@@ -46,6 +47,7 @@ function safeBottom() {
 }
 
 export function Sidebar({ narrow, head, home, tool, onBack, searching, detent, onDetent, onVisible }: Props) {
+  const t = useT();
   const box = useRef<HTMLElement>(null);
   const headRef = useRef<HTMLDivElement>(null);
   const homeRef = useRef<HTMLDivElement>(null);
@@ -159,12 +161,12 @@ export function Sidebar({ narrow, head, home, tool, onBack, searching, detent, o
 
   const cls = ["sidebar", "glass", narrow ? "as-sheet" : "", narrow && detent !== "full" ? "locked" : ""].join(" ");
   return (
-    <aside className={cls} ref={box} aria-label="Search and tools">
+    <aside className={cls} ref={box} aria-label={t("sidebar.label")}>
       <div className="sb-head" ref={headRef}>
         {narrow && (
           <button
             className="grabber"
-            aria-label={detent === "full" ? "Lower the panel" : "Raise the panel"}
+            aria-label={detent === "full" ? t("sidebar.lower") : t("sidebar.raise")}
             onClick={() => onDetent(detent === "peek" ? "half" : detent === "half" ? "full" : "peek")}
           >
             <span />
@@ -179,7 +181,7 @@ export function Sidebar({ narrow, head, home, tool, onBack, searching, detent, o
         {layer && (
           <div className="sb-layer sb-tool" ref={toolRef} key={layer.id} {...(!tool ? { inert: "", "aria-hidden": true } : {})}>
             <div className="tool-bar">
-              <button className="backbtn" ref={backRef} onClick={onBack} aria-label="Back to Home">
+              <button className="backbtn" ref={backRef} onClick={onBack} aria-label={t("sidebar.back")}>
                 <Icon name="back" size={18} />
               </button>
               <h2>{layer.title}</h2>

@@ -2,6 +2,7 @@ import { heatAt, type HeatGrid } from "../../data";
 import { metres } from "../../map/geo";
 import type { PlaceCollection } from "../../places";
 import type { Meta, RentSummary, UnitDetail, UnitProps } from "../../types";
+import { exitLabel, fmt, nameOf, t, type Key } from "../../i18n";
 
 // Every figure Site check and the Shortlist compare show is worked out here, so the two can never
 // disagree. Pure functions over the loaded data; loading lives in data.ts.
@@ -62,8 +63,9 @@ export function surroundings(units: Unit[], lon: number, lat: number, radius: nu
 // ---- brands --------------------------------------------------------------------------------------------
 
 export type { Brand, BrandsFile } from "../files";
-export { brandShort as brandName } from "../files";
 import type { Brand } from "../files";
+/** a brand's name in the interface language, falling back to the other, then its key */
+export const brandName = (b: Pick<Brand, "en" | "tc" | "k">) => nameOf(b) || b.k;
 
 export interface Network {
   /** nearest branch listed now */
@@ -91,15 +93,8 @@ export function network(brand: Brand, unitById: Map<number, UnitProps>, lon: num
 export const SITE_PLACES = ["convenience", "supermarket", "pharmacy", "food_shop", "school", "hotel", "mall"] as const;
 /** the anchors the Shortlist compare counts (no food shops: that file is large and they are not anchors) */
 export const ANCHORS = ["convenience", "supermarket", "pharmacy", "school", "hotel", "mall"] as const;
-export const PLACE_LABEL: Record<string, string> = {
-  convenience: "Convenience stores",
-  supermarket: "Supermarkets",
-  pharmacy: "Pharmacies, health and beauty",
-  food_shop: "Food shops",
-  school: "Schools",
-  hotel: "Hotels",
-  mall: "Malls",
-};
+/** a Site check place category's name when places/index.json does not give one */
+export const placeLabel = (k: string) => t(`site.place.${k}` as Key);
 
 export interface NearPlace {
   k: string;
@@ -135,7 +130,7 @@ export function nearestExit(facilities: PlaceCollection | null, lon: number, lat
   for (const f of facilities?.features ?? []) {
     if (f.properties.k !== "mtr") continue;
     const d = metres(lon, lat, f.geometry.coordinates[0], f.geometry.coordinates[1]);
-    if (!best || d < best.dist) best = { name: [f.properties.st, f.properties.en].filter(Boolean).join(" ") || "MTR exit", dist: d };
+    if (!best || d < best.dist) best = { name: exitLabel([f.properties.st, f.properties.en].filter(Boolean).join(" ")) || t("site.mtrExit"), dist: d };
   }
   return best;
 }
@@ -227,11 +222,12 @@ export async function rentNear(
 
 // ---- formatting -------------------------------------------------------------------------------------------
 
-export const fmtDist = (m: number) => (m < 1000 ? `${Math.round(m / 5) * 5} m` : `${(m / 1000).toFixed(1)} km`);
-export const fmtPct = (x: number) => `${Math.round(x * 100)}%`;
-export const hkd = (n: number) => `$${Math.round(n).toLocaleString("en-HK")}`;
-export const AREA_LABEL: Record<string, string> = { "Hong Kong": "Hong Kong Island" };
-export const areaLabel = (a: string) => AREA_LABEL[a] ?? a;
+export const fmtDist = (m: number) => fmt.dist(m);
+export const fmtPct = (x: number) => fmt.pct(x);
+export const hkd = (n: number) => fmt.money(n);
+/** Rating and Valuation Department area names */
+const AREA_KEY: Record<string, Key> = { "Hong Kong": "site.areaHK", Kowloon: "site.areaKowloon", "New Territories": "site.areaNT" };
+export const areaLabel = (a: string) => (AREA_KEY[a] ? t(AREA_KEY[a]) : a);
 
 /** "Basement, Shop 3, 51 Sai Yeung Choi St, Mong Kok" -> "51 Sai Yeung Choi St, Mong Kok" */
 export function streetPart(a: string) {
@@ -239,5 +235,5 @@ export function streetPart(a: string) {
   for (let i = 0; i < 5; i++) s = s.replace(/^(basement|shop|unit|flat|portion|part|ground|g\/f|[^,]*\/f|[^,]*floor|[^,]*galleria)[^,]*,\s*/i, "");
   return s || a;
 }
-/** "40 m away", or "here" when the record is this spot's own shopfront */
-export const awayFrom = (m: number, what = "a shopfront") => (m < 5 ? "this shopfront" : `${what} ${fmtDist(m)} away`);
+/** "a shopfront 40 m away", or "this shopfront" when the record is this spot's own shopfront */
+export const awayFrom = (m: number) => (m < 5 ? t("site.away.here") : t("site.away.there", { d: fmtDist(m) }));

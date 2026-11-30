@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { crossFade, prefersReducedMotion, Spring } from "../motion/spring";
 import { closeTeams, FEATURES, usePlan, useTeamsSheet, type Feature } from "../plan";
 import { Icon } from "./Icon";
+import { useT } from "../i18n";
 import "./teams.css";
 
 // The Teams sheet: who Teams is for, what it adds (as the questions it answers), the access-code field
@@ -25,6 +26,7 @@ export function TeamsSheet({ narrow }: { narrow: boolean }) {
 }
 
 function Sheet({ open, from, narrow, onGone }: { open: boolean; from: Feature | null; narrow: boolean; onGone: () => void }) {
+  const t = useT();
   const plan = usePlan();
   const unlocked = plan.plan === "teams";
   const [code, setCode] = useState("");
@@ -114,10 +116,10 @@ function Sheet({ open, from, narrow, onGone }: { open: boolean; from: Feature | 
   };
 
   // what Teams adds, by tool, in the tools' order; the feature that opened the sheet is marked
-  const byTool: { tool: string; items: Feature[] }[] = [];
+  const byTool: { id: string; tool: string; items: Feature[] }[] = [];
   for (const k of plan.teamsFeatures) {
-    const t = FEATURES[k].tool;
-    const g = byTool.find((x) => x.tool === t) ?? (byTool.push({ tool: t, items: [] }), byTool[byTool.length - 1]);
+    const id = FEATURES[k].toolId;
+    const g = byTool.find((x) => x.id === id) ?? (byTool.push({ id, tool: FEATURES[k].tool, items: [] }), byTool[byTool.length - 1]);
     g.items.push(k);
   }
 
@@ -127,21 +129,20 @@ function Sheet({ open, from, narrow, onGone }: { open: boolean; from: Feature | 
       <div className="tm-sheet glass" ref={sheet} role="dialog" aria-modal="true" aria-labelledby="tm-title">
         <header className="tm-head">
           <h2 id="tm-title" ref={heading} tabIndex={-1}>
-            OpenWhere for teams
+            {t("teams.title")}
           </h2>
-          <button className="close" onClick={closeTeams} aria-label="Close">
+          <button className="close" onClick={closeTeams} aria-label={t("common.close")}>
             <Icon name="close" size={16} />
           </button>
         </header>
         <div className="tm-body">
           <p className="tm-lead">
-            For restaurant chains’ site-selection teams, who check candidate sites, follow competitors’ networks and put the evidence in an
-            approval paper.
+            {t("teams.lead")}
           </p>
 
-          <h3 className="tm-h">What Teams adds</h3>
+          <h3 className="tm-h">{t("teams.adds")}</h3>
           {byTool.map((g) => (
-            <section key={g.tool} className="tm-group" aria-label={g.tool}>
+            <section key={g.id} className="tm-group" aria-label={g.tool}>
               <h4>{g.tool}</h4>
               <ul>
                 {g.items.map((k) => (
@@ -161,11 +162,11 @@ function Sheet({ open, from, narrow, onGone }: { open: boolean; from: Feature | 
               <>
                 <p className="tm-unlocked" role="status">
                   <Icon name="check" size={16} />
-                  {state === "done" ? "Unlocked. Teams is on for this device." : "Teams is unlocked on this device."}
+                  {state === "done" ? t("teams.justUnlocked") : t("teams.unlocked")}
                 </p>
                 <div className="t-actions">
                   <button type="button" className="btn primary" onClick={closeTeams}>
-                    Done
+                    {t("teams.done")}
                   </button>
                   <button
                     type="button"
@@ -175,14 +176,14 @@ function Sheet({ open, from, narrow, onGone }: { open: boolean; from: Feature | 
                       setState("idle");
                     }}
                   >
-                    Lock
+                    {t("teams.lock")}
                   </button>
                 </div>
               </>
             ) : (
               <form onSubmit={submit} noValidate>
                 <label className="tm-h" htmlFor="tm-code">
-                  Enter access code
+                  {t("teams.enterCode")}
                 </label>
                 <div className="tm-code">
                   <input
@@ -197,16 +198,16 @@ function Sheet({ open, from, narrow, onGone }: { open: boolean; from: Feature | 
                     autoCapitalize="characters"
                     autoCorrect="off"
                     spellCheck={false}
-                    placeholder="XXXX-XXXX-XXXX"
+                    placeholder="XXXX-XXXX-XXXX" // i18n-ok the shape of a code
                     aria-invalid={state === "wrong" || undefined}
                     aria-describedby="tm-msg"
                   />
                   <button type="submit" className="btn primary" disabled={!code.trim() || state === "checking"} aria-busy={state === "checking"}>
-                    Unlock
+                    {t("teams.unlock")}
                   </button>
                 </div>
                 <p id="tm-msg" className={`tm-msg${state === "wrong" ? " wrong" : ""}`} aria-live="polite">
-                  {state === "wrong" ? "That code is not recognised. Check it and try again." : "Unlocks Teams on this device only."}
+                  {state === "wrong" ? t("teams.wrong") : t("teams.deviceOnly")}
                 </p>
               </form>
             )}
@@ -214,7 +215,7 @@ function Sheet({ open, from, narrow, onGone }: { open: boolean; from: Feature | 
 
           {plan.contact && !unlocked && (
             <p className="tm-ask">
-              <b>Ask for access</b>
+              <b>{t("teams.ask")}</b>
               <span>{plan.contact}</span>
             </p>
           )}

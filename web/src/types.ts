@@ -1,3 +1,4 @@
+import { cuisineLabel } from "./i18n";
 export const YEARS = [2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025, 2026] as const;
 export type Year = (typeof YEARS)[number];
 
@@ -30,22 +31,25 @@ export interface UnitProps {
   lat?: number;
 }
 
-export const CUISINES: [key: string, label: string][] = [
-  ["cha_chaan_teng", "Hong Kong style & cha chaan teng"],
-  ["noodles", "Noodles & congee"],
-  ["chinese", "Chinese"],
-  ["japanese", "Japanese"],
-  ["korean", "Korean"],
-  ["se_asian", "Southeast Asian"],
-  ["south_asian", "South Asian & Middle Eastern"],
-  ["western", "Western"],
-  ["fast_food", "Fast food & chains"],
-  ["cafe", "Coffee, dessert & bakery"],
-  ["hotpot_bbq", "Hot pot & barbecue"],
-  ["bar", "Bar & nightlife"],
-  ["hotel", "Hotel restaurant & banquet"],
+const CUISINE_KEYS = [
+  "cha_chaan_teng", "noodles", "chinese", "japanese", "korean", "se_asian", "south_asian", "western", "fast_food", "cafe",
+  "hotpot_bbq", "bar", "hotel",
 ];
-export const CUISINE_LABEL: Record<string, string> = Object.fromEntries([...CUISINES, ["unknown", "Unclear from the name"]]);
+
+/**
+ * Cuisine groups as [key, label]; the label is read in the interface language each time (a getter), so
+ * `CUISINES.map(([k, l]) => ...)` follows the language. Prefer cuisineLabel(key) from ./i18n in new code.
+ */
+export const CUISINES: [key: string, label: string][] = CUISINE_KEYS.map((k) => {
+  const pair = [k, ""] as [string, string];
+  Object.defineProperty(pair, 1, { get: () => cuisineLabel(k), enumerable: true });
+  return pair;
+});
+/** cuisine key ("unknown" included) -> label in the interface language; `k in CUISINE_LABEL` still tests a key */
+export const CUISINE_LABEL: Record<string, string> = Object.defineProperties(
+  {} as Record<string, string>,
+  Object.fromEntries([...CUISINE_KEYS, "unknown"].map((k) => [k, { get: () => cuisineLabel(k), enumerable: true }])),
+);
 
 export interface SignSpan {
   en: string | null;

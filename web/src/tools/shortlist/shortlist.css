@@ -110,3 +110,8 @@
   .cs-table td { min-width: 136px; }
 }
 .sl-list.nocheck .sl-item { grid-template-columns: 1fr; }
+
+/* Chinese: no Latin tracking, and PingFang HK has no 450 (it would round up to Medium) */
+html:lang(zh) .cs-head h2 { letter-spacing: 0; }
+html:lang(zh) .cs-table td.none { font-weight: 400; }
+html:lang(zh) .cs-table tbody th[scope="row"] { line-height: 1.45; }

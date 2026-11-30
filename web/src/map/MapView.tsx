@@ -12,6 +12,7 @@ import { placeLayerIds, setPlaceCategory, themePlaces } from "./places";
 import type { Highlight, MapHandle, MapInsets, MapView as View, OverlayStyle, PointPick } from "./handle";
 import type { PlaceCollection, PlaceProps } from "../places";
 import { YEARS, type Filters, type HeatTile, type UnitProps } from "../types";
+import { useT } from "../i18n";
 
 maplibregl.addProtocol("pmtiles", new Protocol().tile);
 
@@ -46,12 +47,17 @@ const HOME: [number, number] = [114.1735, 22.2988]; // Tsim Sha Tsui east of Nat
 const INK = (dark: boolean) => (dark ? "#f2f2f5" : "#1d1d1f");
 
 export function MapView(p: Props) {
+  const t = useT();
   const el = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MLMap | null>(null);
   const ready = useRef(false);
   const latest = useRef(p);
   latest.current = p;
   const themed = useRef(p.dark);
+  // the attribution's licence line follows the interface language
+  useEffect(() => {
+    document.querySelectorAll(".ow-attr-lic").forEach((n) => (n.textContent = t("map.attrLicence")));
+  });
   const forceLight = useRef(false);
 
   // create the map once
@@ -197,7 +203,7 @@ export function MapView(p: Props) {
           minzoom: style.label.minzoom ?? 0,
           layout: {
             "text-field": ["coalesce", ["to-string", ["get", style.label.field]], ""],
-            "text-font": ["Noto Sans Medium"],
+            "text-font": ["Noto Sans Medium"], // i18n-ok glyph set name
             "text-size": style.label.size ?? 12,
             "text-offset": [0, 1],
             "text-anchor": "top",
@@ -443,7 +449,7 @@ export function MapView(p: Props) {
     return () => cancelAnimationFrame(raf);
   }, [p.pulse]);
 
-  return <div id="map" ref={el} role="application" aria-label="Map of licensed shopfronts" />;
+  return <div id="map" ref={el} role="application" aria-label={t("map.label")} />;
 }
 
 let heatLayers: string[] = [];

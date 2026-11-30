@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { activeFilters, CUISINES, DEFAULT_FILTERS, type Filters, type Meta } from "../types";
-import { monthYear } from "../data";
 import { Icon, type IconName } from "./Icon";
 import type { Appearance } from "../theme";
+import { cuisineLabel, fmt, getLang, priceBandLabel, setLang, useLang, useT, type Key, type Lang } from "../i18n";
 
 interface Props {
   heat: boolean;
@@ -19,14 +19,50 @@ interface Props {
   plan: "free" | "teams";
 }
 
-const LOOKS: [Appearance, string, IconName][] = [
-  ["light", "Light", "sun"],
-  ["dark", "Dark", "moon"],
-  ["auto", "Match system", "auto"],
+const LOOKS: [Appearance, Key, IconName][] = [
+  ["light", "controls.light", "sun"],
+  ["dark", "controls.dark", "moon"],
+  ["auto", "controls.auto", "auto"],
 ];
+
+/** the interface languages, in the order the control shows them */
+const LANGS: [Lang, Key, Key, string][] = [
+  ["zh", "lang.zh", "lang.zhName", "zh-Hant-HK"],
+  ["en", "lang.en", "lang.enName", "en"],
+];
+
+/**
+ * 中 | EN: a small segmented control beside Appearance. On a phone, where the control row has no room,
+ * it is one square button that switches to the other language.
+ */
+function LanguageSwitch() {
+  const t = useT();
+  const lang = useLang();
+  const other = LANGS.find((l) => l[0] !== lang)!;
+  return (
+    <>
+      <div className="segmented glass langseg" role="group" aria-label={t("lang.label")}>
+        {LANGS.map(([key, short, name, tag]) => (
+          <button key={key} lang={tag} aria-label={t(name)} aria-pressed={lang === key} onClick={() => setLang(key)}>
+            {t(short)}
+          </button>
+        ))}
+      </div>
+      <button
+        className="iconbtn glass square langbtn"
+        lang={other[3]}
+        aria-label={`${t("lang.label")}: ${t(other[2])}`}
+        onClick={() => setLang(other[0])}
+      >
+        {t(other[1])}
+      </button>
+    </>
+  );
+}
 
 // Map controls, top right: what the map shows (Shops or Shop lifespan), Filters, appearance, About.
 export function Controls({ heat, setHeat, filters, setFilters, shown, meta, appearance, setAppearance, toolNote, plan }: Props) {
+  const t = useT();
   const [open, setOpen] = useState<"filters" | "about" | "look" | null>(null);
   const box = useRef<HTMLDivElement>(null);
   const active = activeFilters(filters);
@@ -54,94 +90,94 @@ export function Controls({ heat, setHeat, filters, setFilters, shown, meta, appe
 
   return (
     <div className="topright" ref={box}>
-      <div className="segmented glass" role="group" aria-label="Map mode">
-        <button aria-pressed={!heat} onClick={() => setHeat(false)}>Shops</button>
-        <button aria-pressed={heat} onClick={() => setHeat(true)} title="Share of new shops no longer listed within three years">Shop lifespan</button>
+      <div className="segmented glass" role="group" aria-label={t("controls.mapMode")}>
+        <button aria-pressed={!heat} onClick={() => setHeat(false)}>{t("controls.shops")}</button>
+        <button aria-pressed={heat} onClick={() => setHeat(true)} title={t("controls.lifespanTitle")}>{t("controls.lifespan")}</button>
       </div>
       <div style={{ position: "relative" }}>
         <button className="iconbtn glass" aria-expanded={open === "filters"} onClick={() => setOpen(open === "filters" ? null : "filters")}>
           <Icon name="filter" />
-          Filters
+          {t("controls.filters")}
           {active > 0 && <span className="count num">{active}</span>}
         </button>
         {open === "filters" && (
-          <div className="popover glass" role="dialog" aria-label="Filters">
+          <div className="popover glass" role="dialog" aria-label={t("controls.filters")}>
             {toolNote && (
               <p className="ftool">
-                {toolNote} shows its own shops whatever these filters say. They apply to the other shops on the map.
+                {t("controls.toolNote", { tool: toolNote })}
               </p>
             )}
             <div className="fgroup">
               <label className="site-field">
-                <span>Brand or shop name</span>
+                <span>{t("controls.brandName")}</span>
                 <input
                   type="search"
                   className="ftext"
                   value={filters.brand}
-                  placeholder="McDonald’s, 譚仔, Starbucks"
+                  placeholder={t("controls.brandPlaceholder")}
                   onChange={(e) => set({ brand: e.target.value })}
                 />
               </label>
             </div>
             <div className="fgroup frow">
               <label className="site-field">
-                <span>Cuisine now</span>
+                <span>{t("controls.cuisineNow")}</span>
                 <select value={filters.cuisine} onChange={(e) => set({ cuisine: e.target.value })}>
-                  <option value="">Any</option>
-                  {CUISINES.map(([k, l]) => (
-                    <option key={k} value={k}>{l}</option>
+                  <option value="">{t("controls.any")}</option>
+                  {CUISINES.map(([k]) => (
+                    <option key={k} value={k}>{cuisineLabel(k)}</option>
                   ))}
                 </select>
               </label>
               <label className="site-field">
-                <span>Price per person</span>
+                <span>{t("controls.price")}</span>
                 <select value={filters.price} onChange={(e) => set({ price: Number(e.target.value) })}>
-                  <option value={-1}>Any</option>
+                  <option value={-1}>{t("controls.any")}</option>
                   {(meta?.price_bands ?? []).map((b, i) => (
-                    <option key={b} value={i}>{b}</option>
+                    <option key={b} value={i}>{priceBandLabel(b, i)}</option>
                   ))}
                 </select>
               </label>
             </div>
             <div className="fgroup">
-              <h2>Floors</h2>
+              <h2>{t("controls.floors")}</h2>
               <div className="fseg">
-                <button aria-pressed={filters.streetOnly} onClick={() => set({ streetOnly: true })}>Street level</button>
-                <button aria-pressed={!filters.streetOnly} onClick={() => set({ streetOnly: false })}>All floors</button>
+                <button aria-pressed={filters.streetOnly} onClick={() => set({ streetOnly: true })}>{t("controls.street")}</button>
+                <button aria-pressed={!filters.streetOnly} onClick={() => set({ streetOnly: false })}>{t("controls.allFloors")}</button>
               </div>
             </div>
             <div className="fgroup">
-              <h2>Licence types recorded</h2>
+              <h2>{t("controls.licenceTypes")}</h2>
               <div className="fseg">
-                <button aria-pressed={filters.type === "all"} onClick={() => set({ type: "all" })}>Any</button>
-                <button aria-pressed={filters.type === "RL"} onClick={() => set({ type: "RL" })} title="A general restaurant licence was recorded at some point">
-                  General
+                <button aria-pressed={filters.type === "all"} onClick={() => set({ type: "all" })}>{t("controls.any")}</button>
+                <button aria-pressed={filters.type === "RL"} onClick={() => set({ type: "RL" })} title={t("controls.generalTitle")}>
+                  {t("controls.general")}
                 </button>
-                <button aria-pressed={filters.type === "RR"} onClick={() => set({ type: "RR" })} title="Only light refreshment licences were ever recorded">
-                  Light only
+                <button aria-pressed={filters.type === "RR"} onClick={() => set({ type: "RR" })} title={t("controls.lightTitle")}>
+                  {t("controls.lightOnly")}
                 </button>
               </div>
             </div>
             <div className="fgroup">
-              <h2>Store changes since 2016</h2>
+              <h2>{t("controls.changes")}</h2>
               <div className="fseg">
                 {[0, 1, 2, 3, 4].map((n) => (
                   <button key={n} aria-pressed={filters.minChanges === n} onClick={() => set({ minChanges: n })}>
-                    {n === 0 ? "Any" : `${n}+`}
+                    {n === 0 ? t("controls.any") : `${n}+`}
                   </button>
                 ))}
               </div>
             </div>
             <div className="fgroup">
               <label className="toggle">
-                Previously licensed, none listed now
+                {t("controls.prevOnly")}
                 <span className="switch">
                   <input type="checkbox" checked={filters.prevOnly} onChange={(e) => set({ prevOnly: e.target.checked })} />
                   <span />
                 </span>
               </label>
               <label className="toggle">
-                Outside seating ever recorded
+                {t("controls.seat")}
                 <span className="switch">
                   <input type="checkbox" checked={filters.seat} onChange={(e) => set({ seat: e.target.checked })} />
                   <span />
@@ -149,25 +185,26 @@ export function Controls({ heat, setHeat, filters, setFilters, shown, meta, appe
               </label>
             </div>
             <div className="pfoot">
-              <span className="num">{shown.toLocaleString()} shopfronts shown</span>
+              <span className="num">{t("controls.shown", { n: shown })}</span>
               <button className="linkbtn" disabled={active === 0} onClick={() => setFilters(DEFAULT_FILTERS)}>
-                Reset
+                {t("controls.reset")}
               </button>
             </div>
           </div>
         )}
       </div>
+      <LanguageSwitch />
       <div style={{ position: "relative" }}>
         <button
           className="iconbtn glass square"
-          aria-label={`Appearance: ${LOOKS.find((l) => l[0] === appearance)![1]}`}
+          aria-label={t("controls.appearanceIs", { look: t(LOOKS.find((l) => l[0] === appearance)![1]) })}
           aria-expanded={open === "look"}
           onClick={() => setOpen(open === "look" ? null : "look")}
         >
           <Icon name={LOOKS.find((l) => l[0] === appearance)![2]} />
         </button>
         {open === "look" && (
-          <div className="popover glass menu" role="menu" aria-label="Appearance">
+          <div className="popover glass menu" role="menu" aria-label={t("controls.appearance")}>
             {LOOKS.map(([key, label, icon]) => (
               <button
                 key={key}
@@ -179,7 +216,7 @@ export function Controls({ heat, setHeat, filters, setFilters, shown, meta, appe
                 }}
               >
                 <Icon name={icon} size={17} />
-                {label}
+                {t(label)}
                 {appearance === key && <span className="check"><Icon name="check" size={16} /></span>}
               </button>
             ))}
@@ -187,7 +224,7 @@ export function Controls({ heat, setHeat, filters, setFilters, shown, meta, appe
         )}
       </div>
       <div style={{ position: "relative" }}>
-        <button className="iconbtn glass square" aria-label="About the data" aria-expanded={open === "about"} onClick={() => setOpen(open === "about" ? null : "about")}>
+        <button className="iconbtn glass square" aria-label={t("about.button")} aria-expanded={open === "about"} onClick={() => setOpen(open === "about" ? null : "about")}>
           <Icon name="info" />
         </button>
         {open === "about" && meta && <About meta={meta} plan={plan} />}
@@ -197,63 +234,70 @@ export function Controls({ heat, setHeat, filters, setFilters, shown, meta, appe
 }
 
 function About({ meta, plan }: { plan: "free" | "teams"; meta: Meta & { district?: string; district_detail?: string; street_units_total?: number; street_units_mapped?: number; gap_threshold_months?: number } }) {
+  const t = useT();
+  const lang = useLang();
   const coverage = meta.street_units_total ? Math.round((100 * (meta.street_units_mapped ?? 0)) / meta.street_units_total) : null;
+  // the data's own district line is English; the Chinese one is written here
+  const where = lang === "zh" || !meta.district_detail ? t("about.allHongKong") : meta.district_detail;
+  const from = fmt.month(meta.first_file);
+  const to = fmt.month(meta.latest_file);
+  const rent = meta.rent;
   return (
-    <div className="about glass" role="dialog" aria-label="About OpenWhere">
-      <h2>About OpenWhere</h2>
+    <div className="about glass" role="dialog" aria-label={t("about.title")}>
+      <h2>{t("about.title")}</h2>
 
       <section>
-        <h3>What this is</h3>
-        <p>
-          Every shopfront that has held a restaurant licence in {meta.district_detail ?? "Hong Kong"}, one archived licence list a month from{" "}
-          {monthYear(meta.first_file)} to {monthYear(meta.latest_file)}, with the food shops, stores and services around them. It shows
-          what the public records say; it is not a record of ownership, tenure or trade, and it gives no advice.
-        </p>
+        <h3>{t("about.whatH")}</h3>
+        <p>{t("about.what", { where, from, to })}</p>
       </section>
 
       <section>
-        <h3>How to read it</h3>
+        <h3>{t("about.readH")}</h3>
         <p>
-          The number on a pin is its <b>store changes</b>: how often a shop with a different sign was listed at the address after the previous
-          one stopped being listed. A white pin has no licence listed now.
+          <b>{t("about.pinB")}</b>
+          {t("about.pin")}
         </p>
         <p>
-          <b>Shop lifespan</b> shades the streets by the share of shops first listed since 2016 that were no longer listed three years later.
-          The colour fades where it rests on few shops.
+          <b>{t("about.lifespanB")}</b>
+          {t("about.lifespan")}
         </p>
         <p>
-          <b>Rent</b> is the median of shop leases recorded nearby on the same level, with the number of leases it rests on. Cuisine is from
-          OpenRice where a listing matched, otherwise guessed from the shop’s name and marked as such. Distances are straight-line.
+          <b>{t("about.rentB")}</b>
+          {t("about.rent")}
         </p>
         <dl className="num">
-          <dt>Monthly files read (English and Chinese)</dt>
-          <dd>{meta.files_good}</dd>
-          <dt>Shopfronts on the map</dt>
-          <dd>{meta.units.toLocaleString()}</dd>
-          <dt>Street-level shopfronts placed</dt>
-          <dd>{coverage != null ? `${meta.street_units_mapped?.toLocaleString()} of ${meta.street_units_total?.toLocaleString()} (${coverage}%)` : <span className="nodata">No data</span>}</dd>
+          <dt>{t("about.files")}</dt>
+          <dd>{fmt.num(meta.files_good)}</dd>
+          <dt>{t("about.units")}</dt>
+          <dd>{fmt.num(meta.units)}</dd>
+          <dt>{t("about.placed")}</dt>
+          <dd>
+            {coverage != null ? (
+              t("about.placedOf", { a: meta.street_units_mapped ?? 0, b: meta.street_units_total ?? 0, p: `${coverage}%` })
+            ) : (
+              <span className="nodata">{t("common.noData")}</span>
+            )}
+          </dd>
         </dl>
       </section>
 
-      <p className="about-plan">
-        {plan === "teams" ? "Plan in use: Teams, unlocked on this device with an access code." : "Plan in use: Free."}
-      </p>
+      <p className="about-plan">{plan === "teams" ? t("about.planTeams") : t("about.planFree")}</p>
 
       <section className="about-sources">
-        <h3>Sources</h3>
+        <h3>{t("about.sourcesH")}</h3>
+        <p>{t("about.gov")}</p>
         <p>
-          Contains data from the Government of the Hong Kong SAR: Food and Environmental Hygiene Department (food, trade and hawker
-          licences, public markets); Lands Department (iGeoCom); Department of Health Drug Office (register of medicine sellers); Home
-          Affairs Department (hotels and guesthouses, clubs, karaoke); Education Bureau (schools); Leisure and Cultural Services
-          Department (fitness rooms, sports centres); Culture, Sports and Tourism Bureau (cinemas); Housing Authority (shopping
-          centres); via DATA.GOV.HK and the Common Spatial Data Infrastructure portal.
+          {t("about.lists", { from, to })}
+          {rent
+            ? t("about.rentSources", {
+                since: fmt.month(rent.since),
+                collected: fmt.month(rent.listings_collected),
+                period: getLang() === "zh" ? rent.area_period.replace(/^(\d{4})-Q(\d)$/, "$1年第$2季") : rent.area_period.replace("-", " "),
+              })
+            : ""}
+          {t("about.openrice")}
         </p>
-        <p>
-          Restaurant licence lists {monthYear(meta.first_file)} to {monthYear(meta.latest_file)}
-          {meta.rent ? `; shop leases since ${monthYear(meta.rent.since)} and asking rents collected ${monthYear(meta.rent.listings_collected)} from Centaline Commercial; area rents (${meta.rent.area_period.replace("-", " ")}) from the Rating and Valuation Department` : ""}
-          ; price per person and cuisine from OpenRice.
-        </p>
-        <p>© OpenStreetMap contributors, available under the Open Database Licence. Basemap by Protomaps.</p>
+        <p>{t("about.osm")}</p>
       </section>
     </div>
   );

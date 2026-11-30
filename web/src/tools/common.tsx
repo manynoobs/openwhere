@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { prefersReducedMotion } from "../motion/spring";
 import { FEATURES, openTeams, usePlan, type Feature } from "../plan";
 import type { ToolContext } from "./types";
+import { fmt, tMaybe, useT } from "../i18n";
 import "./tools.css";
 
 // Small helpers and the shared pieces every tool is built from (styles in tools.css). Use these rather
@@ -33,15 +34,15 @@ export function useToolData<T>(ctx: ToolContext, file: string): DataState<T> {
 
 /** the calm line a tool shows while its data loads, is missing or failed */
 export function DataNote<T>({ state, missing }: { state: DataState<T>; missing: ReactNode }) {
-  if (state.status === "loading") return <p className="t-empty">Loading…</p>;
+  const t = useT();
+  if (state.status === "loading") return <p className="t-empty">{t("common.loading")}</p>;
   if (state.status === "missing") return <p className="t-empty">{missing}</p>;
-  if (state.status === "error") return <p className="t-empty">This could not be loaded. {state.message}</p>;
+  if (state.status === "error") return <p className="t-empty">{t("common.loadError", { message: state.message })}</p>;
   return null;
 }
 
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-/** "2026-11-24" -> "24 Nov 2026" */
-export const dayMonthYear = (iso: string) => `${Number(iso.slice(8, 10))} ${MONTHS[Number(iso.slice(5, 7)) - 1]} ${iso.slice(0, 4)}`;
+/** "2026-11-24" -> "24 Nov 2026" / "2026年11月24日" */
+export const dayMonthYear = (iso: string) => fmt.day(iso);
 
 const Chevron = () => (
   <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -97,7 +98,10 @@ export const Note = ({ children, className }: { children: ReactNode; className?:
 export const Empty = ({ children }: { children: ReactNode }) => <p className="t-empty">{children}</p>;
 
 /** "No data", wherever a value is unknown */
-export const NoData = () => <span className="nodata">No data</span>;
+export const NoData = () => {
+  const t = useT();
+  return <span className="nodata">{t("common.noData")}</span>;
+};
 
 /**
  * Secondary detail behind a row with a chevron. Uncontrolled unless `open` is given; `onToggle`
@@ -125,8 +129,9 @@ export function Disclosure(p: { title: ReactNode; aside?: ReactNode; open?: bool
 
 /** the disclosure every tool ends with: sources, dates and definitions, one point per line */
 export function HowCounted({ children }: { children: ReactNode }) {
+  const t = useT();
   return (
-    <Disclosure title="How this is counted">
+    <Disclosure title={t("common.howCounted")}>
       <ul className="t-how">{children}</ul>
     </Disclosure>
   );
@@ -134,10 +139,11 @@ export function HowCounted({ children }: { children: ReactNode }) {
 
 /** "Show all 156" / "Show fewer", the one way a list grows */
 export function ShowMore({ total, shown, all, onToggle, controls }: { total: number; shown: number; all: boolean; onToggle: () => void; controls?: string }) {
+  const t = useT();
   if (total <= shown && !all) return null;
   return (
     <button type="button" className="linkbtn t-more num" aria-expanded={all} aria-controls={controls} onClick={onToggle}>
-      {all ? "Show fewer" : `Show all ${total.toLocaleString("en-GB")}`}
+      {all ? t("common.showFewer") : t("common.showAll", { n: total })}
     </button>
   );
 }
@@ -176,6 +182,7 @@ export function SearchField(p: {
   compact?: boolean;
   inputProps?: React.InputHTMLAttributes<HTMLInputElement> & { ref?: React.Ref<HTMLInputElement> };
 }) {
+  const t = useT();
   return (
     <div className={`t-search${p.compact ? " compact" : ""}`}>
       <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
@@ -200,7 +207,7 @@ export function SearchField(p: {
         {...p.inputProps}
       />
       {p.value && (
-        <button type="button" className="clear" aria-label="Clear" onClick={() => p.onChange("")}>
+        <button type="button" className="clear" aria-label={t("common.clear")} onClick={() => p.onChange("")}>
           <svg width="8" height="8" viewBox="0 0 10 10" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
             <path d="m2 2 6 6M8 2 2 8" />
           </svg>
@@ -221,12 +228,15 @@ export const LockGlyph = ({ size = 12 }: { size?: number }) => (
 );
 
 /** the quiet "Teams" label with its lock, beside a locked control */
-export const TeamsMark = () => (
-  <span className="t-teams">
-    <LockGlyph />
-    Teams
-  </span>
-);
+export const TeamsMark = () => {
+  const t = useT();
+  return (
+    <span className="t-teams">
+      <LockGlyph />
+      {t("common.teams")}
+    </span>
+  );
+};
 
 /**
  * A feature the visitor's plan does not include: its heading stays, with one sentence on what it
@@ -236,6 +246,7 @@ export const TeamsMark = () => (
  */
 export function Locked({ feature, title, says, reveal, children }: { feature: Feature; title?: ReactNode; says?: ReactNode; reveal?: boolean; children?: ReactNode }) {
   const { can } = usePlan();
+  useT();
   const allowed = can(feature);
   const row = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -256,8 +267,8 @@ export function Locked({ feature, title, says, reveal, children }: { feature: Fe
     <section className="t-locked" data-feature={feature}>
       <button type="button" ref={row} className="t-locked-row" aria-haspopup="dialog" onClick={() => openTeams(feature)}>
         <span className="t-locked-tx">
-          <b>{title ?? f.title}</b>
-          <small>{says ?? f.says}</small>
+          <b>{title ?? tMaybe(`plan.${feature}.title`, f.title)}</b>
+          <small>{says ?? tMaybe(`plan.${feature}.says`, f.says)}</small>
         </span>
         <TeamsMark />
       </button>

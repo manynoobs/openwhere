@@ -3,6 +3,7 @@ import { loadSearch } from "../data";
 import { normName, type SearchRow } from "../types";
 import { PinMark } from "./PinMark";
 import { Icon } from "./Icon";
+import { useLang, useT } from "../i18n";
 
 const norm = normName;
 
@@ -15,6 +16,8 @@ interface Props {
 }
 
 export function Search({ district, onPick, onActive, onFocusField }: Props) {
+  const t = useT();
+  const lang = useLang();
   const [q, setQ] = useState("");
   const [rows, setRows] = useState<SearchRow[] | null>(null);
   const [open, setOpen] = useState(false);
@@ -68,8 +71,8 @@ export function Search({ district, onPick, onActive, onFocusField }: Props) {
         <input
           ref={input}
           value={q}
-          placeholder="Search an address or shop"
-          aria-label={`Search ${district} by address or shop name, in English or Chinese`}
+          placeholder={t("search.placeholder")}
+          aria-label={t("search.aria", { district })}
           aria-expanded={showList}
           aria-controls="search-results"
           role="combobox"
@@ -90,22 +93,31 @@ export function Search({ district, onPick, onActive, onFocusField }: Props) {
           }}
         />
         {q && (
-          <button className="clear" aria-label="Clear search" onMouseDown={(e) => e.preventDefault()} onClick={() => setQ("")}>
+          <button className="clear" aria-label={t("search.clear")} onMouseDown={(e) => e.preventDefault()} onClick={() => setQ("")}>
             <Icon name="x" size={14} />
           </button>
         )}
       </div>
       {showList && (
         <ul className="results" id="search-results" role="listbox">
-          {!rows && <li className="empty">Loading addresses…</li>}
-          {rows && results.length === 0 && <li className="empty">No licensed shopfront matches “{q.trim()}”.</li>}
+          {!rows && <li className="empty">{t("search.loading")}</li>}
+          {rows && results.length === 0 && <li className="empty">{t("search.none", { q: q.trim() })}</li>}
           {results.map((r, i) => (
             <li key={r[0]}>
               <button role="option" aria-selected={i === active} onMouseDown={(e) => e.preventDefault()} onClick={() => pick(r)}>
                 <PinMark n={r[4]} size={20} />
                 <span style={{ minWidth: 0 }}>
-                  <div className="r-title">{shortAddress(r[1])}</div>
-                  <div className="r-sub">{r[2] || r[3].split(" | ")[0]}</div>
+                  {lang === "zh" && r[2] ? (
+                    <>
+                      <div className="r-title">{r[2]}</div>
+                      <div className="r-sub">{shortAddress(r[1])}</div>
+                    </>
+                  ) : (
+                    <>
+                      <div className="r-title">{shortAddress(r[1])}</div>
+                      <div className="r-sub">{r[2] || r[3].split(" | ")[0]}</div>
+                    </>
+                  )}
                 </span>
               </button>
             </li>

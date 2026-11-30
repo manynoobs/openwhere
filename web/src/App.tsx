@@ -23,25 +23,23 @@ import { unitKey, useShortlist } from "./shortlist";
 import { openTeams, usePlan } from "./plan";
 import { TeamsSheet } from "./components/TeamsSheet";
 import { useAppearance } from "./theme";
-import { CUISINE_LABEL, DEFAULT_FILTERS, normName, YEARS, type Filters, type Meta, type UnitProps } from "./types";
+import { cuisineLabel, fmt, namePair, priceBandLabel, stationLabel, t, useLang, useT } from "./i18n";
+import { DEFAULT_FILTERS, normName, YEARS, type Filters, type Meta, type UnitProps } from "./types";
 
 type FullMeta = Meta & { district?: string };
 type Hover = { x: number; y: number; props?: UnitProps; lngLat: [number, number] } | null;
 
 const LAST = YEARS[YEARS.length - 1];
-const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-/** "2026-11-30" -> "30 Nov 2026" */
-const dayMonth = (iso: string) => `${Number(iso.slice(8, 10))} ${MON[Number(iso.slice(5, 7)) - 1]} ${iso.slice(0, 4)}`;
 const listedNow = (u: UnitProps) => u.l[u.l.length - 1] === "1";
 const COMPARE_RADIUS = 200; // metres, for the same-cuisine count in Compare
 const NARROW = "(max-width: 720px)";
 
 // one-click examples on Home; shops are found by address so a data rebuild can't break them
 const EXAMPLE_SHOPS = [
-  { label: "3B Waterloo Rd", start: "G/F, NO.3B WATERLOO ROAD" },
-  { label: "11A Hau Fook", start: "GROUND FLOOR, 11A HAU FOOK STREET" },
-];
-const EXAMPLE_BRAND = { label: "McDonald’s", key: "mcdonalds" };
+  { label: "home.example.waterloo", start: "G/F, NO.3B WATERLOO ROAD" }, // i18n-ok address prefix in the data
+  { label: "home.example.haufook", start: "GROUND FLOOR, 11A HAU FOOK STREET" }, // i18n-ok address prefix in the data
+] as const;
+const EXAMPLE_BRAND = { label: "home.example.brand", key: "mcdonalds" } as const;
 
 /** does the unit pass the filters in the year at index i (the same rules as the map's filter) */
 function passes(u: UnitProps, i: number, f: Filters, brandIds: Set<number> | null) {
@@ -143,6 +141,8 @@ function useMedia(q: string) {
 }
 
 export default function App() {
+  // the whole shell re-renders when the interface language changes
+  const lang = useLang();
   const [meta, setMeta] = useState<FullMeta | null>(null);
   const [all, setAll] = useState<UnitProps[]>([]);
   const [handle, setHandle] = useState<MapHandle | null>(null);
@@ -310,10 +310,10 @@ export default function App() {
     const lq = linkFiles.liquor;
     return {
       brand: b ? { key: b.k, name: brandName(b), now: b.now } : undefined,
-      area: st ? { ref: `st:${st.id}`, name: st.tc ? `${st.en} ${st.tc}` : st.en } : undefined,
-      liquor: lq && lq.ids.has(selected.id) ? dayMonth(lq.generated) : undefined,
+      area: st ? { ref: `st:${st.id}`, name: lang === "zh" ? stationLabel(st.en, st.tc) : st.en } : undefined,
+      liquor: lq && lq.ids.has(selected.id) ? fmt.day(lq.generated) : undefined,
     };
-  }, [selected, brandByKey, linkFiles]);
+  }, [selected, brandByKey, linkFiles, lang]);
 
   // a chain store's card can draw every place of its brand in the same category file
   const [brandShown, setBrandShown] = useState<string | null>(null);
@@ -411,7 +411,7 @@ export default function App() {
     ? {
         id: activeTool.id,
         title: activeTool.title,
-        node: ctx ? <activeTool.Component ctx={ctx} /> : <p className="tool-note">Loading the map…</p>,
+        node: ctx ? <activeTool.Component ctx={ctx} /> : <p className="tool-note">{t("app.loadingMap")}</p>,
       }
     : null;
 
@@ -443,8 +443,8 @@ export default function App() {
   );
 
   const examples = useMemo(
-    () => EXAMPLE_SHOPS.map((e) => ({ label: e.label, unit: all.find((u) => u.en.startsWith(e.start))! })).filter((e) => e.unit),
-    [all],
+    () => EXAMPLE_SHOPS.map((e) => ({ label: t(e.label), unit: all.find((u) => u.en.startsWith(e.start))! })).filter((e) => e.unit),
+    [all, lang],
   );
 
   // what Compare adds for each pinned shopfront: price, MTR, how long shops last nearby, same-cuisine shops around it
@@ -458,17 +458,17 @@ export default function App() {
         const cu = on && u.cu && u.cu !== "unknown" ? u.cu : "";
         const life = grid ? heatAt(grid, u.lon!, u.lat!) : null;
         return [[id, {
-          price: on && u.pr >= 0 ? meta?.price_bands[u.pr] ?? null : null,
+          price: on && u.pr >= 0 && meta?.price_bands[u.pr] ? priceBandLabel(meta.price_bands[u.pr], u.pr) : null,
           listed: on,
           mtr: u.mtr,
           mtrx: u.mtrx,
           life: life?.v ?? null,
-          cuisine: cu ? CUISINE_LABEL[cu] : "",
+          cuisine: cu ? cuisineLabel(cu) : "",
           rivals: now.filter((r) => r.id !== id && (!cu || r.cu === cu) && metres(u.lon!, u.lat!, r.lon!, r.lat!) <= COMPARE_RADIUS).length,
         }]];
       }),
     );
-  }, [pinned, byId, all, grid, meta]);
+  }, [pinned, byId, all, grid, meta, lang]);
 
   // shareable view: read the address once the shops are loaded, then keep it in step
   const hashRead = useRef(false);
@@ -501,7 +501,7 @@ export default function App() {
   if (failed) {
     return (
       <div className="sidebar glass" style={{ padding: 16, bottom: "auto" }}>
-        The map data could not be loaded ({failed}). Run the pipeline, then reload.
+        {t("app.loadFailed", { failed })}
       </div>
     );
   }
@@ -515,10 +515,10 @@ export default function App() {
             <b>Open</b>Where
           </span>
         </h1>
-        <span className="where num">{meta?.district ?? "Hong Kong"} · 2016–2026</span>
+        <span className="where num">{t("app.where")}</span>
       </div>
       <Search
-        district={meta?.district ?? "Hong Kong"}
+        district={meta?.district ?? t("common.hongKong")}
         onActive={setSearching}
         onFocusField={() => narrowRef.current && setDetent("full")}
         onPick={(r) => {
@@ -534,7 +534,7 @@ export default function App() {
     <Home
       meta={meta}
       examples={examples}
-      brandExample={{ label: EXAMPLE_BRAND.label, open: () => openTool("brands", { brand: EXAMPLE_BRAND.key }) }}
+      brandExample={{ label: t(EXAMPLE_BRAND.label), open: () => openTool("brands", { brand: EXAMPLE_BRAND.key }) }}
       restaurantsNow={restaurantsNow}
       onExample={(u) => {
         open(u);
@@ -623,7 +623,7 @@ export default function App() {
         {pinned.length > 0 && !compareOpen && (
           <button className="iconbtn glass comparebtn" onClick={() => setCompareOpen(true)}>
             <Icon name="compare" />
-            <span className="lbl">Compare</span> <span className="count num">{pinned.length}</span>
+            <span className="lbl">{t("app.compare")}</span> <span className="count num">{pinned.length}</span>
           </button>
         )}
       </div>
@@ -640,7 +640,7 @@ export default function App() {
         />
       )}
 
-      <DetailShell open={panelOpen} narrow={narrow} label={place ? "Place" : "Shopfront"} onClose={closeDetail}>
+      <DetailShell open={panelOpen} narrow={narrow} label={place ? t("app.place") : t("app.shopfront")} onClose={closeDetail}>
         {place ? (
           <PlaceCard
             place={place.props}
@@ -701,9 +701,9 @@ export default function App() {
       {placeHover && !narrow && (
         <div className="tooltip glass" style={{ left: placeHover.x, top: placeHover.y }}>
           <div>
-            <b>{placeHover.place.tc || placeHover.place.en || placeHover.place.b || kindLabel(categoryOf(placeHover.place), placeHover.place.k)}</b>
+            <b>{namePair(placeHover.place)[0] || placeHover.place.b || kindLabel(categoryOf(placeHover.place), placeHover.place.k)}</b>
             <div className="muted">
-              {placeHover.place.tc && placeHover.place.en ? `${placeHover.place.en} · ` : ""}
+              {namePair(placeHover.place)[1] && (placeHover.place.tc || placeHover.place.en) ? `${namePair(placeHover.place)[1]} · ` : ""}
               {kindLabel(categoryOf(placeHover.place), placeHover.place.k)}
             </div>
           </div>
@@ -727,6 +727,7 @@ function Tooltip({
   year: number;
   priceBands: string[];
 }) {
+  const t = useT();
   const p = hover.props;
   if (p) {
     const n = Number(p.c[year - YEARS[0]]);
@@ -734,10 +735,10 @@ function Tooltip({
       <div className="tooltip glass" style={{ left: hover.x, top: hover.y }}>
         <PinMark n={n} size={22} hollow={p.l[year - YEARS[0]] === "2"} />
         <div>
-          <b>{p.s || "Sign not recorded"}</b>
+          <b>{p.s || t("app.signNotRecorded")}</b>
           <div className="muted num">
-            {n === 1 ? "1 store change" : `${n} store changes`} {year < LAST ? `by end of ${year}` : "since 2016"}
-            {p.l[p.l.length - 1] === "1" && priceBands[p.pr] ? ` · ${priceBands[p.pr]}` : ""}
+            {year < LAST ? t("app.changesByYear", { n, year: String(year) }) : t("app.changesSince", { n })}
+            {p.l[p.l.length - 1] === "1" && priceBands[p.pr] ? ` · ${priceBandLabel(priceBands[p.pr], p.pr)}` : ""}
           </div>
         </div>
       </div>
@@ -749,10 +750,9 @@ function Tooltip({
     return (
       <div className="tooltip glass num" style={{ left: hover.x, top: hover.y }}>
         <div>
-          <b>{Math.round((1 - h.v) * 100)}% of new shops here are no longer listed within 3 years</b>
+          <b>{t("app.heatShare", { p: `${Math.round((1 - h.v) * 100)}%` })}</b>
           <div className="muted">
-            {h.median != null ? `Half are gone within ${h.median.toFixed(1)} years` : "More than half are still listed"} · based on about{" "}
-            {h.n} shops
+            {h.median != null ? t("app.heatHalf", { y: h.median.toFixed(1) }) : t("app.heatHalfStill")} · {t("app.heatBasis", { n: h.n })}
           </div>
         </div>
       </div>
