@@ -75,6 +75,10 @@ const KIND_PATH: Record<string, Record<string, string>> = {
     fresh_provision: "M4.5 15.5c0-6.5 4.5-11 11-11 0 6.5-4.5 11-11 11zM4.5 15.5l6.5-6.5",
     food_factory: "M3.8 7.6h12.4l-1.6 8.9H5.4zM3.8 7.6l2.1-3.1h8.2l2.1 3.1M10 4.5v3.1",
     canteen: "M6.5 3.5v13M4.5 3.5v4a2 2 0 0 0 4 0v-4M13.5 16.5v-13c2 1 2.6 3.6 2.6 6.6h-2.6",
+    herbal_tea: "M4.5 9.5h11a5.5 5.5 0 0 1-11 0zM5.5 7.5h9M10 5v2.5M6.5 16.5h7",
+    drinks: "M6 7h8l-1.1 9.5H7.1zM10 7l1.8-4h2.2",
+    cut_fruit: "M3.5 8.5h13a6.5 6.5 0 0 1-13 0zM7.5 11h.01M10 12.5h.01M12.5 11h.01",
+    seafood: "M2.5 10c2.6-3.6 7.6-4.6 11.2 0-3.6 4.6-8.6 3.6-11.2 0zM13.7 10l3.8-3.2v6.4zM6.3 9.4h.01",
   },
 };
 /** the glyph for a kind within a category, when that category draws kinds apart */

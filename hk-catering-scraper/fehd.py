@@ -4,6 +4,7 @@
     python fehd.py history --start 2016-01-01     # archived monthly lists since then
     python fehd.py spans                          # out/fehd_spans.csv from every list on disk
     python fehd.py positions                      # give the licences a map position
+    python fehd.py permits                        # give the permits a map position (after positions)
 
 Four public lists are read, each in English and Chinese:
   restaurant   general, light refreshment and marine restaurant licences
@@ -25,12 +26,21 @@ it in data/positions.json and writes both CSVs again with `lat`, `lon` and `plac
 licence at the same written address. Positions are kept from run to run, so a licence that
 later lapses keeps the one it had. Permits have no published position.
 
+`permits` places the permits the department does not: by matching the written address to a
+licence or a mapped shop already placed (`address_match` when the building and the shop
+number agree, `building_match` when only the building does), then by the government Address
+Lookup Service (`als`), keeping a lookup only when the building or street number it returns
+is the one written and the point lies in the permit's district. Lookups are cached in
+data/als_cache.json, so a rerun asks nothing again.
+
 Standard library only; Python 3.9 or newer.
 """
 import argparse
 import csv
 import gzip
 import json
+import math
+import os
 import random
 import re
 import sys
@@ -50,6 +60,14 @@ OUT = ROOT / "out"
 ARCHIVE = "https://api.data.gov.hk/v1/historical-archive"
 POINTS = "https://portal.csdi.gov.hk/csdi-webpage/file-api"
 POSITIONS = ROOT / "data" / "positions.json"
+ALS_CACHE = ROOT / "data" / "als_cache.json"
+PERMIT_LOG = ROOT / "data" / "permit_positions.json"
+ALS = "https://www.als.gov.hk/lookup"
+ALS_MIN_SCORE = 60       # below this the service is guessing; above it the street or building must still agree
+ALS_MIN_SCORE_NAME = 70  # when only a building or estate name agrees
+SITE_DATA = ROOT.parent / "web" / "public" / "data"
+sys.path.insert(0, str(ROOT.parent / "pipeline"))
+import hkaddress  # noqa: E402  (shared with pipeline/places.py)
 HOST = "www.fehd.gov.hk"
 TEXT = "licensing/license/text"
 SOURCES = {
@@ -149,10 +167,13 @@ def place(rows):
     at_address = {}
     for r in rows:
         r["at"] = positions.get(r["source"], {}).get(r["licence_no"])
-        if r["at"] and r["address_tc"]:
+        if r["at"] and len(r["at"]) == 2 and r["address_tc"]:
             at_address.setdefault(written(r), r["at"])
     for r in rows:
         at = r.pop("at")
+        if at and len(at) > 2:       # a permit placed by `permits`: [lat, lon, method]
+            r["lat"], r["lon"], r["placed_by"] = at[0], at[1], at[2]
+            continue
         by = "licence" if at else "address" if written(r) in at_address else ""
         r["lat"], r["lon"] = at or at_address.get(written(r), ("", ""))
         r["placed_by"] = by
@@ -317,10 +338,271 @@ def cmd_positions(args):
                   f"{how['']} without a position")
 
 
+# --------------------------------------------------------------------------- permits
+
+def metres(lat1, lon1, lat2, lon2):
+    dy = (lat2 - lat1) * 111320.0
+    dx = (lon2 - lon1) * 111320.0 * math.cos(math.radians((lat1 + lat2) / 2))
+    return math.hypot(dx, dy)
+
+
+def name_key(*names):
+    out = set()
+    for n in names:
+        k = re.sub(r"[^0-9A-Z㐀-鿿]", "", re.sub(r"\b(COMPANY|CO|LIMITED|LTD)\b", "", (n or "").upper()))
+        if k and k not in ("NORECORD", "NORECORDFOUND", "沒有記錄", "沒有紀錄", "没有紀錄", "NOTPROVIDED"):
+            out.add(k)
+    return out
+
+
+class Districts:
+    """Where each FEHD district's placed licences are, to tell a point in the wrong district."""
+    CELL = 0.005
+
+    def __init__(self, rows):
+        self.cells = {}
+        for r in rows:
+            if r["placed_by"] == "licence" and r["district"]:
+                c = (int(float(r["lat"]) / self.CELL), int(float(r["lon"]) / self.CELL))
+                self.cells.setdefault(r["district"], set()).add(c)
+
+    def near(self, district, lat, lon, reach=3):
+        """True when a licence of `district` is within about `reach` cells (500 m each)."""
+        cells = self.cells.get(district)
+        if not cells:
+            return True
+        gy, gx = int(lat / self.CELL), int(lon / self.CELL)
+        return any((gy + dy, gx + dx) in cells for dy in range(-reach, reach + 1) for dx in range(-reach, reach + 1))
+
+
+def reference_points(rows):
+    """Placed things whose written address a permit can be matched to: FEHD licences with a
+    published position, restaurant shopfronts (units.geojson) and the convenience stores,
+    supermarkets and pharmacies of the map's place layers (government registers, not FEHD)."""
+    refs = []
+    for r in rows:
+        if r["placed_by"] == "licence":
+            refs.append({"lat": float(r["lat"]), "lon": float(r["lon"]), "en": r["address_en"], "tc": r["address_tc"],
+                         "names": name_key(r["name_en"], r["name_tc"]), "from": r["source"]})
+    units = SITE_DATA / "units.geojson"
+    if units.exists():
+        for f in json.loads(units.read_text())["features"]:
+            p = f["properties"]
+            lon, lat = f["geometry"]["coordinates"][:2]
+            refs.append({"lat": lat, "lon": lon, "en": p.get("en", ""), "tc": p.get("tc", ""),
+                         "names": name_key(*(p.get("s") or "").split(" · ")), "from": "unit"})
+    for cat in ("convenience", "supermarket", "pharmacy"):
+        path = SITE_DATA / "places" / f"{cat}.geojson"
+        if not path.exists():
+            continue
+        for f in json.loads(path.read_text())["features"]:
+            p = f["properties"]
+            if p.get("src") == "fehd" or not p.get("a"):
+                continue
+            lon, lat = f["geometry"]["coordinates"][:2]
+            refs.append({"lat": lat, "lon": lon, "en": p["a"], "tc": "", "from": cat,
+                         "names": name_key(p.get("en"), p.get("tc"), p.get("b"))})
+    for ref in refs:
+        ref["parsed"] = hkaddress.parse(ref["en"], ref["tc"])
+    return refs
+
+
+def match_address(r, parsed, refs, by_key, districts, spread=150):
+    """(lat, lon, method, ref) for a permit whose building is already on the map, else None."""
+    cands = {i for k in parsed["keys"] for i in by_key.get(k, ())}
+    cands = [refs[i] for i in sorted(cands)
+             if districts.near(r["district"], refs[i]["lat"], refs[i]["lon"])]
+    if not cands:
+        return None
+    names = name_key(r["name_en"], r["name_tc"])
+    rel = [(hkaddress.relation(parsed, c["parsed"]), c) for c in cands]
+    premises = [c for how, c in rel if how == "premises"]
+    pool = premises or [c for how, c in rel if how == "building"]
+    if not pool:
+        return None
+    pool.sort(key=lambda c: (not (names & c["names"]), c["from"] not in ("restaurant", "food", "liquor")))
+    best = pool[0]
+    if any(metres(best["lat"], best["lon"], c["lat"], c["lon"]) > spread for c in pool):
+        return None   # the key names buildings far apart: not one building
+    return best["lat"], best["lon"], "address_match" if premises else "building_match", best
+
+
+def als_lookup(q, cache, state):
+    if q in cache:
+        return cache[q]
+    url = f"{ALS}?{urllib.parse.urlencode({'q': q, 'n': 1})}"
+    for attempt in range(5):
+        try:
+            req = urllib.request.Request(url, headers={"Accept": "application/json",
+                                                       "User-Agent": "hk-catering-scraper/0.1"})
+            with urllib.request.urlopen(req, timeout=60) as resp:
+                body = json.loads(resp.read())
+            break
+        except urllib.error.HTTPError as e:
+            if e.code in (429,) or e.code >= 500:
+                time.sleep(2 ** attempt * 2)
+                continue
+            body = {"error": e.code}
+            break
+        except (OSError, ValueError) as e:  # URLError, socket timeouts, resets, bad JSON
+            state["fails"] += 1
+            if state["fails"] >= 10:
+                raise SystemExit(f"Address Lookup Service unreachable ({e}); stopped, answers so far are cached")
+            time.sleep(2 ** attempt * 2)
+    else:
+        raise SystemExit("Address Lookup Service keeps failing; stopped, answers so far are cached")
+    state["fails"] = 0
+    cache[q] = body
+    state["asked"] += 1
+    if state["asked"] % 25 == 0:
+        save_json(ALS_CACHE, cache)
+    time.sleep(0.4)
+    return body
+
+
+def als_check(body, parsed, tc, en=""):
+    """The answer's point, score, address and how it agrees with the written address
+    (street and number, village and number, or building or estate name; [] when it does
+    not), or None when there is no answer."""
+    sugg = (body or {}).get("SuggestedAddress") or []
+    if not sugg:
+        return None
+    s = sugg[0]
+    score = float(s.get("ValidationInformation", {}).get("Score", 0))
+    pa = s.get("Address", {}).get("PremisesAddress", {})
+    geo = pa.get("GeospatialInformation") or {}
+    if isinstance(geo, list):
+        geo = geo[0] if geo else {}
+    try:
+        lat, lon = float(geo["Latitude"]), float(geo["Longitude"])
+    except (KeyError, TypeError, ValueError):
+        return None
+    eng, chi = pa.get("EngPremisesAddress") or {}, pa.get("ChiPremisesAddress") or {}
+    agree = []
+    es, cs = eng.get("EngStreet") or {}, chi.get("ChiStreet") or {}
+
+    def nums(st):
+        a, b = st.get("BuildingNoFrom", ""), st.get("BuildingNoTo", "")
+        return hkaddress._expand(f"{a}-{b}" if b else a) if a else set()
+
+    def base(n):
+        return re.sub(r"\D+$", "", n)
+    # house numbers compared without a trailing letter: the service often has "30" for "30B"
+    written = {(k.rsplit(":", 1)[0], base(k.rsplit(":", 1)[1])) for k in parsed["keys"] if k[:2] in ("s:", "t:")}
+    if es.get("StreetName"):
+        street = "s:" + hkaddress._norm(es["StreetName"])
+        if any((street, base(n)) in written for n in nums(es)):
+            agree.append("street")
+    if cs.get("StreetName"):
+        if any(("t:" + cs["StreetName"][-3:], base(n)) in written for n in nums(cs)):
+            agree.append("street_tc")
+    # villages and other places the service files as streets ("257 TIN SAM TSUEN" for
+    # "新界沙田大圍田心村257號"): the returned number written right next to the returned name
+    tcs = re.sub(r"\s+", "", tc or "")
+    norm_en = hkaddress._norm(en)
+    if "street" not in agree and "street_tc" not in agree:
+        for st, text, pat in ((es, norm_en, r"(?<![A-Z0-9])(?:NO )?{n}[A-Z]?,? {name}\b"),
+                              (cs, tcs, r"{name}第?{n}[A-Z]?號")):
+            name, n = st.get("StreetName", ""), base(st.get("BuildingNoFrom", ""))
+            if len(name) >= 2 and n and re.search(pat.format(n=n, name=re.escape(hkaddress._norm(name) if st is es else name)), text):
+                agree.append("number_by_name")
+                break
+    for nm in (eng.get("BuildingName"), (eng.get("EngEstate") or {}).get("EstateName")):
+        k = re.sub(r"[^A-Z0-9]", "", hkaddress._norm(nm or ""))
+        if len(k) >= 8 and ("n:" + k) in parsed["keys"]:
+            agree.append("name")
+    for nm in (chi.get("BuildingName"), (chi.get("ChiEstate") or {}).get("EstateName")):
+        if nm and len(nm) >= 3 and nm in tcs:
+            agree.append("name_tc")
+    returned = " ".join(x for x in (eng.get("BuildingName", ""), (eng.get("EngEstate") or {}).get("EstateName", ""),
+                                    es.get("BuildingNoFrom", ""), es.get("StreetName", "")) if x)
+    return {"lat": lat, "lon": lon, "score": score, "returned": returned, "agree": agree}
+
+
+def als_accept(res):
+    """A street, village or house number that agrees is enough from ALS_MIN_SCORE; a building or
+    estate name alone (which can be a whole campus or estate) needs ALS_MIN_SCORE_NAME."""
+    if not res["agree"] or res["score"] < ALS_MIN_SCORE:
+        return False
+    if set(res["agree"]) <= {"name", "name_tc"}:
+        return res["score"] >= ALS_MIN_SCORE_NAME
+    return True
+
+
+def save_json(path, obj):
+    tmp = path.with_suffix(".part")
+    tmp.write_text(json.dumps(obj, ensure_ascii=False))
+    os.replace(tmp, path)
+
+
+def cmd_permits(args):
+    path = OUT / "fehd_latest.csv"
+    with open(path, encoding="utf-8-sig", newline="") as f:
+        rows = place(list(csv.DictReader(f)))
+    positions = json.loads(POSITIONS.read_text()) if POSITIONS.exists() else {}
+    districts = Districts(rows)
+    refs = reference_points(rows)
+    by_key = {}
+    for i, ref in enumerate(refs):
+        for k in ref["parsed"]["keys"]:
+            by_key.setdefault(k, []).append(i)
+    cache = json.loads(ALS_CACHE.read_text()) if ALS_CACHE.exists() else {}
+    state = {"asked": 0, "fails": 0}
+    mine = positions.setdefault("permit", {})
+    log, how = {}, Counter()
+    todo = [r for r in rows if r["source"] == "permit" and r["placed_by"] in ("", "address_match", "building_match", "als")]
+    print(f"{len(todo)} permits to place; {len(refs)} placed addresses to match against", flush=True)
+    try:
+        for n, r in enumerate(todo, 1):
+            if n % 250 == 0:
+                print(f"  {n}/{len(todo)}  {dict(how)}  ({state['asked']} lookups asked)", flush=True)
+            lic = r["licence_no"]
+            parsed = hkaddress.parse(r["address_en"], r["address_tc"])
+            m = match_address(r, parsed, refs, by_key, districts)
+            if m:
+                lat, lon, method, ref = m
+                mine[lic] = [lat, lon, method]
+                log[lic] = {"how": method, "ref": ref["en"] or ref["tc"], "from": ref["from"]}
+                how[method] += 1
+                continue
+            got = None
+            for q in (hkaddress.query_text(r["address_en"]), re.sub(r"\s+", "", r["address_tc"])):
+                if not q or args.no_lookup and q not in cache:
+                    continue
+                res = als_check(als_lookup(q, cache, state), parsed, r["address_tc"], r["address_en"])
+                if res and als_accept(res) and districts.near(r["district"], res["lat"], res["lon"]):
+                    got = dict(res, q=q)
+                    break
+                if got is None and res:
+                    log[lic] = {"how": "", "q": q, "score": res["score"], "returned": res["returned"],
+                                "agree": res["agree"]}
+            if got:
+                mine[lic] = [got["lat"], got["lon"], "als"]
+                log[lic] = {"how": "als", "q": got["q"], "score": got["score"], "returned": got["returned"],
+                            "agree": got["agree"]}
+                how["als"] += 1
+            else:
+                mine.pop(lic, None)
+                how[""] += 1
+    finally:
+        save_json(ALS_CACHE, cache)
+        POSITIONS.write_text(json.dumps(positions))
+        save_json(PERMIT_LOG, log)
+    print(f"permits: {dict(how)}; {state['asked']} new lookups")
+    with open(path, encoding="utf-8-sig", newline="") as f:
+        rows = place(list(csv.DictReader(f)))
+    write_csv(path, LATEST_COLS, rows)
+    c = Counter(r["placed_by"] for r in rows if r["source"] == "permit")
+    print(f"fehd_latest.csv permits by placed_by: {dict(c)}")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("positions").set_defaults(fn=cmd_positions)
+    pp = sub.add_parser("permits")
+    pp.add_argument("--no-lookup", action="store_true", help="use cached lookups only, ask the service nothing")
+    pp.set_defaults(fn=cmd_permits)
     for name, fn in (("latest", cmd_latest), ("history", cmd_history), ("spans", cmd_spans)):
         p = sub.add_parser(name)
         p.add_argument("--source", nargs="+", choices=list(SOURCES), default=list(SOURCES))

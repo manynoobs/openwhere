@@ -12,7 +12,7 @@ It reports what the records show, with the source and date beside every figure. 
 
 **Explore** (the map, from the sidebar's Home)
 - **Restaurants**: every licensed shopfront since 2016 (14,928 listed now) as a pin with one number, its **store changes since 2016**. Green means the same sign the whole time, rising through lime, yellow and orange to red at four or more. A white pin has no licence listed now.
-- **Places**, switched on by chip, each with its count: Food shops (13,934: bakeries, siu mei, fresh provisions, frozen confections, takeaway food factories, canteens), Convenience stores (1,834), Supermarkets (1,013), Pharmacies and health and beauty (2,773), and behind "More": hair and beauty, gyms, hotels and guesthouses, schools, malls, markets, entertainment, transport. At street zoom each food shop kind has its own glyph. A place's card gives its names, kind, brand (with how many of that brand are on the map, and a button to show them all), address and source.
+- **Places**, switched on by chip, each with its count: Food shops (16,312: bakeries, siu mei, fresh provisions, frozen confections, takeaway food factories, canteens, herbal tea shops, drinks and juice, cut fruit, sushi and seafood), Convenience stores (1,835), Supermarkets (1,106), Pharmacies and health and beauty (2,773), and behind "More": hair and beauty, gyms, hotels and guesthouses, schools, malls, markets, entertainment, transport. At street zoom each food shop kind has its own glyph. A place's card gives its names, kind, brand (with how many of that brand are on the map, and a button to show them all), address and source.
 - **Shop lifespan** colours the streets by the share of new shops no longer listed three years after they were first listed. Paler colour means fewer shops to go on.
 - **Open a shop** by clicking a pin or searching in English or Chinese (`砵蘭街100`, `Hau Fook`, a shop name). The card leads with what a future occupier needs: the shop listed now with cuisine and price per person, the brand it belongs to (one tap opens Brands), store changes, how long the current shop has been there, the nearest MTR exit, its station area (one tap opens Areas), the licences on record (full kitchen or light refreshment, and a liquor licence where one is listed), rent medians nearby, every past shop at the address and the licence records behind it.
 - **Filter** by cuisine, price, floor, licence type, outside seating or store changes; **play** 2016 to 2026 on the year bar; **pin** up to three shops to compare their histories on one time axis.
@@ -127,7 +127,7 @@ OpenRice's terms restrict copying, so the raw listings stay out of this reposito
 ### Places
 
 `pipeline/places.py` builds one file per category from the team's collectors' output (nothing is downloaded at build time):
-- **Food shops**: FEHD food licences and permits (bakeries, siu mei and lo mei, fresh provision shops, frozen confection, food factories, factory canteens), latest list.
+- **Food shops**: FEHD food licences and permits (bakeries, siu mei and lo mei, fresh provision shops, frozen confection, food factories, factory canteens, herbal tea, non-bottled drinks, cut fruit, sushi, oysters and seafood), latest list. The department publishes no position for permits, so `fehd.py permits` gives them one from the written address (matched to a licence or shop already placed, else the government Address Lookup Service when the street or building it returns agrees); 8,151 of 9,167 are placed. A permit at a premises already on the map (a restaurant, food shop, convenience store, supermarket or pharmacy, by name or brand within 40 m or by the same building and shop number) adds no marker, and premises holding only vending-machine permits are left off.
 - **Convenience stores and supermarkets**: the Drug Office register (most chain stores hold a poison licence), FEHD permits, iGeoCom and OpenStreetMap, merged by name and distance.
 - **Pharmacies and health and beauty**: the Drug Office register of medicine sellers, and OpenStreetMap.
 - **Hotels and guesthouses, clubs, karaoke** (Home Affairs Department), **schools** (Education Bureau), **fitness rooms and sports centres** (Leisure and Cultural Services Department), **cinemas** (Culture, Sports and Tourism Bureau), **public markets, hawker pitches and trade licences** (FEHD), **Housing Authority shopping centres**, all through the Common Spatial Data Infrastructure portal; other malls, stations and MTR exits from iGeoCom.
@@ -168,7 +168,7 @@ Only these medians reach the app, never a single lease. **12,256 of the 19,967 s
 | Shopfronts with a rent median nearby | 12,256 of 19,967 (61%) |
 | Restaurant brands (3+ places) | 1,760 |
 | Station areas, districts | 96, 19 |
-| Places | 13,934 food shops, 1,834 convenience stores, 1,013 supermarkets, 2,773 pharmacies and health and beauty, 1,492 hotels and guesthouses, 5,337 schools, 859 malls, 362 markets, 1,002 entertainment, 2,714 transport, 430 hair and beauty, 163 gyms |
+| Places | 16,312 food shops, 1,835 convenience stores, 1,106 supermarkets, 2,773 pharmacies and health and beauty, 1,492 hotels and guesthouses, 5,337 schools, 859 malls, 362 markets, 1,002 entertainment, 2,714 transport, 430 hair and beauty, 163 gyms |
 
 ## Rebuild the data
 

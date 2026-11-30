@@ -31,9 +31,14 @@ python3 fehd.py spans
 python3 fehd.py positions
 ```
 
+```bash
+python3 fehd.py permits
+```
+
 - `latest` downloads today's lists and writes `out/fehd_latest.csv`, one row per licence.
 - `history` downloads past lists from the DATA.GOV.HK historical archive: the first list of each month by default, or `--step weekly` / `--step daily`. Lists already on disk are not downloaded again. The archive goes back to January 2016, and to November 2019 for liquor.
 - `positions` gives the licences a map position. The department publishes one for every restaurant, food and liquor licence in force, as point data on the government's spatial data portal; the command joins them by licence number, keeps them in `data/positions.json` and writes both CSVs again. Three requests. Positions are kept from run to run, so a licence that later lapses keeps the one it had.
+- `permits` gives the permits a position, since the department publishes none. It first matches a permit's written address to something already placed: a licence with its own position, a restaurant shopfront in `web/public/data/units.geojson`, or a convenience store, supermarket or pharmacy from the map's place layers (`address_match` when the building and the shop number agree, `building_match` when only the building does). The rest are looked up one at a time in the government Address Lookup Service (www.als.gov.hk, no key), English address first and Chinese second, and a lookup is kept (`als`) only when the street, village or building it returns is the one written, its score is at least 60 (70 when only a building or estate name agrees) and the point lies among the licences of the permit's district. Answers are cached in `data/als_cache.json`, so a rerun asks nothing again (`--no-lookup` uses the cache only); what each permit matched is in `data/permit_positions.json`. Run it after `positions`.
 - `spans` reads every list on disk and writes `out/fehd_spans.csv`: one row per licence per unbroken run with the same name, address and type. `first_seen` and `last_seen` are the first and last lists showing it; `gone_by` is the first list without it.
 
 Every command takes `--source` to work on some of the lists, for example `--source food liquor`.
@@ -47,7 +52,7 @@ Run `latest` on a schedule (weekly is enough) and each run adds a dated list tha
 - `info_codes` are FEHD's endorsement marks, such as outside seating; the legend is in each downloaded file.
 - `capacity` is the head-count limit written into a liquor licence. About 750 liquor licences state one.
 - The liquor list gives type and district as text, so its `type_code` and `district_code` are empty.
-- `lat` and `lon` are WGS84. `placed_by` is `licence` when the position is the one the department publishes for that licence, and `address` when it is that of another licence at the same written address. On 24 Nov 2026, 42,699 of the 42,738 restaurant, food and liquor licences in force had a position of their own. The spans file has the same three columns: 111,490 of its 194,807 spans have a position.
+- `lat` and `lon` are WGS84. `placed_by` is `licence` when the position is the one the department publishes for that licence, `address` when it is that of another licence at the same written address, and for permits `address_match`, `building_match` or `als` as set by `permits`. On 24 Nov 2026, 42,699 of the 42,738 restaurant, food and liquor licences in force had a position of their own. The spans file has the same three columns: 111,490 of its 194,807 spans have a position.
 
 ## openrice.py: OpenRice listings
 

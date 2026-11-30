@@ -17,6 +17,9 @@ import os
 import re
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import hkaddress  # noqa: E402
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PLACES_DIR = os.path.join(ROOT, "hk-places-scraper", "out")
 CATERING_DIR = os.path.join(ROOT, "hk-catering-scraper", "out")
@@ -42,7 +45,8 @@ DEDUP_METRES = 40
 
 # --------------------------------------------------------------------------- names
 
-EMPTY_NAMES = {"NORECORD", "NORECORDFOUND", "沒有記錄", "NA", "NIL", "NONE"}
+EMPTY_NAMES = {"NORECORD", "NORECORDFOUND", "沒有記錄", "沒有紀錄", "没有紀錄", "没有记录", "NA", "NIL", "NONE",
+               "NOTPROVIDED"}
 KEEP_UPPER = {
     "MTR", "LR", "HK", "HKSAR", "KLN", "NT", "AEON", "YATA", "DCH", "JHC", "HKBN", "YMCA", "YWCA",
     "ESF", "CCC", "SKH", "HKU", "CUHK", "HKUST", "HKMU", "VTC", "IVE", "HKCC", "SPACE", "TWGHS",
@@ -417,7 +421,7 @@ def merge_loose(kept, radius=150):
     return [k for n, k in enumerate(kept) if n not in gone]
 
 
-SOURCE_RANK = {"igeocom": 0, "drugoffice": 1, "fehd": 2, "osm": 3}
+SOURCE_RANK = {"igeocom": 0, "drugoffice": 1, "fehd": 2, "fehd_permit": 2, "osm": 3}
 
 
 def _rank(k):
@@ -445,6 +449,15 @@ def read_csv(key):
     path = INPUTS[key][0]
     with open(path, encoding="utf-8-sig", newline="") as fh:
         return list(csv.DictReader(fh))
+
+
+def read_units():
+    """Restaurant shopfronts already on the map (web/public/data/units.geojson), or [] when absent."""
+    path = os.path.join(os.path.dirname(UNITS_DIR), "units.geojson")
+    if not os.path.exists(path):
+        return []
+    with open(path, encoding="utf-8") as fh:
+        return json.load(fh)["features"]
 
 
 def check_inputs():
@@ -479,23 +492,47 @@ def keep(rows):
 
 # --------------------------------------------------------------------------- food licences
 
-FOOD_KINDS = [  # (key, label, licence/permit type codes), in order of which names a shop
+FOOD_KINDS = [  # (key, label, licence/permit type codes)
     ("bakery", "Bakery", {"FB"}),
     ("siu_mei", "Siu mei and lo mei", {"FS"}),
     ("fresh_provision", "Fresh provision shop", {"FP"}),
     ("frozen_confection", "Frozen confection", {"FG", "IG"}),
     ("food_factory", "Food factory (takeaway and food production)", {"FF"}),
     ("canteen", "Factory canteen", {"FE"}),
-    ("other", "Cold store, milk and other food permits",
-     {"FC", "FM", "XM", "XC", "XS", "XO", "XF", "XL", "IS", "IB", "IC", "IT", "IP"}),
+    ("herbal_tea", "Chinese herbal tea shop", {"IT"}),
+    ("seafood", "Sushi, sashimi, oysters and seafood", {"XS", "XO", "XF", "IS"}),
+    ("cut_fruit", "Cut fruit", {"XC"}),
+    ("drinks", "Drinks and juice (non-bottled drinks)", {"IB"}),
+    ("vending", "Food vending machine", {"IC"}),
+    ("other", "Cold store, milk and other food permits", {"FC", "FM", "XM", "XL", "IP"}),
 ]
+# A premises takes the first kind its documents give: a licence names the shop before any
+# permit does; among permits-only premises the permit that says most about the shop wins
+# (a herbal tea shop that also sells ice cream is a herbal tea shop).
+LICENCE_ORDER = ["bakery", "siu_mei", "fresh_provision", "frozen_confection", "food_factory", "canteen", "other"]
+PERMIT_ORDER = ["herbal_tea", "seafood", "cut_fruit", "drinks", "frozen_confection", "other", "vending"]
+_KIND_CODES = {k: cs for k, _l, cs in FOOD_KINDS}
+LICENCE_CODES = {"FB", "FS", "FP", "FG", "FF", "FE", "FC", "FM"}
+PERMIT_CODES = set().union(*_KIND_CODES.values()) - LICENCE_CODES
+# Vending-machine permits (about 900, mostly in schools, hospitals and offices, most with no
+# name) are not shopfronts: a premises holding only those is left off the map.
+HIDDEN_KINDS = {"vending"}
 
 
 def food_kind(codes):
-    for key, _label, cs in FOOD_KINDS:
-        if codes & cs:
+    codes = set(codes)
+    if codes & LICENCE_CODES:
+        order, codes = LICENCE_ORDER, codes & LICENCE_CODES
+    else:
+        order = PERMIT_ORDER
+    for key in order:
+        if codes & _KIND_CODES[key]:
             return key
     return "other"
+
+
+def permit_only(p):
+    return bool(p.get("_codes")) and not set(p["_codes"]) & LICENCE_CODES
 
 
 def build_fehd(fehd_rows):
@@ -524,6 +561,8 @@ def build_fehd(fehd_rows):
         if p:
             p["_group"] = group
             p["_codes"] = sorted(codes)
+            p["_permits"] = sum(1 for r in rows if r["source"] == "permit")
+            p["_addr"] = (main["address_en"], main["address_tc"])
             out.append(p)
     return _merge_fehd_near(out, 40)
 
@@ -535,7 +574,6 @@ def _merge_fehd_near(items, radius):
     cell = radius / 111320.0
     grid = collections.defaultdict(list)
     out = []
-    order = {k: n for n, (k, _l, _c) in enumerate(FOOD_KINDS)}
     for it in items:
         key = it["b"] or norm_key(it["en"]) or norm_key(it["tc"])
         if not key:
@@ -554,9 +592,93 @@ def _merge_fehd_near(items, radius):
             grid[(gx, gy)].append(it)
         else:
             found["_codes"] = sorted(set(found["_codes"]) | set(it["_codes"]))
-            if order[it["k"]] < order[found["k"]]:
-                found["k"] = it["k"]
+            found["_permits"] = found.get("_permits", 0) + it.get("_permits", 0)
+            found["k"] = food_kind(found["_codes"])
     return out
+
+
+def ref_points(items, what):
+    """Places a permit can be an add-on to, as comparison points (see absorb_permits)."""
+    out = []
+    for p in items:
+        addr = p.get("_addr") or (p.get("a", ""), "")
+        out.append({"lat": p["lat"], "lon": p["lon"], "b": p.get("b", ""), "what": what, "addr": addr,
+                    "names": {norm_key(p.get("en")), norm_key(p.get("tc")),
+                              norm_key(_strip_branch(p.get("en"))), norm_key(_strip_branch(p.get("tc")))} - {""}})
+    return out
+
+
+def unit_refs(units):
+    """Restaurant shopfronts (units.geojson features) as comparison points."""
+    out = []
+    for f in units:
+        pr = f["properties"]
+        lon, lat = f["geometry"]["coordinates"][:2]
+        names = set()
+        for n in (pr.get("s") or "").split(" · "):
+            names |= {norm_key(n), norm_key(_strip_branch(n))}
+        out.append({"lat": lat, "lon": lon, "b": "", "what": "restaurant", "addr": (pr.get("en", ""), pr.get("tc", "")),
+                    "names": names - {""}})
+    return out
+
+
+# Permits are often held in the name of the company behind a chain rather than the shop's
+# sign: such a permit is an add-on to a branch of any of these brands.
+COMPANY_BRANDS = {
+    "DAIRYFARM": {"7-Eleven", "Wellcome", "Market Place", "Mannings", "3hreeSixty"},
+}
+
+
+def absorb_permits(items, refs, radius=DEDUP_METRES):
+    """Drop permit-only premises that are an add-on to a premises already on the map.
+
+    A shop holding only permits (a frozen confection permit, a milk permit, a sushi
+    permit ...) is the same premises as a restaurant, food shop, convenience store,
+    supermarket or pharmacy within `radius` metres that has the same brand or name, or
+    whose written address names the same building and shop. Such a permit adds no
+    marker. Returns (kept, Counter of absorbed permit rows by what absorbed them)."""
+    cell = radius / 111320.0
+    grid = collections.defaultdict(list)
+    for r in refs:
+        grid[(int(r["lon"] / cell), int(r["lat"] / cell))].append(r)
+    kept, absorbed = [], collections.Counter()
+    for p in items:
+        if not permit_only(p):
+            kept.append(p)
+            continue
+        names = {norm_key(p["en"]), norm_key(p["tc"]), norm_key(_strip_branch(p["en"])),
+                 norm_key(_strip_branch(p["tc"]))} - {""}
+        brands = {p["b"]} - {""}
+        for n in names:
+            brands |= COMPANY_BRANDS.get(n, set())
+        addr = p.get("_addr") or (p.get("a", ""), "")
+        parsed = None
+        hit = None
+        gx, gy = int(p["lon"] / cell), int(p["lat"] / cell)
+        near = sorted(((metres(p["lat"], p["lon"], r["lat"], r["lon"]), n, r)
+                       for dx in (-1, 0, 1) for dy in (-1, 0, 1)
+                       for n, r in enumerate(grid.get((gx + dx, gy + dy), ()))), key=lambda t: (t[0], t[1]))
+        for d, _n, r in near:
+            if d > radius:
+                break
+            if r["b"] in brands or names & r["names"]:
+                hit = r
+                break
+            if any(hkaddress.same_text(a, b) for a, b in zip(addr, r["addr"]) if a and b):
+                hit = r
+                break
+            if parsed is None:
+                parsed = hkaddress.parse(*addr)
+            if "parsed" not in r:
+                r["parsed"] = hkaddress.parse(*r["addr"])
+            if hkaddress.relation(parsed, r["parsed"]) == "premises":
+                hit = r
+                break
+        if hit:
+            absorbed[hit["what"]] += p.get("_permits", 0)
+        else:
+            kept.append(p)
+    return kept, absorbed
 
 
 # --------------------------------------------------------------------------- categories
@@ -570,7 +692,6 @@ def build(data):
     food = [p for p in fehd if p["_group"] not in ("convenience", "supermarket", "snack")]
     rerouted = [p for p in fehd if p["_group"] in ("convenience", "supermarket", "snack")]
     notes["food_shop_rerouted"] = len(rerouted)
-    cats["food_shop"] = food
 
     osm = data["osm"]
     ig = data["igeocom"]
@@ -602,6 +723,9 @@ def build(data):
     conv = []
     conv += [ig_place(r, "convenience", "convenience") for r in ig if r["type"] == "CVS"]
     conv += [dict(p, c="convenience", k="convenience") for p in drug if p["_group"] == "convenience"]
+    # a permit is an add-on to a shop: give permit-only rows their own source key while merging, so
+    # a store's permit can join the place its food licence or register row already made
+    rerouted = [dict(p, src="fehd_permit") if permit_only(p) else p for p in rerouted]
     conv += [dict(p, c="convenience", k="convenience") for p in rerouted if p["_group"] == "convenience"]
     osm_conv = []
     for r in osm:
@@ -647,6 +771,37 @@ def build(data):
         if p and BRAND_GROUP.get(p["b"], "") not in ("convenience", "supermarket", "snack"):
             ph.append(p)
     cats["pharmacy"], notes["dropped_pharmacy"] = register_only(merge_loose(dedupe(ph)), ("drugoffice",))
+
+    # ---- food_shop, second pass: a premises holding only permits that is already on the map as a
+    # restaurant, a licensed food shop, a convenience store, a supermarket or a pharmacy adds no marker
+    refs = unit_refs(data.get("units", []))
+    refs += ref_points([p for p in food if not permit_only(p)], "food_shop")
+    for c in ("convenience", "supermarket", "pharmacy"):
+        refs += ref_points(cats[c], c)
+    food, absorbed = absorb_permits(food, refs)
+    hidden = [p for p in food if p["k"] in HIDDEN_KINDS]
+    cats["food_shop"] = [p for p in food if p["k"] not in HIDDEN_KINDS]
+    permit_rows = sum(p.get("_permits", 0) for p in fehd)
+    with_licence = sum(p.get("_permits", 0) for p in fehd if not permit_only(p))
+    rerouted_po = [p for p in rerouted if permit_only(p)]
+    new_retail = collections.Counter()
+    for c in ("convenience", "supermarket"):
+        for k in cats[c]:
+            if k["_srcs"] == {"fehd_permit"}:
+                new_retail[c] += k.get("_permits", 0)
+    new_food = [p for p in cats["food_shop"] if permit_only(p)]
+    notes["permits"] = {
+        "placed": permit_rows,
+        "with_food_licence": with_licence,
+        "absorbed": dict(absorbed),
+        "retail_brand_absorbed": sum(p.get("_permits", 0) for p in rerouted_po) - sum(new_retail.values()),
+        "retail_brand_new": dict(new_retail),
+        "vending_hidden": sum(p.get("_permits", 0) for p in hidden),
+        "vending_hidden_places": len(hidden),
+        "new_food_markers": len(new_food),
+        "new_food_permits": sum(p.get("_permits", 0) for p in new_food),
+        "new_food_kinds": dict(collections.Counter(p["k"] for p in new_food)),
+    }
 
     # ---- beauty (OSM only)
     bk = {"shop=hairdresser": "hair", "shop=beauty": "beauty_salon", "shop=massage": "massage"}
@@ -696,6 +851,10 @@ def build(data):
         for b, n in infer_brands(cats[c]).items():
             inferred["%s: %s" % (c, b)] = n
     notes["inferred_brands"] = inferred
+    for items in cats.values():
+        for p in items:
+            if p["src"] == "fehd_permit":
+                p["src"] = "fehd"
     return cats, notes
 
 
@@ -1063,6 +1222,7 @@ def write_json(path, obj):
 def main():
     check_inputs()
     data = {k: read_csv(k) for k in INPUTS}
+    data["units"] = read_units()
     cats, notes = build(data)
     dates = source_dates(data)
     os.makedirs(OUT_DIR, exist_ok=True)
@@ -1116,6 +1276,13 @@ def main():
         print("%s: dropped %d places seen only in OSM or a food licence, of chains the registers list: %s"
               % (c, sum(d.values()), ", ".join("%s %d" % kv for kv in d.most_common(8))))
     print("food licences moved to convenience/supermarket: %d" % notes["food_shop_rerouted"])
+    pm = notes["permits"]
+    print("permits with a position: %d; at a premises with a food licence: %d; absorbed by an existing place "
+          "within %d m: %s; branded convenience/supermarket permits merged or dropped: %d, new markers there: %s; "
+          "vending-machine-only premises not shown: %d (%d permits); new food shop markers: %d (%d permits) %s"
+          % (pm["placed"], pm["with_food_licence"], DEDUP_METRES, pm["absorbed"], pm["retail_brand_absorbed"],
+             pm["retail_brand_new"], pm["vending_hidden_places"], pm["vending_hidden"], pm["new_food_markers"],
+             pm["new_food_permits"], pm["new_food_kinds"]))
     hp = notes["hawker_pitches"]
     print("hawker pitches: %d, shown as %d street groups covering %d pitches"
           % (hp["pitches"], hp["groups"], hp["pitches_in_groups"]))

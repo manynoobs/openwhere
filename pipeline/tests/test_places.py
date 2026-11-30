@@ -8,6 +8,10 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import places as P  # noqa: E402
+import hkaddress as H  # noqa: E402
+
+SCRAPER = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
+                       "hk-catering-scraper")
 
 
 def item(src, en="", b="", lat=22.3, lon=114.17, a="", tc=""):
@@ -44,7 +48,7 @@ class CleanName(unittest.TestCase):
         self.assertEqual(P.clean_name("惠康"), "惠康")
 
     def test_placeholders_become_blank(self):
-        for t in ("No Record", "(NO RECORD FOUND)", "(沒有記錄)", "沒有記錄", "N.A.", ""):
+        for t in ("No Record", "(NO RECORD FOUND)", "(沒有記錄)", "沒有記錄", "沒有紀錄", "(Not provided)", "N.A.", ""):
             self.assertEqual(P.clean_name(t), "", t)
 
     def test_split_names(self):
@@ -148,6 +152,174 @@ class Dedupe(unittest.TestCase):
         kept, dropped = P.register_only(P.dedupe(many))
         self.assertEqual(len(kept), 20)
         self.assertEqual(dropped["7-Eleven"], 1)
+
+
+
+def fehd_row(source, code, en, tc, addr_en, addr_tc="", lat="22.3", lon="114.17", lic="1"):
+    return {"source": source, "type_code": code, "licence_no": lic, "name_en": en, "name_tc": tc,
+            "address_en": addr_en, "address_tc": addr_tc, "lat": lat, "lon": lon}
+
+
+class Addresses(unittest.TestCase):
+    def test_same_shop_written_two_ways(self):
+        a = H.parse("PORTION OF SHOP NOS 19 AND 20A (PORTION) 1/F, INDIHOME, 138 YEUNG UK ROAD, TSUEN WAN")
+        b = H.parse("PORTION OF SHOP NOS. 19 & 20A (PORTION A), 1/F, INDIHOME, 138 YEUNG UK RD, TSUEN WAN, NT")
+        self.assertEqual(H.relation(a, b), "premises")
+
+    def test_same_building_other_shop(self):
+        a = H.parse("SHOP 10, G/F, POLLY COURT, 53 BULKELEY STREET, HUNG HOM, KOWLOON")
+        b = H.parse("SHOP NO.2, G/F, POLLY COURT, 53 BULKELEY ST, HUNGHOM, KOWLOON")
+        self.assertEqual(H.relation(a, b), "building")
+
+    def test_other_building(self):
+        a = H.parse("G/F, 286 LAI CHI KOK ROAD, SHAM SHUI PO")
+        b = H.parse("G/F, 290 LAI CHI KOK ROAD, SHAM SHUI PO")
+        self.assertEqual(H.relation(a, b), "")
+
+    def test_number_ranges_and_lists(self):
+        p = H.parse("SHOP NOS. G26-G31 (PORTION) ON GROUND FLOOR, TAI ON BUILDING, NO. 57-87 SHAU KEI WAN ROAD")
+        self.assertIn("s:SHAU KEI WAN ROAD:61", p["keys"])
+        self.assertIn("G28", p["shops"])
+        self.assertEqual(p["floors"], {"GF"})
+        p = H.parse("SHOP NO. 1, G/F, WINDLAND BUILDING, 1A-1F, 1, 3, 13, SHIU CHE KWUN STREET, YUEN LONG")
+        self.assertIn("s:SHIU CHE KWUN STREET:13", p["keys"])
+        self.assertIn("s:SHIU CHE KWUN STREET:1A", p["keys"])
+        self.assertEqual(p["shops"], {"1"})
+        p = H.parse("Shop Nos. A2, A3 & A4, G/F, Yun Kai Building, Nos. 466-472 Nathan Road")
+        self.assertEqual(p["shops"], {"A2", "A3", "A4"})
+
+    def test_chinese_street_number(self):
+        a = H.parse("", "新界元朗鳳翔路 69 號 建輝大廈地下18號舖位")
+        b = H.parse("", "元朗鳳翔路69號地下")
+        self.assertTrue(a["keys"] & b["keys"])
+
+    def test_no_shop_no_floor_detail_is_building_only(self):
+        a = H.parse("G/F, 22 YEE ON STREET, KWUN TONG")
+        b = H.parse("1/F, 22 YEE ON STREET, KWUN TONG")
+        self.assertEqual(H.relation(a, b), "building")
+        self.assertEqual(H.relation(a, H.parse("G/F., 22 YEE ON ST, KWUN TONG, KOWLOON")), "premises")
+
+    def test_query_text_drops_shop_and_floor(self):
+        self.assertEqual(H.query_text("SHOP NO. 18, G/F, KIN FAI BUILDING, 69 FUNG CHEUNG ROAD, YUEN LONG"),
+                         "KIN FAI BUILDING, 69 FUNG CHEUNG ROAD, YUEN LONG")
+
+
+class AddressLookupCheck(unittest.TestCase):
+    """fehd.py keeps an Address Lookup Service answer only when it names the written building or street number."""
+
+    @classmethod
+    def setUpClass(cls):
+        sys.path.insert(0, SCRAPER)
+        import fehd  # noqa: E402
+        cls.fehd = fehd
+
+    @staticmethod
+    def answer(street, no, building="", score=85.0, chi_street="", lat="22.31544", lon="114.22249"):
+        return {"SuggestedAddress": [{"Address": {"PremisesAddress": {
+            "EngPremisesAddress": {"BuildingName": building, "EngStreet": {"StreetName": street, "BuildingNoFrom": no}},
+            "ChiPremisesAddress": {"ChiStreet": {"StreetName": chi_street, "BuildingNoFrom": no}},
+            "GeospatialInformation": {"Latitude": lat, "Longitude": lon}}},
+            "ValidationInformation": {"Score": score}}]}
+
+    def test_agreeing_street_number(self):
+        parsed = H.parse("G/F, 22-26 YEE ON STREET, KWUN TONG, KOWLOON")
+        got = self.fehd.als_check(self.answer("YEE ON STREET", "23"), parsed, "")
+        self.assertEqual(got["agree"], ["street"])
+        self.assertAlmostEqual(got["lat"], 22.31544)
+
+    def test_other_street_is_not_agreement(self):
+        # the service's best guess for a shopping centre it does not know: a village street far away
+        parsed = H.parse("SHOP NO. S101, 1/F, CHUK YUEN SHOPPING CENTRE, CHUK YUEN ESTATE, WONG TAI SIN")
+        got = self.fehd.als_check(self.answer("WONG CHUK YUEN", "101", score=77.0), parsed, "")
+        self.assertEqual(got["agree"], [])
+
+    def test_building_name_agreement(self):
+        parsed = H.parse("SHOP NO. 18, G/F, KIN FAI BUILDING, YUEN LONG")
+        got = self.fehd.als_check(self.answer("FUNG CHEUNG ROAD", "69", building="KIN FAI BUILDING"), parsed, "")
+        self.assertIn("name", got["agree"])
+
+    def test_no_answer(self):
+        self.assertIsNone(self.fehd.als_check({"SuggestedAddress": []}, H.parse("1 X ROAD"), ""))
+
+
+class Permits(unittest.TestCase):
+    def test_permit_kinds(self):
+        self.assertEqual(P.food_kind({"IT", "IG"}), "herbal_tea")
+        self.assertEqual(P.food_kind({"IB"}), "drinks")
+        self.assertEqual(P.food_kind({"XC", "IG"}), "cut_fruit")
+        self.assertEqual(P.food_kind({"XS", "XO"}), "seafood")
+        self.assertEqual(P.food_kind({"IS"}), "seafood")
+        self.assertEqual(P.food_kind({"IG"}), "frozen_confection")
+        self.assertEqual(P.food_kind({"XM"}), "other")
+        self.assertEqual(P.food_kind({"IC"}), "vending")
+        self.assertEqual(P.food_kind({"IC", "XM"}), "other")
+        # a licence names the shop; a permit does not change it
+        self.assertEqual(P.food_kind({"FF", "IG"}), "food_factory")
+        self.assertEqual(P.food_kind({"FB", "IT"}), "bakery")
+
+    def test_kinds_have_labels(self):
+        labels = {k for k, _l in dict((c, ks) for c, _lab, ks in P.CATEGORIES)["food_shop"]}
+        for k in P.LICENCE_ORDER + P.PERMIT_ORDER:
+            self.assertIn(k, labels)
+
+    def test_build_fehd_collapses_permit_into_licence(self):
+        rows = [fehd_row("food", "FB", "TONG SHING BAKERY", "", "G/F, 1 X STREET", lic="a"),
+                fehd_row("permit", "IG", "TONG SHING BAKERY", "", "G/F, 1 X STREET", lic="b"),
+                fehd_row("permit", "IT", "", "海天堂", "SHOP 3, G/F, 9 Y ROAD", lat="22.31", lic="c")]
+        out = P.build_fehd(rows)
+        self.assertEqual(len(out), 2)
+        bakery = [p for p in out if p["k"] == "bakery"][0]
+        self.assertEqual(bakery["_permits"], 1)
+        self.assertFalse(P.permit_only(bakery))
+        tea = [p for p in out if p["k"] == "herbal_tea"][0]
+        self.assertTrue(P.permit_only(tea))
+
+    def permit(self, en="", tc="", addr="SHOP 3, G/F, 9 Y ROAD", lat=22.3, b=""):
+        p = P.place("food_shop", "other", en, tc, lat, 114.17, "fehd", b, addr)
+        p.update(_codes=["XM"], _permits=1, _addr=(addr, ""), _group="")
+        return p
+
+    def test_absorbed_by_restaurant_of_same_name(self):
+        unit = {"type": "Feature", "geometry": {"type": "Point", "coordinates": [114.17, north(22.3, 25)]},
+                "properties": {"en": "SHOP 1, G/F, 9 Y ROAD", "tc": "", "s": "壽司郎 · SUSHIRO"}}
+        kept, absorbed = P.absorb_permits([self.permit("Sushiro")], P.unit_refs([unit]))
+        self.assertEqual(kept, [])
+        self.assertEqual(absorbed["restaurant"], 1)
+
+    def test_absorbed_by_same_premises_without_name(self):
+        store = P.place("convenience", "convenience", "7-Eleven", "", north(22.3, 10), 114.17, "igeocom", "7-Eleven",
+                        "Shop 3, G/F, No. 9 Y Road")
+        kept, absorbed = P.absorb_permits([self.permit("No Record")], P.ref_points([store], "convenience"))
+        self.assertEqual(kept, [])
+        self.assertEqual(absorbed["convenience"], 1)
+
+    def test_company_name_absorbed_by_its_chain(self):
+        store = P.place("supermarket", "supermarket", "Wellcome", "", north(22.3, 30), 114.17, "igeocom", "Wellcome",
+                        "Shop 8, G/F, 20 Z Street")
+        kept, _ = P.absorb_permits([self.permit("The Dairy Farm Company, Limited", addr="Shop 8 (Portion), G/F, 20 Z St")],
+                                   P.ref_points([store], "supermarket"))
+        self.assertEqual(kept, [])
+
+    def test_other_shop_in_same_building_stays(self):
+        store = P.place("convenience", "convenience", "7-Eleven", "", north(22.3, 10), 114.17, "igeocom", "7-Eleven",
+                        "Shop 1, G/F, No. 9 Y Road")
+        kept, absorbed = P.absorb_permits([self.permit("", "好好涼茶")], P.ref_points([store], "convenience"))
+        self.assertEqual(len(kept), 1)
+        self.assertEqual(sum(absorbed.values()), 0)
+
+    def test_same_name_far_away_stays(self):
+        store = P.place("convenience", "convenience", "7-Eleven", "", north(22.3, 80), 114.17, "igeocom", "7-Eleven",
+                        "Shop 3, G/F, No. 9 Y Road")
+        kept, _ = P.absorb_permits([self.permit("7-Eleven", b="7-Eleven")], P.ref_points([store], "convenience"))
+        self.assertEqual(len(kept), 1)
+
+    def test_licensed_shop_never_absorbed(self):
+        shop = self.permit("Sushiro")
+        shop["_codes"] = ["FF", "XS"]
+        unit = {"type": "Feature", "geometry": {"type": "Point", "coordinates": [114.17, 22.3]},
+                "properties": {"en": "", "tc": "", "s": "SUSHIRO"}}
+        kept, _ = P.absorb_permits([shop], P.unit_refs([unit]))
+        self.assertEqual(len(kept), 1)
 
 
 if __name__ == "__main__":

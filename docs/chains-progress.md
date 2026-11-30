@@ -3,7 +3,8 @@
 Updated 2026-11-30. Worktree `/Users/macbook/Desktop/openwhere/app-chains`, branch `chains-product` (from `origin/main` + `origin/hk-catering-scraper`). Nothing pushed. Specs: `docs/chains-spec.md`, `docs/chains-tools.md`.
 
 ## Built and committed
-- Data: `pipeline/derive.py` (1,760 brands, 96 station areas, 19 districts, 24-month feed) and `pipeline/places.py` (12 place categories, about 32,000 places), both with tests.
+- Data: `pipeline/derive.py` (1,760 brands, 96 station areas, 19 districts, 24-month feed) and `pipeline/places.py` (12 place categories, about 34,000 places), both with tests.
+- FEHD permits on the map (2026-11-30): `hk-catering-scraper/fehd.py permits` places 8,151 of 9,167 permits (118 by exact address as before, 3,536 by matching building and shop, 1,660 by building only, 2,837 by the government Address Lookup Service, kept only when the street, village or building agrees, score 60+, 70+ for a name alone, and in the permit's district); 1,016 stay unplaced. `places.py` adds 2,395 food shop markers from them (herbal tea 318, drinks and juice 175, cut fruit 195, sushi/sashimi/oyster/seafood 271, frozen confection 975, milk and other 461) and 131 supermarket/snack markers; 4,210 permits are add-ons to a premises already on the map (food licence, restaurant shopfront, food shop, convenience store, supermarket or pharmacy) and add none. 618 premises holding only vending-machine permits are not shown.
 - Interface: sidebar with Home and tools, Explore layers, light/dark, spring motion, phone bottom sheet.
 - Tools: Site check (my brand, chains nearby, shops and services, rent nearby, print), Brands, Areas, New and gone (CSV), Shortlist (compare 2–5 sites, print, CSV).
 - One shared tool vocabulary (`web/src/tools/common.tsx`, `tools.css`); README, PRODUCT.md, DESIGN.md updated.
