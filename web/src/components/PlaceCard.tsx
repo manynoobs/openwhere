@@ -46,8 +46,10 @@ export function PlaceCard({ place, at, category, dark, units, sameBrand, brandSh
           <div className="who">
             <p className="place-kind">
               <i style={{ background: placeHue(place.c || place.k, dark) }} aria-hidden="true" />
-              {kindLabel(category, place.k)}
-              {category && !categoryName(category).toLowerCase().startsWith(kindLabel(category, place.k).toLowerCase()) && <span> · {categoryName(category)}</span>}
+              <span>
+                {kindLabel(category, place.k)}
+                {category && !categoryName(category).toLowerCase().startsWith(kindLabel(category, place.k).toLowerCase()) && <em> · {categoryName(category)}</em>}
+              </span>
             </p>
             <h2>{title}</h2>
             {second && <p className="cuisine">{second}</p>}
