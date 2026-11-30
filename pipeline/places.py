@@ -1,0 +1,1128 @@
+#!/usr/bin/env python3
+"""Build the map's "places" layers: shops and surroundings other than restaurants.
+
+Reads the scraper outputs already on disk (nothing is downloaded) and writes
+web/public/data/places/<category>.geojson plus places/index.json, as set out in
+docs/chains-spec.md ("places/<category>.geojson").
+
+    python3 pipeline/places.py
+
+Python 3.9 standard library only. Running it twice gives the same files.
+"""
+import collections
+import csv
+import json
+import math
+import os
+import re
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+PLACES_DIR = os.path.join(ROOT, "hk-places-scraper", "out")
+CATERING_DIR = os.path.join(ROOT, "hk-catering-scraper", "out")
+UNITS_DIR = os.path.join(ROOT, "web", "public", "data", "units")
+OUT_DIR = os.path.join(ROOT, "web", "public", "data", "places")
+
+# file -> command that produces it
+INPUTS = {
+    "fehd": (os.path.join(CATERING_DIR, "fehd_latest.csv"),
+             "cd hk-catering-scraper && python3 fehd.py latest && python3 fehd.py positions"),
+    "osm": (os.path.join(PLACES_DIR, "osm_places.csv"), "cd hk-places-scraper && python3 osm.py"),
+    "igeocom": (os.path.join(PLACES_DIR, "igeocom_places.csv"), "cd hk-places-scraper && python3 igeocom.py"),
+    "drugoffice": (os.path.join(PLACES_DIR, "drugoffice.csv"), "cd hk-places-scraper && python3 drugoffice.py"),
+}
+CSDI_LISTS = ["hotels_guesthouses", "schools", "public_markets", "hawker_licences", "cinemas",
+              "karaoke", "clubs", "trade_licences", "fitness_rooms", "sports_centres",
+              "ha_shopping_centres"]
+for _name in CSDI_LISTS:
+    INPUTS["csdi_" + _name] = (os.path.join(PLACES_DIR, "csdi_%s.csv" % _name),
+                               "cd hk-places-scraper && python3 csdi.py %s" % _name)
+
+DEDUP_METRES = 40
+
+# --------------------------------------------------------------------------- names
+
+EMPTY_NAMES = {"NORECORD", "NORECORDFOUND", "沒有記錄", "NA", "NIL", "NONE"}
+KEEP_UPPER = {
+    "MTR", "LR", "HK", "HKSAR", "KLN", "NT", "AEON", "YATA", "DCH", "JHC", "HKBN", "YMCA", "YWCA",
+    "ESF", "CCC", "SKH", "HKU", "CUHK", "HKUST", "HKMU", "VTC", "IVE", "HKCC", "SPACE", "TWGHS",
+    "II", "III", "IV", "VI", "VII", "VIII", "IX", "XI", "XII", "UK", "USA", "PLK", "BOCHK", "HSBC",
+    "IFC", "APM", "MCP", "KCR", "KMB", "CLP", "PCCW", "SOGO", "IKEA", "UNY", "DFS", "TST", "LCSD",
+    "FEHD", "HA", "BBI", "QB", "PTI", "G/F", "M/F", "LG/F", "UG/F", "R/F", "B/F", "1/F", "UR/F",
+}
+SMALL_WORDS = {"of", "and", "the", "at", "by", "for", "in", "on", "to", "de", "du", "la"}
+# Brand spellings that a plain title-casing would break.
+SPELLINGS = [
+    (re.compile(r"\b7\s*-\s*eleven\b|\b7-11\b(?!\d)", re.I), "7-Eleven"),
+    (re.compile(r"\bpark\s*'?\s*n\s*'?\s*shop\b", re.I), "PARKnSHOP"),
+    (re.compile(r"\baeon\b", re.I), "AEON"),
+    (re.compile(r"\byata\b", re.I), "YATA"),
+    (re.compile(r"\bmtr\b", re.I), "MTR"),
+    (re.compile(r"\bcity\s*'\s*super\b", re.I), "City'super"),
+    (re.compile(r"\b3hree\s*sixty\b", re.I), "3hreeSixty"),
+    (re.compile(r"\bcircle k\b", re.I), "Circle K"),
+    (re.compile(r"\bsa sa\b", re.I), "Sa Sa"),
+    (re.compile(r"\bmcdonald'?s\b", re.I), "McDonald's"),
+]
+CJK = re.compile(r"[㐀-鿿豈-﫿]")
+LATIN = re.compile(r"[A-Za-z]")
+
+
+def _title_word(word, first):
+    """Title-case one shouting word, keeping acronyms and tokens with digits."""
+    core = word.strip("()[],.;:\"")
+    if not core:
+        return word
+    if core.upper() in KEEP_UPPER or re.search(r"\d", core) or "/" in core:
+        return word
+    lower = word.lower()
+    if not first and core.lower() in SMALL_WORDS:
+        return lower
+    out = []
+    cap_next = True
+    for ch in lower:
+        if ch.isalpha():
+            out.append(ch.upper() if cap_next else ch)
+            cap_next = False
+        else:
+            out.append(ch)
+            # capitalise after hyphen, slash, bracket or full stop (initials), not after apostrophe
+            cap_next = ch in "-(/.[&"
+    return "".join(out)
+
+
+def is_shouting(text):
+    letters = [c for c in text if c.isascii() and c.isalpha()]
+    return len(letters) >= 2 and not any(c.islower() for c in letters)
+
+
+def clean_name(text):
+    """Tidy a name or address for display: blank placeholders, title-case ALL CAPS, fix brands."""
+    if not text:
+        return ""
+    text = re.sub(r"\s+", " ", text.replace("　", " ")).strip(" ,;")
+    if re.sub(r"[\W_]", "", text).upper() in EMPTY_NAMES:
+        return ""
+    if text.upper() in ("N.A.", "N.A", "N/A", "-"):
+        return ""
+    if is_shouting(text):
+        words = text.split(" ")
+        text = " ".join(_title_word(w, i == 0) for i, w in enumerate(words))
+    for pattern, spelling in SPELLINGS:
+        text = pattern.sub(spelling, text)
+    return text
+
+
+def norm_key(text):
+    """Key for comparing names: upper case, no brackets, punctuation, spaces or company words."""
+    if not text:
+        return ""
+    t = text.upper()
+    t = re.sub(r"[\(（﹝\[].*?[\)）﹞\]]", " ", t)
+    t = re.sub(r"\b(COMPANY|CO|LIMITED|LTD|INC|CORPORATION|THE)\b\.?", " ", t)
+    t = re.sub(r"[^0-9A-Z㐀-鿿]", "", t)
+    return "" if t in EMPTY_NAMES else t
+
+
+def split_names(en, tc):
+    """Put a Chinese-only English field into tc and drop a tc that only repeats en."""
+    en, tc = clean_name(en), clean_name(tc)
+    if en and CJK.search(en) and not LATIN.search(en):
+        if not tc:
+            tc = en
+        if norm_key(en) == norm_key(tc):
+            en = ""
+    if tc and not CJK.search(tc):
+        if not en:
+            en = tc
+        if norm_key(en) == norm_key(tc):
+            tc = ""
+    return en, tc
+
+
+# --------------------------------------------------------------------------- brands
+
+# (display name, group, patterns). Group says where a branch belongs when it turns up
+# in a mixed list such as the Drug Office register or FEHD food licences. Order matters:
+# a more specific banner comes before the chain whose name it contains.
+BRANDS = [
+    # convenience
+    ("7-Eleven", "convenience", [r"\b7\s*[-.]?\s*eleven\b", r"\bseven\s*-?\s*eleven\b", r"(?<!\d)7\s*-\s*11(?!\d)",
+                                 r"七\s*[.．]?\s*十\s*[.．]?\s*一"]),
+    ("Circle K", "convenience", [r"\bcircle\s*k\b", r"ok\s*便利店"]),
+    ("VanGO", "convenience", [r"\bvango\b"]),
+    ("Shell Select", "convenience", [r"\bshell select\b"]),
+    ("Tiger Mart", "convenience", [r"\btiger\s*mart\b"]),
+    ("Star Mart", "convenience", [r"\bstar\s*mart\b"]),
+    # supermarkets and grocery chains
+    ("Fusion", "supermarket", [r"^fusion\b", r"\bfusion by park"]),
+    ("Taste", "supermarket", [r"^taste\b(?!\s+(of|from)\b)"]),
+    ("International", "supermarket", [r"^international by park", r"^international$"]),
+    ("Great Food Hall", "supermarket", [r"\bgreat food hall\b"]),
+    ("PARKnSHOP", "supermarket", [r"\bpark\s*'?\s*n\s*'?\s*shop\b", r"百佳"]),
+    ("Wellcome", "supermarket", [r"\bwellcome\b", r"惠康"]),
+    ("Living Plaza by AEON", "variety", [r"\bliving plaza\b"]),
+    ("Mono Mono", "variety", [r"\bmono mono\b"]),
+    ("AEON", "supermarket", [r"\baeon\b", r"永旺"]),
+    ("YATA", "supermarket", [r"\byata\b", r"一田"]),
+    ("DCH Food Mart", "supermarket", [r"\bdch food\b", r"大昌食品"]),
+    ("Kai Bo", "supermarket", [r"\bkai bo\b", r"佳寶食品", r"佳宝食品"]),
+    ("U Select", "supermarket", [r"\bu\s*select\b", r"U購"]),
+    ("Market Place", "supermarket", [r"\bmarket place\b", r"\bjasons\b"]),
+    ("City'super", "supermarket", [r"\bcity\s*'?\s*super\b"]),
+    ("3hreeSixty", "supermarket", [r"\b3hree\s*sixty\b"]),
+    ("Marks & Spencer", "supermarket", [r"\bmarks\s*(&|and)\s*spencer\b"]),
+    ("Don Don Donki", "supermarket", [r"\bdon\s*don\s*donki\b", r"驚安"]),
+    ("Vanguard", "supermarket", [r"\bvanguard\b", r"華潤萬家"]),
+    ("DS Groceries", "supermarket", [r"\bds groceries\b", r"大生生活超市"]),
+    ("759 Store", "snack", [r"(?<![\d.])759(?!\d)", r"阿信屋"]),
+    ("Best Mart 360", "snack", [r"\bbest\s*mart\s*360", r"優品\s*360"]),
+    ("Okashi Land", "snack", [r"\bokashi land\b", r"零食物語"]),
+    # health and beauty
+    ("Mannings", "pharmacy", [r"\bmannings?\b", r"萬寧"]),
+    ("Watsons", "pharmacy", [r"\bwatson'?s\b(?!\s*water)", r"屈臣氏"]),
+    ("Sa Sa", "pharmacy", [r"\bsa\s*sa\b", r"莎莎"]),
+    ("Bonjour", "pharmacy", [r"\bbonjour\b", r"卓悅"]),
+    ("Colourmix", "pharmacy", [r"\bcolou?rmix\b", r"卡萊美"]),
+    ("Lung Fung", "pharmacy", [r"\blung fung\b", r"龍豐"]),
+    ("Beijing Tong Ren Tang", "pharmacy", [r"\btong ren tang\b", r"同仁堂"]),
+    ("Matsumoto Kiyoshi", "pharmacy", [r"\bmatsukiyo\b", r"\bmatsumoto kiyoshi\b", r"松本清"]),
+    ("Eu Yan Sang", "pharmacy", [r"\beu yan sang\b", r"余仁生"]),
+    ("Wai Yuen Tong", "pharmacy", [r"\bwai yuen tong\b", r"位元堂"]),
+    ("Choi Fung Hong", "pharmacy", [r"\bchoi fung\b", r"彩豐行"]),
+    ("The Body Shop", "pharmacy", [r"\bbody shop\b"]),
+    ("Yue Hwa", "variety", [r"\byue hwa\b", r"裕華國貨"]),
+    ("Japan Home Centre", "variety", [r"\bjhc\b", r"\bjapan home cent", r"真好城"]),
+    ("Daiso", "variety", [r"\bdaiso\b"]),
+    ("Log-On", "variety", [r"\blog-on\b"]),
+    ("Citistore", "variety", [r"\bcitistore\b", r"千色"]),
+    # gyms
+    ("24/7 Fitness", "gym", [r"\b24/7 fitness\b"]),
+    ("Pure Fitness", "gym", [r"\bpure fitness\b"]),
+    ("Anytime Fitness", "gym", [r"\banytime fitness\b"]),
+    ("Snap Fitness", "gym", [r"\bsnap fitness\b"]),
+    ("Fitness First", "gym", [r"\bfitness first\b"]),
+    ("Physical", "gym", [r"^physical\b"]),
+    # food shops
+    ("Saint Honore", "food", [r"\bsaint honou?re\b", r"聖安娜"]),
+    ("Maxim's Cakes", "food", [r"\bmaxim'?s cakes?\b", r"美心西餅"]),
+    ("Hung Fook Tong", "food", [r"\bhung fook tong\b", r"鴻福堂"]),
+    ("Kee Wah", "food", [r"\bkee wah\b", r"奇華"]),
+    ("Arome", "food", [r"\barome\b", r"東海堂"]),
+    ("Hana-Musubi", "food", [r"\bhana-?musubi\b", r"華御結"]),
+    ("Sushi Take-Out", "food", [r"\bsushi take-?out\b", r"爭鮮外帶"]),
+    ("Tong Kee Bao Dim", "food", [r"\btong kee bao\b", r"唐記包點"]),
+    ("A-1 Bakery", "food", [r"\ba-?1 bakery\b"]),
+    ("Chateraise", "food", [r"\bch[aâ]teraise\b"]),
+    ("Mammy Pancake", "food", [r"\bmammy pancake\b", r"媽咪雞蛋仔"]),
+    ("Ten Ren's Tea", "food", [r"\bten ren\b", r"天仁茗茶"]),
+    ("Godiva", "food", [r"\bgodiva\b"]),
+]
+_BRAND_RES = [(name, group, [re.compile(p, re.I) for p in pats]) for name, group, pats in BRANDS]
+BRAND_GROUP = {name: group for name, group, _ in BRANDS}
+
+
+def match_brand(*fields):
+    """Return (display name, group) of the first chain whose pattern matches any field."""
+    texts = [f.strip() for f in fields if f and f.strip()]
+    for name, group, regs in _BRAND_RES:
+        for t in texts:
+            if any(r.search(t) for r in regs):
+                return name, group
+    return "", ""
+
+
+# Names too generic to make a brand when several places share them.
+GENERIC_KEYS = {norm_key(x) for x in [
+    "Supermarket", "Bakery", "Convenience Store", "Food Factory", "Salon", "Hair Salon", "Gym",
+    "Fitness Room", "Fitness Centre", "Pharmacy", "Dispensary", "Siu Mei & Lo Mei Shop",
+    "Fresh Provision Shop", "Beauty Salon", "Massage", "Foot Massage", "Canteen", "Medicine Shop",
+    "Cake Shop", "Frozen Confection", "Barber", "Hair", "Beauty", "Store", "Shop", "Snack Shop",
+    "Fruit Shop", "Meat Shop", "Seafood", "Food Shop", "Restaurant", "Kitchen", "Cafe", "Meat", "Sushi",
+    "Vegetables", "Hot Food", "Garden", "Delicatessen", "Fresh Meat", "Frozen Meat", "Fish", "Pork", "Beef",
+]} | {"", "燒味", "麵包", "餅店", "超級市場", "便利店", "凍肉", "海鮮", "生果", "水果"}
+
+
+def infer_brands(features, min_count=5):
+    """Give a brand to places sharing a normalised name 5+ times. Returns {brand: count}."""
+    groups = collections.defaultdict(list)
+    for f in features:
+        if f["b"]:
+            continue
+        key = norm_key(_strip_branch(f["en"])) or norm_key(_strip_branch(f["tc"]))
+        if key and key not in GENERIC_KEYS and len(key) >= 2:
+            groups[key].append(f)
+    added = {}
+    for key, fs in groups.items():
+        if len(fs) < min_count:
+            continue
+        names = collections.Counter(_strip_branch(f["en"]) or _strip_branch(f["tc"]) for f in fs)
+        display = sorted(names.items(), key=lambda kv: (-kv[1], kv[0]))[0][0]
+        for f in fs:
+            f["b"] = display
+        added[display] = len(fs)
+    return added
+
+
+def _strip_branch(name):
+    """Drop a trailing branch part: "Wellcome (Tai Po)", "Broadway - Mongkok"."""
+    if not name:
+        return ""
+    n = re.sub(r"\s*[\(（﹝\[].*$", "", name)
+    n = re.sub(r"\s+[-–－]\s+.*$", "", n)
+    return n.strip() or name.strip()
+
+
+# --------------------------------------------------------------------------- geometry
+
+def metres(lat1, lon1, lat2, lon2):
+    dy = (lat2 - lat1) * 111320.0
+    dx = (lon2 - lon1) * 111320.0 * math.cos(math.radians((lat1 + lat2) / 2))
+    return math.hypot(dx, dy)
+
+
+def in_hk(lat, lon):
+    return 22.13 <= lat <= 22.58 and 113.82 <= lon <= 114.45
+
+
+ADDRESS_WORDS = [
+    (r"\bBLDG\b", "BUILDING"), (r"\bST\b", "STREET"), (r"\bRD\b", "ROAD"), (r"\bCTR\b", "CENTRE"),
+    (r"\bCENTER\b", "CENTRE"), (r"\bEST\b", "ESTATE"), (r"\bMANS\b", "MANSION"), (r"\bGDN\b", "GARDEN"),
+    (r"\bCT\b", "COURT"), (r"\bAVE\b", "AVENUE"), (r"\bHSE\b", "HOUSE"), (r"\bCOML\b", "COMMERCIAL"),
+    (r"\bG/F\b|\bGROUND FLOOR\b", "GF"), (r"\bPTN\b", "PORTION"),
+]
+ADDRESS_STOP = {"SHOP", "SHOPS", "NO", "NOS", "FLOOR", "LEVEL", "ON", "OF", "THE", "AND", "AT", "PORTION",
+                "HK", "HONG", "KONG", "KOWLOON", "KLN", "NT", "N", "T", "NEW", "TERRITORIES", "UNIT", "FLAT",
+                "ROOM", "IN", "A", "B", "F", "S", "STORE", "PHASE", "BLOCK", "TOWER", "ALSO", "KNOWN", "AS"}
+
+
+def address_tokens(text):
+    t = (text or "").upper()
+    for pat, rep in ADDRESS_WORDS:
+        t = re.sub(pat, rep, t)
+    toks = set(re.findall(r"[A-Z]+|\d+", t)) - ADDRESS_STOP
+    return toks
+
+
+def address_match(a, b):
+    """Two written addresses of one shop: most words and numbers of the shorter one recur."""
+    ta, tb = address_tokens(a), address_tokens(b)
+    if not ta or not tb:
+        return 0.0
+    common = ta & tb
+    if len(common) < 3:
+        return 0.0
+    return len(common) / min(len(ta), len(tb))
+
+
+def dedupe(items, radius=DEDUP_METRES, addr_radius=1500, addr_min=0.6):
+    """Merge rows that describe one shop. Sources are taken in the order they first appear.
+
+    A row joins a place already kept when both have the same brand (or the same
+    normalised name), no row from its source is merged there yet, and either they are
+    within `radius` metres or within `addr_radius` metres with matching written
+    addresses (the sources geocode the same shop up to a few hundred metres apart).
+    Each place takes at most one row per source, closest match first, so two
+    7-Elevens 30 m apart in one list stay two shops. The first row's position and
+    address are kept; a blank en/tc/a/b is filled from the rows merged in.
+    """
+    cell = max(radius, addr_radius) / 111320.0
+    grid = collections.defaultdict(list)
+    kept = []
+    order = []
+    by_src = collections.defaultdict(list)
+    for it in items:
+        if it["src"] not in by_src:
+            order.append(it["src"])
+        by_src[it["src"]].append(it)
+    for src in order:
+        batch = by_src[src]
+        pairs = []
+        for i, it in enumerate(batch):
+            key = norm_key(it["en"]) or norm_key(it["tc"])
+            gx, gy = int(it["lon"] / cell), int(it["lat"] / cell)
+            for dx in (-1, 0, 1):
+                for dy in (-1, 0, 1):
+                    for j in grid.get((gx + dx, gy + dy), ()):
+                        k = kept[j]
+                        if not ((it["b"] and it["b"] == k["b"]) or (key and key in k["_keys"])):
+                            continue
+                        d = metres(it["lat"], it["lon"], k["lat"], k["lon"])
+                        if d <= radius:
+                            pairs.append((d / max(radius, 1), i, j))
+                        elif d <= addr_radius:
+                            sim = address_match(it["a"], k["a"])
+                            if sim >= addr_min:
+                                pairs.append((1 + (1 - sim) + d / addr_radius, i, j))
+        pairs.sort()
+        used_i, used_j = set(), set()
+        for _score, i, j in pairs:
+            if i in used_i or j in used_j:
+                continue
+            used_i.add(i)
+            used_j.add(j)
+            it, k = batch[i], kept[j]
+            k["_srcs"].add(src)
+            key = norm_key(it["en"]) or norm_key(it["tc"])
+            if key:
+                k["_keys"].add(key)
+            for f in ("en", "tc", "a", "b"):
+                if not k.get(f) and it.get(f):
+                    k[f] = it[f]
+        for i, it in enumerate(batch):
+            if i in used_i:
+                continue
+            new = dict(it)
+            key = norm_key(it["en"]) or norm_key(it["tc"])
+            new["_srcs"] = {src}
+            new["_keys"] = {key} if key else set()
+            kept.append(new)
+            grid[(int(it["lon"] / cell), int(it["lat"] / cell))].append(len(kept) - 1)
+    return kept
+
+
+def merge_loose(kept, radius=150):
+    """Second pass for chains: two places of the same brand within `radius` metres whose
+    rows come from different sources (and none in common) are one shop that the
+    sources placed far apart. Closest pairs first; each place merges at most once."""
+    cell = radius / 111320.0
+    grid = collections.defaultdict(list)
+    for i, k in enumerate(kept):
+        if k["b"]:
+            grid[(int(k["lon"] / cell), int(k["lat"] / cell))].append(i)
+    pairs = []
+    for i, k in enumerate(kept):
+        if not k["b"]:
+            continue
+        gx, gy = int(k["lon"] / cell), int(k["lat"] / cell)
+        for dx in (-1, 0, 1):
+            for dy in (-1, 0, 1):
+                for j in grid.get((gx + dx, gy + dy), ()):
+                    if j <= i or kept[j]["b"] != k["b"] or kept[j]["_srcs"] & k["_srcs"]:
+                        continue
+                    d = metres(k["lat"], k["lon"], kept[j]["lat"], kept[j]["lon"])
+                    if d <= radius:
+                        pairs.append((d, i, j))
+    pairs.sort()
+    gone = set()
+    for _d, i, j in pairs:
+        if i in gone or j in gone or kept[i]["_srcs"] & kept[j]["_srcs"]:
+            continue
+        a, b = (i, j) if _rank(kept[i]) <= _rank(kept[j]) else (j, i)
+        kept[a]["_srcs"] |= kept[b]["_srcs"]
+        for f in ("en", "tc", "a"):
+            if not kept[a].get(f) and kept[b].get(f):
+                kept[a][f] = kept[b][f]
+        gone.add(b)
+    return [k for n, k in enumerate(kept) if n not in gone]
+
+
+SOURCE_RANK = {"igeocom": 0, "drugoffice": 1, "fehd": 2, "osm": 3}
+
+
+def _rank(k):
+    return SOURCE_RANK.get(k["src"], 9)
+
+
+def register_only(kept, registers=("igeocom", "drugoffice"), min_rows=20):
+    """For a chain the government registers list in full (min_rows+ places carry a
+    register row), drop places seen only in OpenStreetMap or only through a food
+    licence: they are stale map entries or second licences of a listed shop.
+    Returns (kept, dropped counts by brand)."""
+    covered = collections.Counter(k["b"] for k in kept if k["b"] and k["_srcs"] & set(registers))
+    out, dropped = [], collections.Counter()
+    for k in kept:
+        if k["b"] and covered[k["b"]] >= min_rows and not k["_srcs"] & set(registers):
+            dropped[k["b"]] += 1
+            continue
+        out.append(k)
+    return out, dropped
+
+
+# --------------------------------------------------------------------------- reading
+
+def read_csv(key):
+    path = INPUTS[key][0]
+    with open(path, encoding="utf-8-sig", newline="") as fh:
+        return list(csv.DictReader(fh))
+
+
+def check_inputs():
+    missing = [(p, cmd) for p, cmd in INPUTS.values() if not os.path.exists(p)]
+    if missing:
+        lines = ["places.py: scraper output missing; produce it first (from %s):" % ROOT]
+        for p, cmd in missing:
+            lines.append("  %s\n      %s" % (os.path.relpath(p, ROOT), cmd))
+        sys.exit("\n".join(lines))
+
+
+def fnum(v):
+    try:
+        x = float(v)
+    except (TypeError, ValueError):
+        return None
+    return x if math.isfinite(x) else None
+
+
+def place(cat, kind, en, tc, lat, lon, src, b="", a=""):
+    lat, lon = fnum(lat), fnum(lon)
+    if lat is None or lon is None or not in_hk(lat, lon):
+        return None
+    en, tc = split_names(en, tc)
+    return {"c": cat, "k": kind, "en": en, "tc": tc, "b": b, "a": clean_name(a),
+            "src": src, "lat": lat, "lon": lon}
+
+
+def keep(rows):
+    return [r for r in rows if r is not None]
+
+
+# --------------------------------------------------------------------------- food licences
+
+FOOD_KINDS = [  # (key, label, licence/permit type codes), in order of which names a shop
+    ("bakery", "Bakery", {"FB"}),
+    ("siu_mei", "Siu mei and lo mei", {"FS"}),
+    ("fresh_provision", "Fresh provision shop", {"FP"}),
+    ("frozen_confection", "Frozen confection", {"FG", "IG"}),
+    ("food_factory", "Food factory (takeaway and food production)", {"FF"}),
+    ("canteen", "Factory canteen", {"FE"}),
+    ("other", "Cold store, milk and other food permits",
+     {"FC", "FM", "XM", "XC", "XS", "XO", "XF", "XL", "IS", "IB", "IC", "IT", "IP"}),
+]
+
+
+def food_kind(codes):
+    for key, _label, cs in FOOD_KINDS:
+        if codes & cs:
+            return key
+    return "other"
+
+
+def build_fehd(fehd_rows):
+    """Collapse non-restaurant, non-liquor FEHD licences to one row per premises.
+
+    Rows at the same written address with the same name (an add-on permit, or a
+    second licence for the same shop) become one; the kind follows the main licence.
+    """
+    groups = collections.OrderedDict()
+    for r in fehd_rows:
+        if r["source"] not in ("food", "permit") or not r["lat"]:
+            continue
+        en, tc = split_names(r["name_en"], r["name_tc"])
+        b, _ = match_brand(r["name_en"], r["name_tc"])
+        key = (norm_key(r["address_en"]) or norm_key(r["address_tc"]), b or norm_key(en) or norm_key(tc))
+        groups.setdefault(key, []).append(r)
+    out = []
+    for rows in groups.values():
+        rows.sort(key=lambda r: (r["source"] != "food", r["licence_no"]))
+        main = rows[0]
+        codes = {r["type_code"] for r in rows}
+        b, group = match_brand(main["name_en"], main["name_tc"])
+        addr = re.sub(r",\s*(HONG KONG|KOWLOON|NEW TERRITORIES|N\.?T\.?)\.?\s*$", "", main["address_en"].strip(), flags=re.I)
+        p = place("food_shop", food_kind(codes), main["name_en"], main["name_tc"], main["lat"], main["lon"],
+                  "fehd", b, addr or main["address_tc"])
+        if p:
+            p["_group"] = group
+            p["_codes"] = sorted(codes)
+            out.append(p)
+    return _merge_fehd_near(out, 40)
+
+
+def _merge_fehd_near(items, radius):
+    """One shop often holds several licences written with slightly different addresses
+    ("SHOP 1, G/F" and "G/F, SHOP 1"): rows with the same brand or name within
+    `radius` metres become one, keeping the main licence's kind."""
+    cell = radius / 111320.0
+    grid = collections.defaultdict(list)
+    out = []
+    order = {k: n for n, (k, _l, _c) in enumerate(FOOD_KINDS)}
+    for it in items:
+        key = it["b"] or norm_key(it["en"]) or norm_key(it["tc"])
+        if not key:
+            out.append(it)
+            continue
+        gx, gy = int(it["lon"] / cell), int(it["lat"] / cell)
+        found = None
+        for dx in (-1, 0, 1):
+            for dy in (-1, 0, 1):
+                for k in grid.get((gx + dx, gy + dy), ()):
+                    if k["_mkey"] == key and metres(it["lat"], it["lon"], k["lat"], k["lon"]) <= radius:
+                        found = k
+        if found is None:
+            it["_mkey"] = key
+            out.append(it)
+            grid[(gx, gy)].append(it)
+        else:
+            found["_codes"] = sorted(set(found["_codes"]) | set(it["_codes"]))
+            if order[it["k"]] < order[found["k"]]:
+                found["k"] = it["k"]
+    return out
+
+
+# --------------------------------------------------------------------------- categories
+
+def build(data):
+    cats = {}
+    notes = collections.OrderedDict()
+    fehd = build_fehd(data["fehd"])
+
+    # ---- food_shop: FEHD food licences and permits, minus supermarket and convenience branches
+    food = [p for p in fehd if p["_group"] not in ("convenience", "supermarket", "snack")]
+    rerouted = [p for p in fehd if p["_group"] in ("convenience", "supermarket", "snack")]
+    notes["food_shop_rerouted"] = len(rerouted)
+    cats["food_shop"] = food
+
+    osm = data["osm"]
+    ig = data["igeocom"]
+
+    def osm_place(r, cat, kind):
+        b, _ = match_brand(r["brand"], r["name_en"], r["name"], r["name_zh"])
+        en = r["name_en"] or (r["name"] if not CJK.search(r["name"] or "") else "")
+        tc = r["name_zh"] or (r["name"] if CJK.search(r["name"] or "") else "")
+        street = " ".join(x for x in (r["house_number"], r["street"]) if x) if r["street"] else ""
+        addr = ", ".join(x for x in (r["building"], street) if x)
+        return place(cat, kind, en, tc, r["lat"], r["lon"], "osm", b, addr)
+
+    def ig_place(r, cat, kind):
+        b, _ = match_brand(r["name_en"], r["name_zh"])
+        return place(cat, kind, r["name_en"], r["name_zh"], r["lat"], r["lon"], "igeocom", b,
+                     r["address_en"] or r["address_zh"])
+
+    drug = []
+    for r in data["drugoffice"]:
+        en = re.sub(r"\s+O/B\s+.*$", "", r["name_en"])
+        b, group = match_brand(en, r["name_tc"])
+        kind = "pharmacy" if r["licence_type"].startswith("Authorized") else "medicine_shop"
+        p = place("pharmacy", kind, en, r["name_tc"], r["lat"], r["lon"], "drugoffice", b, r["address_en"])
+        if p:
+            p["_group"] = group
+            drug.append(p)
+
+    # ---- convenience
+    conv = []
+    conv += [ig_place(r, "convenience", "convenience") for r in ig if r["type"] == "CVS"]
+    conv += [dict(p, c="convenience", k="convenience") for p in drug if p["_group"] == "convenience"]
+    conv += [dict(p, c="convenience", k="convenience") for p in rerouted if p["_group"] == "convenience"]
+    osm_conv = []
+    for r in osm:
+        if r["kind"] != "shop=convenience":
+            continue
+        p = osm_place(r, "convenience", "convenience")
+        if not p:
+            continue
+        g = BRAND_GROUP.get(p["b"], "")
+        if g in ("", "convenience"):
+            osm_conv.append(p)
+    conv += osm_conv
+    cats["convenience"], notes["dropped_convenience"] = register_only(merge_loose(dedupe(keep(conv))))
+
+    # ---- supermarket (and the snack and grocery chains)
+    sm = []
+    sm += [ig_place(r, "supermarket", "supermarket") for r in ig if r["type"] == "SMK"]
+    sm += [dict(p, c="supermarket") for p in drug if p["_group"] in ("supermarket", "snack")]
+    sm += [dict(p, c="supermarket") for p in rerouted if p["_group"] in ("supermarket", "snack")]
+    for r in osm:
+        if r["kind"] in ("shop=supermarket", "shop=convenience", "shop=variety_store", "shop=confectionery"):
+            p = osm_place(r, "supermarket", "supermarket")
+            if not p:
+                continue
+            g = BRAND_GROUP.get(p["b"], "")
+            if r["kind"] == "shop=supermarket" and g in ("", "supermarket", "snack") and not NOT_SUPERMARKET.search(
+                    " ".join((r["name"], r["brand"], r["name_en"]))):
+                sm.append(p)
+            elif r["kind"] != "shop=supermarket" and g == "snack":
+                sm.append(p)
+    sm = keep(sm)
+    for p in sm:
+        p["k"] = "snack" if BRAND_GROUP.get(p["b"]) == "snack" else "supermarket"
+    cats["supermarket"], notes["dropped_supermarket"] = register_only(merge_loose(dedupe(sm)), ("igeocom", "drugoffice", "fehd"))
+
+    # ---- pharmacy, medicine shops, health and beauty retail
+    ph = [p for p in drug if p["_group"] not in ("convenience", "supermarket", "snack")]
+    for r in osm:
+        if r["category"] != "Pharmacy and health/beauty retail":
+            continue
+        kind = "chinese_medicine" if r["kind"] == "shop=herbalist" else "health_beauty"
+        p = osm_place(r, "pharmacy", kind)
+        if p and BRAND_GROUP.get(p["b"], "") not in ("convenience", "supermarket", "snack"):
+            ph.append(p)
+    cats["pharmacy"], notes["dropped_pharmacy"] = register_only(merge_loose(dedupe(ph)), ("drugoffice",))
+
+    # ---- beauty (OSM only)
+    bk = {"shop=hairdresser": "hair", "shop=beauty": "beauty_salon", "shop=massage": "massage"}
+    cats["beauty"] = keep(osm_place(r, "beauty", bk[r["kind"]]) for r in osm if r["kind"] in bk)
+
+    # ---- gym: OSM fitness centres, LCSD fitness rooms and sports centres
+    gym = keep(osm_place(r, "gym", "gym") for r in osm if r["kind"] == "leisure=fitness_centre")
+    rooms = data["csdi_fitness_rooms"]
+    room_names = {norm_key(r["NameEN"]) for r in rooms}
+    gym += keep(place("gym", "public_fitness", r["NameEN"], r["NameTC"], r["lat"], r["lon"], "lcsd_fitness", "",
+                      r["AddressEN"]) for r in rooms)
+    gym += keep(place("gym", "sports_centre", r["NameEN"], r["NameTC"], r["lat"], r["lon"], "lcsd_sports", "",
+                      r["AddressEN"]) for r in data["csdi_sports_centres"] if norm_key(r["NameEN"]) not in room_names)
+    cats["gym"] = gym
+
+    # ---- hotel
+    cats["hotel"] = build_hotels(data["csdi_hotels_guesthouses"], ig)
+
+    # ---- school
+    cats["school"] = build_schools(data["csdi_schools"], ig)
+
+    # ---- mall
+    mall = [ig_place(r, "mall", "mall") for r in ig if r["type"] == "MAL"]
+    mall += [ig_place(r, "mall", "department_store") for r in ig if r["type"] == "ROI"]
+    mall = keep(mall)
+    for p in mall:
+        p["b"] = ""
+    ha = keep(place("mall", "ha_mall", r["estate_name_en"], r["estate_name_tc"], r["lat"], r["lon"], "ha_malls")
+              for r in data["csdi_ha_shopping_centres"])
+    cats["mall"] = dedupe(mall + ha, radius=250)
+    for p in cats["mall"]:
+        if "ha_malls" in p["_srcs"]:
+            p["k"] = "ha_mall"
+
+    # ---- market
+    cats["market"], notes["hawker_pitches"] = build_markets(data["csdi_public_markets"], ig, data["csdi_hawker_licences"])
+
+    # ---- entertainment
+    cats["entertainment"] = build_entertainment(data, ig)
+
+    # ---- transit
+    cats["transit"] = build_transit(ig)
+
+    # brands inferred from shared names, retail categories only
+    inferred = {}
+    for c in ("food_shop", "convenience", "supermarket", "pharmacy", "beauty", "gym"):
+        for b, n in infer_brands(cats[c]).items():
+            inferred["%s: %s" % (c, b)] = n
+    notes["inferred_brands"] = inferred
+    return cats, notes
+
+
+NOT_SUPERMARKET = re.compile(r"hkbn|香港寬頻|pricerite|實惠|amway|安利", re.I)
+
+
+def build_hotels(rows, ig):
+    acc = collections.defaultdict(list)
+    for r in ig:
+        if r["type"] in ("HTL", "GHS"):
+            for k in (norm_key(r["name_en"]), norm_key(r["name_zh"])):
+                if k:
+                    acc[k].append(r)
+    items = []
+    for r in rows:
+        kind = ""
+        for k in (norm_key(r["NAME_EN"]), norm_key(r["NAME_TC"])):
+            for g in acc.get(k, ()):
+                if metres(float(r["lat"]), float(r["lon"]), float(g["lat"]), float(g["lon"])) < 300:
+                    kind = "hotel" if g["type"] == "HTL" else "guesthouse"
+                    break
+            if kind:
+                break
+        if not kind:
+            n = (r["NAME_EN"] + " " + r["NAME_TC"]).upper()
+            if re.search(r"GUEST\s*HOUSE|HOSTEL|\bINN\b|旅館|賓館|旅舍|民宿|公寓", n):
+                kind = "guesthouse"
+            elif re.search(r"HOTEL|酒店", n):
+                kind = "hotel"
+            else:
+                kind = "guesthouse"
+        p = place("hotel", kind, r["NAME_EN"], r["NAME_TC"], r["lat"], r["lon"], "csdi_hotels", "", r["ADDRESS_EN"])
+        if p:
+            items.append(p)
+    # one hotel licensed floor by floor is one place: same name within 60 m
+    return _collapse_same_name(items, 60)
+
+
+def _collapse_same_name(items, radius):
+    out = []
+    grid = collections.defaultdict(list)
+    cell = radius / 111320.0
+    for it in items:
+        key = norm_key(it["en"]) or norm_key(it["tc"])
+        gx, gy = int(it["lon"] / cell), int(it["lat"] / cell)
+        found = None
+        for dx in (-1, 0, 1):
+            for dy in (-1, 0, 1):
+                for k in grid.get((gx + dx, gy + dy), ()):
+                    if k["_key"] == key and metres(it["lat"], it["lon"], k["lat"], k["lon"]) <= radius:
+                        found = k
+        if found is None:
+            new = dict(it, _key=key)
+            out.append(new)
+            grid[(gx, gy)].append(new)
+    return out
+
+
+SCHOOL_KINDS = {"KINDERGARTEN": "kindergarten", "PRIMARY": "primary", "SECONDARY": "secondary",
+                "POST-SECONDARY": "post_secondary", "OTHERS": "other"}
+
+
+def build_schools(rows, ig):
+    groups = collections.OrderedDict()
+    for r in rows:
+        level = SCHOOL_KINDS.get(r["SchoolLevelEng"], "other")
+        key = (level, norm_key(r["SchoolAddressEng"]) or norm_key(r["SchoolAddressChi"]))
+        groups.setdefault(key, []).append(r)
+    items = []
+    for (level, _), rs in groups.items():
+        # sessions (AM, PM, whole day, evening) of one school: keep the plainest name
+        r = sorted(rs, key=lambda x: (len(x["SchoolNameEng"]), x["SchoolNameEng"]))[0]
+        p = place("school", level, r["SchoolNameEng"], r["SchoolNameChi"], r["lat"], r["lon"], "csdi_schools", "",
+                  r["SchoolAddressEng"] or r["SchoolAddressChi"])
+        if p:
+            items.append(p)
+    # universities, colleges and vocational institutes are thin in the EDB list
+    post = keep(place("school", "post_secondary", r["name_en"], r["name_zh"], r["lat"], r["lon"], "igeocom", "",
+                      r["address_en"] or r["address_zh"]) for r in ig if r["type"] in ("TEI", "VTI"))
+    edb_post = [p for p in items if p["k"] == "post_secondary"]
+    rest = [p for p in items if p["k"] != "post_secondary"]
+    merged = dedupe(edb_post + post, radius=300)
+    return rest + merged
+
+
+def build_markets(rows, ig, hawkers):
+    items = []
+    for r in rows:
+        kind = "cooked_food" if "COOKED FOOD" in r["NAME_EN"].upper() else "public_market"
+        p = place("market", kind, r["NAME_EN"], r["NAME_TC"], r["lat"], r["lon"], "csdi_markets", "", r["ADDRESS_EN"])
+        if p:
+            items.append(p)
+    kinds = {"MKT": "other_market", "CFS": "cooked_food", "WMT": "wholesale", "BAZ": "bazaar"}
+    extra = keep(place("market", kinds[r["type"]], r["name_en"], r["name_zh"], r["lat"], r["lon"], "igeocom", "",
+                       r["address_en"] or r["address_zh"]) for r in ig if r["type"] in kinds)
+    # an iGeoCom market near a listed public market of the same kind is the same market
+    out = list(items)
+    for p in extra:
+        if any(q["k"] in (p["k"], "public_market", "cooked_food") and
+               metres(p["lat"], p["lon"], q["lat"], q["lon"]) < 120 for q in items):
+            continue
+        out.append(p)
+    # hawker pitches: 4,625 single points would bury the markets, so one point per street
+    by_street = collections.defaultdict(list)
+    for r in hawkers:
+        lat, lon = fnum(r["lat"]), fnum(r["lon"])
+        if lat is None:
+            continue
+        by_street[(r["SEARCH02_EN"], r["SEARCH04_EN"])].append(r)
+    groups = []
+    for (_district, _street), rs in sorted(by_street.items()):
+        for cluster in _clusters(rs, 250):
+            if len(cluster) < 5:
+                continue
+            groups.append(cluster)
+    for cl in groups:
+        lat = sorted(float(r["lat"]) for r in cl)[len(cl) // 2]
+        lon = sorted(float(r["lon"]) for r in cl)[len(cl) // 2]
+        street_en = clean_name(cl[0]["SEARCH04_EN"])
+        street_tc = cl[0]["SEARCH04_TC"]
+        classes = collections.Counter(r["SEARCH03_EN"] for r in cl)
+        food = classes.get("COOKED FOOD OR LIGHT REFRESHMENT", 0)
+        a = "%d fixed hawker pitches%s" % (len(cl), ", %d selling cooked food" % food if food else "")
+        p = place("market", "hawker", "%s hawker pitches" % street_en, "%s小販攤位" % street_tc if street_tc else "",
+                  lat, lon, "csdi_hawkers", "", a)
+        if p:
+            p["a"] = a
+            out.append(p)
+    return out, {"pitches": len(hawkers), "groups": len(groups),
+                 "pitches_in_groups": sum(len(c) for c in groups)}
+
+
+def _clusters(rows, radius):
+    """Single-link clusters of rows within `radius` metres."""
+    rows = list(rows)
+    seen = [False] * len(rows)
+    out = []
+    for i in range(len(rows)):
+        if seen[i]:
+            continue
+        seen[i] = True
+        stack, cl = [i], []
+        while stack:
+            j = stack.pop()
+            cl.append(rows[j])
+            for k in range(len(rows)):
+                if not seen[k] and metres(float(rows[j]["lat"]), float(rows[j]["lon"]),
+                                          float(rows[k]["lat"]), float(rows[k]["lon"])) <= radius:
+                    seen[k] = True
+                    stack.append(k)
+        out.append(cl)
+    return out
+
+
+def build_entertainment(data, ig):
+    out = []
+    cinemas = []
+    for r in data["csdi_cinemas"]:
+        bits = []
+        if r["No_Screen"].strip().isdigit():
+            bits.append("%s screen%s" % (r["No_Screen"].strip(), "" if r["No_Screen"].strip() == "1" else "s"))
+        if r["No_Seat"].strip().isdigit():
+            bits.append("%s seats" % r["No_Seat"].strip())
+        p = place("entertainment", "cinema", r["Name_EN"], r["Name_TC"], r["lat"], r["lon"], "csdi_cinemas", "",
+                  r["Address_EN"])
+        if p:
+            if bits:
+                p["a"] = "%s · %s" % (", ".join(bits), p["a"]) if p["a"] else ", ".join(bits)
+            cinemas.append(p)
+    out += cinemas
+    trade_kinds = {"PE": "public_entertainment", "PC": "theatre", "KE": "karaoke", "TC": "bathhouse"}
+    karaoke = keep(place("entertainment", "karaoke", r["NAME_EN"], r["NAME_TC"], r["lat"], r["lon"], "csdi_karaoke",
+                         "", r["ADDRESS_EN"]) for r in data["csdi_karaoke"])
+    trade = []
+    for r in data["csdi_trade_licences"]:
+        k = trade_kinds.get(r["NSEARCH02_EN"])
+        if not k:
+            continue
+        p = place("entertainment", k, r["NSEARCH03_EN"], r["NSEARCH03_TC"], r["lat"], r["lon"], "fehd_trade", "",
+                  r["ADDRESS_EN"])
+        if not p:
+            continue
+        if k == "theatre" and any(metres(p["lat"], p["lon"], c["lat"], c["lon"]) < 150 for c in cinemas):
+            continue  # the cinema list already has it, with screens and seats
+        if k == "bathhouse" and not (p["en"] or p["tc"]):
+            p["en"], p["tc"] = "Bathhouse", "浴室"
+        trade.append(p)
+    out += dedupe(karaoke + [p for p in trade if p["k"] == "karaoke"], radius=40)
+    out += [p for p in trade if p["k"] != "karaoke"]
+    out += keep(place("entertainment", "club", r["NAME_EN"], r["NAME_TC"], r["lat"], r["lon"], "csdi_clubs", "",
+                      r["ADDRESS_EN"]) for r in data["csdi_clubs"])
+    out += keep(place("entertainment", "performing_arts", r["name_en"], r["name_zh"], r["lat"], r["lon"], "igeocom",
+                      "", r["address_en"] or r["address_zh"]) for r in ig if r["type"] == "PFM")
+    return out
+
+
+TRANSIT_KINDS = {"RSN": "station", "HSN": "station", "MTA": "exit", "HSA": "exit", "LRA": "light_rail",
+                 "PTA": "station", "BUS": "bus", "MIN": "minibus", "FER": "ferry", "FET": "ferry"}
+
+
+def transit_name(name):
+    n = re.sub(r"^Mass Transit Railway\s+", "MTR ", name or "")
+    n = re.sub(r"\s*-\s*([A-Z]\d?)\s+(Exit|Access)$", r" Exit \1", n)
+    n = re.sub(r"^LR\s*-\s*", "Light Rail ", n)
+    return n
+
+
+def build_transit(ig):
+    out = []
+    for r in ig:
+        k = TRANSIT_KINDS.get(r["type"])
+        if not k:
+            continue
+        en = transit_name(r["name_en"])
+        tc = re.sub(r"^香港鐵路", "港鐵", r["name_zh"] or "")
+        tc = re.sub(r"^輕鐵－", "輕鐵", tc)
+        a = r["address_en"] if k in ("bus", "minibus") and norm_key(r["address_en"]) != norm_key(r["name_en"]) else ""
+        p = place("transit", k, en, tc, r["lat"], r["lon"], "igeocom", "", a)
+        if p:
+            out.append(p)
+    return out
+
+
+# --------------------------------------------------------------------------- liquor
+
+def liquor_unit_ids(fehd_rows):
+    """Unit ids whose restaurant licence shares premises with a liquor licence in force.
+
+    A liquor licence is tied to a restaurant licence only when both have the same
+    published position and the same name (Chinese or English); the restaurant licence
+    is then looked up in web/public/data/units/<id>.json. Returns None when the unit
+    files are not there.
+    """
+    if not os.path.isdir(UNITS_DIR):
+        return None
+    lic_to_unit = {}
+    for fn in os.listdir(UNITS_DIR):
+        if not fn.endswith(".json"):
+            continue
+        try:
+            with open(os.path.join(UNITS_DIR, fn), encoding="utf-8") as fh:
+                u = json.load(fh)
+        except (OSError, ValueError):
+            continue
+        uid = int(fn[:-5]) if fn[:-5].isdigit() else None
+        if uid is None:
+            continue
+        for sh in u.get("sign_histories", []):
+            for lic in sh.get("licences", []):
+                lic_to_unit[lic.get("licno")] = uid
+    rest = collections.defaultdict(list)
+    for r in fehd_rows:
+        if r["source"] == "restaurant" and r["lat"]:
+            rest[(r["lat"], r["lon"])].append(r)
+    liquor = [r for r in fehd_rows if r["source"] == "liquor"]
+    ids = set()
+    tied = 0
+    for r in liquor:
+        names = {norm_key(r["name_en"]), norm_key(r["name_tc"])} - {""}
+        for x in rest.get((r["lat"], r["lon"]), ()) if r["lat"] else ():
+            if names & ({norm_key(x["name_en"]), norm_key(x["name_tc"])} - {""}) and x["licence_no"] in lic_to_unit:
+                ids.add(lic_to_unit[x["licence_no"]])
+                tied += 1
+                break
+    return {"liquor_licences": len(liquor), "tied": tied, "ids": sorted(ids)}
+
+
+# --------------------------------------------------------------------------- output
+
+CATEGORIES = [  # key, label, kinds (key, label)
+    ("food_shop", "Food shops", [(k, l) for k, l, _ in FOOD_KINDS]),
+    ("convenience", "Convenience stores", [("convenience", "Convenience store")]),
+    ("supermarket", "Supermarkets", [("supermarket", "Supermarket"), ("snack", "Snack and grocery chain")]),
+    ("pharmacy", "Pharmacies and health and beauty",
+     [("pharmacy", "Pharmacy"), ("medicine_shop", "Medicine shop"), ("health_beauty", "Health and beauty shop"),
+      ("chinese_medicine", "Chinese medicine shop")]),
+    ("beauty", "Hair and beauty", [("hair", "Hair salon"), ("beauty_salon", "Beauty salon"), ("massage", "Massage")]),
+    ("gym", "Gyms", [("gym", "Gym"), ("public_fitness", "Public fitness room"), ("sports_centre", "Sports centre")]),
+    ("hotel", "Hotels", [("hotel", "Hotel"), ("guesthouse", "Guesthouse")]),
+    ("school", "Schools", [("kindergarten", "Kindergarten"), ("primary", "Primary school"),
+                           ("secondary", "Secondary school"), ("post_secondary", "Post-secondary"),
+                           ("other", "Tutoring and other private school")]),
+    ("mall", "Malls", [("mall", "Shopping centre"), ("department_store", "Department store"),
+                       ("ha_mall", "Housing Authority shopping centre")]),
+    ("market", "Markets", [("public_market", "Public market"), ("cooked_food", "Cooked food centre"),
+                           ("other_market", "Other market"), ("wholesale", "Wholesale market"),
+                           ("bazaar", "Bazaar"), ("hawker", "Hawker pitches (by street)")]),
+    ("entertainment", "Entertainment",
+     [("cinema", "Cinema"), ("theatre", "Theatre or other cinema"), ("karaoke", "Karaoke"),
+      ("public_entertainment", "Amusement and entertainment venue"), ("club", "Licensed club"),
+      ("bathhouse", "Bathhouse"), ("performing_arts", "Performing arts venue")]),
+    ("transit", "Transport", [("station", "Railway station"), ("exit", "Station exit"),
+                              ("light_rail", "Light rail stop"), ("bus", "Bus terminus"),
+                              ("minibus", "Green minibus terminus"), ("ferry", "Ferry pier")]),
+]
+
+PARTIAL = {
+    "beauty": "No government list of hair and beauty salons exists; these are the ones mapped on "
+              "OpenStreetMap, which is far from complete.",
+    "gym": "No government list of private gyms exists; private gyms here are the ones mapped on "
+           "OpenStreetMap, which is far from complete.",
+    "pharmacy": None,
+}
+
+SOURCE_NAMES = {
+    "fehd": "FEHD food licences and permits",
+    "fehd_trade": "FEHD trade licences",
+    "osm": "OpenStreetMap",
+    "igeocom": "Lands Department iGeoCom",
+    "drugoffice": "Drug Office register of medicine sellers",
+    "csdi_hotels": "Home Affairs Department licensed hotels and guesthouses",
+    "csdi_schools": "Education Bureau registered schools",
+    "csdi_markets": "FEHD public markets",
+    "csdi_hawkers": "FEHD hawker licences",
+    "csdi_cinemas": "Cinemas list (Culture, Sports and Tourism Bureau)",
+    "csdi_karaoke": "Home Affairs Department karaoke establishments",
+    "csdi_clubs": "Home Affairs Department licensed clubs",
+    "lcsd_fitness": "LCSD fitness rooms",
+    "lcsd_sports": "LCSD sports centres",
+    "ha_malls": "Housing Authority shopping centres",
+}
+
+
+def source_dates(data):
+    """Date each source was published (where the file says) or collected."""
+    def col(rows, name):
+        vals = sorted({r.get(name, "") for r in rows} - {""})
+        return vals[-1] if vals else ""
+    d = {
+        "fehd": col(data["fehd"], "list_date"),
+        "osm": col(data["osm"], "collected"),
+        "igeocom": col(data["igeocom"], "data_date"),
+        "drugoffice": col(data["drugoffice"], "list_date"),
+    }
+    csdi = {"fehd_trade": "trade_licences", "csdi_hotels": "hotels_guesthouses", "csdi_schools": "schools",
+            "csdi_markets": "public_markets", "csdi_hawkers": "hawker_licences", "csdi_cinemas": "cinemas",
+            "csdi_karaoke": "karaoke", "csdi_clubs": "clubs", "lcsd_fitness": "fitness_rooms",
+            "lcsd_sports": "sports_centres", "ha_malls": "ha_shopping_centres"}
+    for key, name in csdi.items():
+        d[key] = col(data["csdi_" + name], "collected")
+    return d
+
+
+def feature(p):
+    props = {"c": p["c"], "k": p["k"], "en": p["en"], "tc": p["tc"]}
+    if p.get("b"):
+        props["b"] = p["b"]
+    if p.get("a"):
+        props["a"] = p["a"]
+    props["src"] = p["src"]
+    return {"type": "Feature",
+            "geometry": {"type": "Point", "coordinates": [round(p["lon"], 5), round(p["lat"], 5)]},
+            "properties": props}
+
+
+def write_json(path, obj):
+    text = json.dumps(obj, ensure_ascii=False, separators=(",", ":"))
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as fh:
+        fh.write(text)
+    os.replace(tmp, path)
+    return len(text.encode("utf-8"))
+
+
+def main():
+    check_inputs()
+    data = {k: read_csv(k) for k in INPUTS}
+    cats, notes = build(data)
+    dates = source_dates(data)
+    os.makedirs(OUT_DIR, exist_ok=True)
+
+    index = []
+    report = []
+    for key, label, kinds in CATEGORIES:
+        items = cats[key]
+        for p in items:
+            if p["c"] != key:
+                p["c"] = key
+        items.sort(key=lambda p: (p["k"], p["en"], p["tc"], round(p["lon"], 5), round(p["lat"], 5), p["src"]))
+        counts = collections.Counter(p["k"] for p in items)
+        unknown = set(counts) - {k for k, _ in kinds}
+        if unknown:
+            sys.exit("places.py: category %s has kinds without a label: %s" % (key, sorted(unknown)))
+        fc = {"type": "FeatureCollection", "features": [feature(p) for p in items]}
+        size = write_json(os.path.join(OUT_DIR, key + ".geojson"), fc)
+        srcs = sorted({p["src"] for p in items})
+        entry = {"key": key, "label": label,
+                 "kinds": [{"key": k, "label": l, "n": counts[k]} for k, l in kinds if counts[k]],
+                 "n": len(items),
+                 "sources": [{"key": s, "name": SOURCE_NAMES[s], "date": dates.get(s, "")} for s in srcs]}
+        if PARTIAL.get(key):
+            entry["partial"] = PARTIAL[key]
+        index.append(entry)
+        report.append((key, len(items), dict(counts), size))
+    write_json(os.path.join(OUT_DIR, "index.json"), {"categories": index})
+
+    liquor = liquor_unit_ids(data["fehd"])
+    liquor_path = os.path.join(OUT_DIR, "liquor_ids.json")
+    if liquor and liquor["ids"]:
+        write_json(liquor_path, {"generated": dates["fehd"], "source": "fehd", **liquor})
+    elif os.path.exists(liquor_path):
+        os.remove(liquor_path)
+
+    # ---- report
+    print("places written to %s" % os.path.relpath(OUT_DIR, ROOT))
+    for key, n, counts, size in report:
+        print("  %-14s %6d  %7.0f KB  %s" % (key, n, size / 1024, ", ".join("%s %d" % kv for kv in sorted(counts.items()))))
+    brands = collections.Counter()
+    for c in ("food_shop", "convenience", "supermarket", "pharmacy", "beauty", "gym"):
+        for p in cats[c]:
+            if p.get("b"):
+                brands[p["b"]] += 1
+    print("top brands:")
+    for b, n in brands.most_common(40):
+        print("  %5d  %s" % (n, b))
+    for c in ("convenience", "supermarket", "pharmacy"):
+        d = notes["dropped_" + c]
+        print("%s: dropped %d places seen only in OSM or a food licence, of chains the registers list: %s"
+              % (c, sum(d.values()), ", ".join("%s %d" % kv for kv in d.most_common(8))))
+    print("food licences moved to convenience/supermarket: %d" % notes["food_shop_rerouted"])
+    hp = notes["hawker_pitches"]
+    print("hawker pitches: %d, shown as %d street groups covering %d pitches"
+          % (hp["pitches"], hp["groups"], hp["pitches_in_groups"]))
+    if liquor:
+        print("liquor licences tied to units: %d of %d (%d units)" % (liquor["tied"], liquor["liquor_licences"],
+                                                                    len(liquor["ids"])))
+
+
+if __name__ == "__main__":
+    main()
