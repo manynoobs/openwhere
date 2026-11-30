@@ -1,51 +1,32 @@
 <img src="docs/brand/openwhere-logo.svg" alt="OpenWhere" width="260">
 
-**Where should I open my restaurant?** OpenWhere puts ten years of Hong Kong's public restaurant licence records on one map of all eighteen districts, so anyone choosing a site can see:
-- how often each shopfront has changed hands;
-- how long new shops last on each street;
-- which competitors of the same cuisine are already nearby;
-- what draws people to the area.
+**Ten years of Hong Kong shop licence records on one map.** OpenWhere shows every shopfront that has held a restaurant licence since 2016, with the food shops, stores and services around it, and turns the public records into the evidence a chain's site-selection team needs: where a brand is and has been, how areas compare, what opened and what stopped being listed last month, and what surrounds a candidate site.
 
 **Live demo: https://manynoobs.github.io/openwhere/** (nothing to install; works on a phone too)
 
 ![OpenWhere: Tsim Sha Tsui with numbered pins](docs/desktop.png)
 
-It is a reference for anyone in the food business, from a single noodle shop to a chain's site-selection team. It reports what the records show. It doesn't predict whether a business will do well, and it never says why a shop left.
+It reports what the records show, with the source and date beside every figure. It does not score sites, rank areas, predict how a business will do, or say why a shop left. Unknown values say "No data".
 
 ## What you can do with it
 
-- **Scan any street in Hong Kong.** Every shopfront that has held a restaurant licence since 2016 is a pin with one number, **store changes since 2016**. The pin's tip marks the shop. Green means the same sign the whole time, rising through lime, yellow and orange to red at four or more changes.
-- **See how long shops last.** *Shop lifespan* colours the streets by turnover: the share of new shops no longer listed three years after they opened. Red means high turnover, green means low, and yellow is the Hong Kong average (24%). Paler colour means the estimate rests on fewer shops.
-- **Check a site.** *Site check* lets you click any spot, choose your cuisine and drag the radius (50 to 500 m). You get:
-  - same-cuisine competitors listed now, nearest first, highlighted on the map;
-  - **how that count compares** with what a typical restaurant in the same district has around it ("More than usual", "Fewer than usual");
-  - **what they charge per person**, as a bar per OpenRice price band;
-  - all restaurants nearby;
-  - the local 3-year survival rate, beside Hong Kong's;
-  - units that held a licence before but have none now;
-  - the licence mix (general or light refreshment);
-  - the nearest MTR exit;
-  - the hotels, schools, malls, landmarks and stations in range.
-- **See what draws people.** *Places* shows MTR exits, stations, hotels, schools and universities, malls and markets, landmarks and venues, and hospitals. It can be switched off.
-- **Open a shop.** Click a pin, or search in English or Chinese (`砵蘭街100`, `Hau Fook`, a shop name). The card leads with what a future tenant needs:
-  - the shop listed now, with its cuisine and **price per person** from OpenRice ("No data" where there's no match);
-  - store changes since 2016, and how long the current shop has been there;
-  - the nearest MTR exit;
-  - whether a full kitchen is on record.
+**Explore** (the map, from the sidebar's Home)
+- **Restaurants**: every licensed shopfront since 2016 (14,928 listed now) as a pin with one number, its **store changes since 2016**. Green means the same sign the whole time, rising through lime, yellow and orange to red at four or more. A white pin has no licence listed now.
+- **Places**, switched on by chip, each with its count: Food shops (13,934: bakeries, siu mei, fresh provisions, frozen confections, takeaway food factories, canteens), Convenience stores (1,834), Supermarkets (1,013), Pharmacies and health and beauty (2,773), and behind "More": hair and beauty, gyms, hotels and guesthouses, schools, malls, markets, entertainment, transport. At street zoom each food shop kind has its own glyph. A place's card gives its names, kind, brand (with how many of that brand are on the map, and a button to show them all), address and source.
+- **Shop lifespan** colours the streets by the share of new shops no longer listed three years after they were first listed. Paler colour means fewer shops to go on.
+- **Open a shop** by clicking a pin or searching in English or Chinese (`砵蘭街100`, `Hau Fook`, a shop name). The card leads with what a future occupier needs: the shop listed now with cuisine and price per person, the brand it belongs to (one tap opens Brands), store changes, how long the current shop has been there, the nearest MTR exit, its station area (one tap opens Areas), the licences on record (full kitchen or light refreshment, and a liquor licence where one is listed), rent medians nearby, every past shop at the address and the licence records behind it.
+- **Filter** by cuisine, price, floor, licence type, outside seating or store changes; **play** 2016 to 2026 on the year bar; **pin** up to three shops to compare their histories on one time axis.
 
-  Below that, every past shop at the address is one line, and the licence records are one tap away.
-- **Filter.** Narrow the map by cuisine, price per person, licence type, outside seating or number of store changes. Type a brand (`McDonald`, `譚仔`) to see every branch at once, on any floor.
-- **Play ten years.** The year bar replays 2016 to 2026, and units whose count rises that year pulse.
-- **Compare.** Pin up to three units to see their signs on one 2016–2026 axis, with each store change marked and the gaps with no licence dashed. Each lane also gives the price per person, the distance to the MTR, how long new shops nearby last, and how many shops of the same cuisine are within 200 m.
-- **Share a view.** The address bar always holds the open shop or site check, so a link reopens exactly what you were looking at.
+**Tools** (one tap from Home; every view is in the address bar, so a link reopens it)
+- **Site check**: click any spot, choose a cuisine and radius. Same-cuisine shops listed now, nearest first; the count around a typical restaurant in the district; the three-year share no longer listed nearby beside Hong Kong's; licences, MTR exit; **my brand** (nearest branch and how many within 500 m and 1 km); chains nearby; shops and services in the radius; rent medians with their sample size. Save to the shortlist or print an A4 page.
+- **Brands**: 1,760 restaurant brands (a name listed at three or more places since 2016). Branches listed now and since 2016, first listed and no longer listed by year, where it is by district and station area, every branch with what is listed there now, station areas without a branch (with a second brand to exclude), and a comparison with another brand.
+- **Areas**: 96 MTR station areas and 19 districts in a table you sort yourself (alphabetical by default), with Hong Kong pinned for reference. An area shows change by year, four figures beside Hong Kong's (three-year share no longer listed, median street rent, chain share, typical price), its cuisine mix and the chains there.
+- **New and gone**: signs first listed and no longer listed, month by month for 24 months, filtered by area, cuisine or chains only, exported as CSV.
+- **Shortlist**: sites saved from Site check or a shop's card, kept in the browser, with a name and note each. Compare two to five side by side (surroundings, stability, cost, access, own network, anchors), print the table or export it as CSV.
 
 ![Site check: Japanese competitors within 200 m](docs/site.png)
 
-![Shop lifespan over Tsim Sha Tsui](docs/heat.png)
-
 ![History panel for G/F, 100 Portland Street](docs/panel.png)
-
-![Two pinned shopfronts compared on one time axis](docs/compare.png)
 
 <img src="docs/phone-panel.png" alt="History panel on a phone" width="320">
 
@@ -114,13 +95,20 @@ Each listing and each shop is used once, best match first, and a listing's Chine
 
 OpenRice's terms restrict copying, so the raw listings stay out of this repository. Only the matched price band and cuisine labels reach the app, credited to OpenRice.
 
-### Places and MTR exits
+### Places
 
-Places and MTR exits come from the Lands Department's iGeoCom points of interest: railway station entrances, stations and termini (MTR, light rail, high-speed rail, bus termini, ferry piers), hotels, primary and secondary schools and post-secondary institutions, malls and markets, exhibition, performing-arts and sports venues and cinemas, and hospitals. Pharmacies and medicine shops come from the Drug Office's register of poison licences, which includes the Mannings, Watsons and convenience-store branches. Distances are straight-line, not walking routes: the median shop is 244 m from its nearest MTR exit.
+`pipeline/places.py` builds one file per category from the team's collectors' output (nothing is downloaded at build time):
+- **Food shops**: FEHD food licences and permits (bakeries, siu mei and lo mei, fresh provision shops, frozen confection, food factories, factory canteens), latest list.
+- **Convenience stores and supermarkets**: the Drug Office register (most chain stores hold a poison licence), FEHD permits, iGeoCom and OpenStreetMap, merged by name and distance.
+- **Pharmacies and health and beauty**: the Drug Office register of medicine sellers, and OpenStreetMap.
+- **Hotels and guesthouses, clubs, karaoke** (Home Affairs Department), **schools** (Education Bureau), **fitness rooms and sports centres** (Leisure and Cultural Services Department), **cinemas** (Culture, Sports and Tourism Bureau), **public markets, hawker pitches and trade licences** (FEHD), **Housing Authority shopping centres**, all through the Common Spatial Data Infrastructure portal; other malls, stations and MTR exits from iGeoCom.
+- **Hair and beauty, private gyms**: OpenStreetMap only, and marked in the app as incomplete.
+
+Each place keeps its source key; `places/index.json` lists every source with its date. MTR exits and distances are straight-line, not walking routes: the median shop is 244 m from its nearest exit.
 
 ### Rent nearby
 
-Each shop's panel gives the rents of shops let around it, from the leases Centaline Commercial records. `pipeline/rents.py` takes recorded (not estimated) retail leases of the last three years on the shop's own level: street-level shops for a street-level shopfront, upstairs shops otherwise. It uses the leases within 150 m, or within 300 m where 150 m holds fewer than five. Leases that Centaline places only by street are left out.
+Each shop's card gives the rents of shops let around it, from the leases Centaline Commercial records. `pipeline/rents.py` takes recorded (not estimated) retail leases of the last three years on the shop's own level: street-level shops for a street-level shopfront, upstairs shops otherwise. It uses the leases within 150 m, or within 300 m where 150 m holds fewer than five. Leases that Centaline places only by street are left out.
 
 The panel shows:
 - the median rent per square foot a month, with the middle half of the range;
@@ -130,50 +118,32 @@ The panel shows:
 
 Only these medians reach the app, never a single lease. **12,256 of the 19,967 shopfronts (61%)** have five or more leases nearby; Centaline's records are densest in the main shopping streets. Street-level medians run from $17 to $433 per square foot, with $65 the middle shopfront; upstairs, from $16 to $80, with $33 in the middle.
 
+### Brands, areas and the monthly feed
+
+`pipeline/derive.py` reads only the published app files and writes `brands.json`, `areas.json`, `feed.json` and two fields on each shopfront (its brand and station area). The rules are in its docstring and in `docs/chains-spec.md`; in short:
+- A **brand** is a sign name, normalised (branch names, legal suffixes and generic words such as 餐廳 removed), listed at three or more places since 2016; one hotel or mall block counts once.
+- A sign counts as **no longer listed** only after it has been missing from three monthly files, because licences often drop off for a month or two at renewal. The newest months therefore show new signs only.
+- A **station area** is the shopfronts whose nearest MTR exit belongs to that station, within 800 m.
+- **Rent** in Areas and Site check is a median of street-level lease records with the number of units it rests on, shown only from five.
+
 ## Numbers for Hong Kong
 
 | | |
 | --- | --- |
-| Monthly files read, Jan 2016 to Nov 2026 (EN + TC) | 262, none set aside as damaged |
-| Licence numbers seen | 44,351 |
+| Monthly licence files read, Jan 2016 to Nov 2026 (EN + TC) | 262, none set aside as damaged |
 | Shopfronts on the map, all floors | 19,967 (14,928 listed now) |
 | Street-level shopfronts placed on the map | 12,347 of 12,933 (95%) |
-| Street-level: no change / 1 / 2 / 3 / 4 or more | 9,754 / 2,024 / 418 / 98 / 53 |
 | New street-level shops since 2016 still listed after 3 years | 76% |
 | Current shops with a cuisine label | 12,760 of 14,928 (85%), from OpenRice or the name |
 | Current shops with an OpenRice price per person | 11,007 of 14,751 named shops (75%) |
-| Places on the map | 611 MTR exits, 1,339 stations and termini, 322 hotels, 1,229 schools, 1,025 malls and markets, 262 landmarks, 60 hospitals, 4,534 pharmacies and medicine shops |
-| Shopfronts with a rent median nearby | 12,256 of 19,967 (61%), from 2,994 street-level and 382 upstairs leases since Nov 2023 |
-
-Turnover is highest on the busiest streets. Store changes per street-level shopfront, by FEHD district:
-
-| District | Street-level shopfronts | Store changes per shopfront | Share with at least one change |
-| --- | ---: | ---: | ---: |
-| Wan Chai | 1,165 | 0.41 | 29% |
-| Yau Tsim | 1,148 | 0.35 | 26% |
-| Central/Western | 1,346 | 0.35 | 26% |
-| Kwun Tong | 428 | 0.33 | 19% |
-| Eastern | 816 | 0.33 | 23% |
-| Mong Kok | 993 | 0.31 | 24% |
-| Wong Tai Sin | 291 | 0.30 | 21% |
-| Yuen Long | 902 | 0.25 | 20% |
-| Southern | 236 | 0.25 | 22% |
-| Tsuen Wan | 577 | 0.24 | 18% |
-| Kowloon City | 896 | 0.22 | 19% |
-| Sham Shui Po | 845 | 0.22 | 17% |
-| Tuen Mun | 517 | 0.21 | 15% |
-| Sha Tin | 462 | 0.20 | 17% |
-| Kwai Tsing | 295 | 0.20 | 14% |
-| Sai Kung | 391 | 0.20 | 16% |
-| North | 320 | 0.19 | 16% |
-| Tai Po | 325 | 0.18 | 16% |
-| Islands | 394 | 0.08 | 8% |
+| Shopfronts with a rent median nearby | 12,256 of 19,967 (61%) |
+| Restaurant brands (3+ places) | 1,760 |
+| Station areas, districts | 96, 19 |
+| Places | 13,934 food shops, 1,834 convenience stores, 1,013 supermarkets, 2,773 pharmacies and health and beauty, 1,492 hotels and guesthouses, 5,337 schools, 859 malls, 362 markets, 1,002 entertainment, 2,714 transport, 430 hair and beauty, 163 gyms |
 
 ## Rebuild the data
 
-Use Python 3.12 with DuckDB. A full run downloads about 1.3 GB and takes around an hour, mostly spent waiting on the archive and the Address Lookup Service.
-
-The public checkout includes the app’s exported data. OpenRice listings, places and rents are read from the team's collectors' output (`hk-catering-scraper/out`, `hk-places-scraper/out`, `hk-rent-scraper/out`), which stays out of this repository. For a rebuild using only public inputs, skip `python openrice.py` and continue with `python export.py`. Prices will be unavailable and cuisine labels will come from shop names.
+The public checkout includes the app's exported data. The licence pipeline needs Python 3.12 with DuckDB; a full run downloads about 1.3 GB and takes around an hour. OpenRice listings, places and rents come from the collectors in `hk-catering-scraper/`, `hk-places-scraper/` and `hk-rent-scraper/` (each has a README; `osm.py` and `igeocom.py` need Python 3.12), whose output stays out of this repository. Without them, skip `openrice.py`, `places.py` and `rents.py`: prices, places and rents will be missing and cuisine will come from shop names.
 
 ```bash
 python3 -m venv .venv && source .venv/bin/activate
@@ -183,87 +153,57 @@ python gate0.py probe                  # check the archive answers, EN and TC
 python gate0.py pull --step monthly    # first good file of each month, EN + TC
 python ingest.py                       # dated spans per licence number
 python units.py parse
-python units.py geocode --workers 6     # Address Lookup Service, cached
-python units.py build                  # addresses -> units, FEHD's own position as fallback
+python units.py geocode --workers 6    # Address Lookup Service, cached
+python units.py build                  # addresses -> units
 python histories.py                    # link rules, store changes
 python cuisine.py                      # cuisine guessed from current signs
 python openrice.py                     # optional: match OpenRice listings
 python export.py                       # web/public/data
-python facilities.py                   # iGeoCom places and pharmacies, MTR exit distance
+python facilities.py                   # MTR exits and their distance
 python heat.py                         # shop lifespan tiles
-python rents.py                        # rent medians near each shop (needs hk-rent-scraper/out)
+python rents.py                        # rent medians (needs hk-rent-scraper/out)
+python places.py                       # places layers (needs hk-places-scraper/out, hk-catering-scraper/out)
+python derive.py                       # brands, areas, the monthly feed; brand and station area on each shop
 ```
 
-| Step | File | What it does |
-| --- | --- | --- |
-| Download | `gate0.py` | Lists every archived version and keeps files that pass validation. The archive uses `http://` until May 2021 and `https://` after. A file is quarantined if it is truncated, misses a field, repeats a licence number, or loses more than 8% of its rows. |
-| Spans | `ingest.py` | One row per licence number per unbroken run with the same sign, address, type and endorsements. Checks that the EN and TC files list the same licence numbers each day. |
-| Units | `units.py` | Parses floor, shop numbers and street address by rule, then places each building with the government Address Lookup Service. Where the service finds no match, FEHD's own position for a licence at that address is used. |
-| Histories | `histories.py` | Applies the link rules and counts store changes. |
-| Cuisine | `cuisine.py` | Keyword rules plus hand labels for shops listed now. |
-| OpenRice | `openrice.py` | Matches OpenRice listings to current shops for price and cuisine. |
-| Export | `export.py` | GeoJSON, one history file per unit, a search index. |
-| Places | `facilities.py` | iGeoCom places, Drug Office pharmacies, and each shop's distance to the nearest MTR exit. |
-| Lifespan | `heat.py` | Distance-weighted Kaplan–Meier surface, as 4 km image tiles and a readout grid. |
-| Rent | `rents.py` | Median lease and asking rents near each shop, and the average for each area. |
+The link rules and the derived files have tests: `cd pipeline && python -m unittest discover tests`.
 
-## How it was built
-
-This was built in one overnight session for a hackathon, working with Claude Code, and the commit history follows the build step by step:
-1. The data pipeline: download, spans, address resolution, link rules.
-2. The choice of district.
-3. The map app.
-4. Rounds of fixes found by screenshotting the running app.
-5. A design review, a choice between four rendered marker concepts, and a compare redesign.
-6. Site check, shop lifespan, cuisine and places.
-7. OpenRice prices, and a shop card rebuilt around what a future tenant needs.
-8. A full review before submission: filters for cuisine, price and brand, a benchmark for the site check, shareable links, tests and this live demo.
-9. Rent nearby, pharmacies, and coverage of all of Hong Kong.
-
-The link rules have tests. Two of them replay the real licence records of the hand-checked shopfronts above:
-
-```bash
-cd pipeline && python -m unittest discover tests
-```
-
-`PRODUCT.md` records who the product is for and what it must never claim. `DESIGN.md` records the design system. `web/scripts/shoot.mjs` regenerates every screenshot here from the running app.
+`PRODUCT.md` records who the product is for and what it must never claim; `DESIGN.md` records the design system and the shared tool vocabulary; `docs/chains-spec.md` holds the data contracts.
 
 ## Repository layout
 
 ```
-pipeline/         download, ingest, address resolution, link rules, cuisine, places, export
-  tests/          link-rule tests and the two hand-checked shopfronts
-data/             snapshots.csv (files read) and cuisine_manual.json (hand labels); raw files are not committed
-web/              Vite + React + TypeScript + MapLibre GL app
-  public/data/    exported Hong Kong data
-  public/tiles/   Hong Kong basemap (Protomaps PMTiles extract)
-  src/map/        map layers, pins, places, basemap style
-  src/components/ search, site check, filters, panel, compare, legend, year bar
-docs/             screenshots and brand files
+pipeline/            download, ingest, address resolution, link rules, cuisine, places, rents, derive
+  tests/             link-rule tests, the hand-checked shopfronts, derived files
+hk-*-scraper/        collectors for OpenRice, places and rents (outputs not committed)
+web/                 Vite + React + TypeScript + MapLibre GL app
+  public/data/       exported data: units, histories, places, brands, areas, feed
+  public/tiles/      Hong Kong basemap (Protomaps PMTiles extract)
+  src/map/           map layers, pins, places, basemap style
+  src/components/    sidebar, search, shop and place cards, filters, legend, year bar
+  src/tools/         Site check, Brands, Areas, New and gone, Shortlist, and their shared pieces
+docs/                spec, tool designs, screenshots, brand files
 ```
 
 ## Limits
 
-- Monthly sampling misses a shop that opened and closed between two monthly files.
+- Monthly sampling misses a shop that opened and stopped being listed between two monthly files.
 - 586 street-level addresses (5%) could not be placed reliably and are left off the map.
-- Link rules can be wrong. Every link is labelled with the rule that made it, and the panel lists the records behind it.
-- Where OpenRice has no match, cuisine is a guess from the name, and 2,168 current shops can't be guessed at all.
-- OpenRice prices are the listing's own price band, as collected; they may be out of date for some shops. Matches rest on the matching rules, with no review by hand.
+- Link rules can be wrong. Every link is labelled with the rule that made it, and the card lists the records behind it.
+- Brands are grouped by the name on the restaurant licence. Chains whose shops hold no restaurant licence (many coffee kiosks, takeaway counters) are under-counted or missing, and small groups can be unrelated shops sharing a name.
+- Retail chains are counted from registers that not every branch appears in: 759 Store, AEON and other grocery chains are under-counted. 7-Eleven and Circle K are over-counted by about 8% because some branches appear twice in the Drug Office register.
+- Hair and beauty salons and private gyms have no government list; those on the map are the ones mapped on OpenStreetMap, which is far from complete.
+- Where OpenRice has no match, cuisine is a guess from the name, and about 2,200 current shops can't be guessed at all. OpenRice prices are the listing's own band and may be out of date.
+- Rent nearby is what shops around a unit let for, not the rent of that unit. Centaline records the leases it hears of; large malls and outlying areas have few. Every rent figure gives its sample size.
 - Shop lifespan's colours are centred on Hong Kong's own average.
-- Rent nearby is what shops around a unit let for, not the rent of that unit. Centaline records the leases it hears of, not every lease; leases in large malls and in outlying areas are few. Asking rents are what landlords advertise.
 
 ## Sources and credits
 
-- Restaurant licence lists: Food and Environmental Hygiene Department, via the [DATA.GOV.HK historical archive](https://data.gov.hk/en/help/api-spec).
-- Building locations: [Address Lookup Service](https://www.als.gov.hk), Office of the Government Chief Information Officer.
-- Price per person and cuisine for matched shops: [OpenRice](https://www.openrice.com).
-- Shop rents: [Centaline Commercial](https://oir.centanet.com) leases and listings, as medians.
-- Average rent for each area: Rating and Valuation Department, via [DATA.GOV.HK](https://data.gov.hk).
-- Pharmacies and medicine shops: Drug Office, Department of Health.
-- Places and MTR exits: iGeoCom, Lands Department, via [DATA.GOV.HK](https://data.gov.hk).
-- Basemap: © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors (ODbL), rendered with [Protomaps](https://protomaps.com) and [MapLibre GL JS](https://maplibre.org).
+- Contains data from the Government of the Hong Kong SAR: Food and Environmental Hygiene Department (restaurant, food, trade and hawker licences, public markets); Lands Department (iGeoCom); Department of Health Drug Office (register of medicine sellers); Home Affairs Department (hotels and guesthouses, clubs, karaoke); Education Bureau (schools); Leisure and Cultural Services Department (fitness rooms, sports centres); Culture, Sports and Tourism Bureau (cinemas); Housing Authority (shopping centres); Rating and Valuation Department (area rents); via [DATA.GOV.HK](https://data.gov.hk) and the [Common Spatial Data Infrastructure portal](https://portal.csdi.gov.hk). Building locations from the [Address Lookup Service](https://www.als.gov.hk).
+- Price per person and cuisine for matched shops: [OpenRice](https://www.openrice.com). Shop rents: [Centaline Commercial](https://oir.centanet.com) leases and listings, as medians.
+- © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, available under the Open Database Licence; basemap rendered with [Protomaps](https://protomaps.com) and [MapLibre GL JS](https://maplibre.org).
 
-Reconstructed from FEHD licence lists. Not a record of ownership, tenancy or business performance.
+Reconstructed from public records. Not a record of ownership, tenure or trade.
 
 ## Licence
 

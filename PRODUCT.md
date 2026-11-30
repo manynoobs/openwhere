@@ -12,17 +12,23 @@ Vite + React + TypeScript + MapLibre GL JS, built as a static site that runs ful
 
 ## Users
 
-Anyone in the food business looking for a site in Hong Kong, from a single small shop to a large chain's site-selection team. They scan districts, compare candidate street-level units, and use how often a unit's shop sign has changed since 2016 as one reference point among others.
+**The buyer: restaurant chains' site-selection and expansion teams.** They decide again and again where to open, what to pay and where competitors are moving, and they need evidence they can put in an internal approval paper: figures with a source, a date and a sample size, a table they can print or export, a link a colleague can open.
 
-Secondary audience: hackathon judges watching a three-minute demo and reading the GitHub repository.
+**The funnel: the curious public.** Anyone should be able to open the map without instructions and enjoy a street: what was here before, what is around, how it has changed. Most buyers first meet the product this way.
+
+Also served: a single shop owner looking for one site, who uses the same map and Site check.
 
 ## Product Purpose
 
-OpenWhere (formerly Shopfront Past Lives, 鋪位前世) puts ten years of public restaurant licence records on one map of Hong Kong. Every licensed unit shows how many times its shop sign changed since 2016, and a switchable layer shows where changes are frequent across a whole district. Clicking a unit shows its sign history and the records behind it; units can be pinned and compared on one time axis.
+OpenWhere (formerly Shopfront Past Lives, 鋪位前世) puts ten years of Hong Kong's public shop licence records on one map. Every shopfront that has held a restaurant licence since 2016 shows how many times its sign changed; the food shops, stores and services around them are one tap away as layers; and five tools turn the records into site-selection evidence:
 
-It also answers the site question directly: Site check shows same-cuisine competitors listed now within a chosen radius, how long new shops last around the spot, units licensed before with none listed now, the nearest MTR exit and the places nearby that draw people. Shop lifespan colours the streets by the share of new shops still listed three years after opening.
+- **Site check**: what is around a spot: same-cuisine shops, the district's typical count, turnover, chains, my own branches, shops and services, rent medians.
+- **Brands**: where a chain is listed, how its network moved since 2016, what is listed where it is no longer listed, and station areas it is not in.
+- **Areas**: station areas and districts side by side, and how one area has changed, against Hong Kong.
+- **New and gone**: signs first listed and no longer listed, month by month, where the team cares.
+- **Shortlist**: candidate sites side by side, printed or exported.
 
-Success: in the first seconds a user can see which streets change often and which are stable, and within a minute they can check a spot for their cuisine and shortlist units with the evidence in view.
+Success: in the first seconds a stranger can read a street; within a minute a site-selection analyst can check a spot, look up a competitor's network and save the site; within five they can hand a director a printed comparison whose every number names its source.
 
 ## Positioning
 
@@ -30,21 +36,24 @@ The counts are rebuilt from the FEHD licence lists themselves: provisional and f
 
 ## Operating Context
 
-Used on a laptop while scanning a district, and projected on stage during a three-minute demo. Must run offline.
+Used on a laptop at a desk while scanning districts and preparing approval papers, on a phone while standing on the street, and projected in a meeting. Runs as a static site with no network requests beyond its own files, so it also works offline.
 
 ## Capabilities and Constraints
 
-- Shows only what the licence lists record. Never says closed, failed, left, vacant, operator or tenant. Operator identity is unknown.
-- Shows one number per unit: store changes since 2016. No raw licence-number counts and no raw-versus-reconstructed comparison in the interface.
-- Does not generate advice, questions to ask, scores, grades or predictions.
-- The shop lifespan layer and the places layer are off by default and switched on by the user.
-- Cuisine is guessed from shop names and always labelled as such; rent is not shown because no reliable public per-shop source exists.
-- Price ranges may come from a teammate's OpenRice data, pending; OpenRice terms restrict copying, so raw scraped data must not be committed to the public repository.
+- Shows only what the records show. A sign is "listed", "first listed" or "no longer listed". Never says closed, failed, left, vacant, operator or tenant; who runs a shop is unknown.
+- No scores, grades, rankings, predictions or advice. Tools screen and compare on stated facts ("station areas with 100+ restaurants and no branch of this brand"), the user chooses any sort order, and no row or column is marked better or worse.
+- Every figure names its source and date; small samples say so ("from 7 leases"); unknown is "No data", never zero.
+- Rent **is** shown, as medians of recorded leases nearby on the same level with their sample size and the area average beside them; never a single lease, and never as the rent of the unit itself.
+- Places layers (food shops, convenience stores, supermarkets, pharmacies and more) come from government registers and OpenStreetMap; categories known to be incomplete say so.
+- Cuisine is from OpenRice where matched, otherwise guessed from the shop's name and labelled as such. OpenRice and Centaline terms restrict copying, so raw scraped data is never committed; only matched labels and medians reach the app.
+- The shop lifespan layer and the places layers are off by default.
 - Interface language: English. Shop signs and addresses are shown in Chinese and English side by side.
 
 ## Evidence on Hand
 
-- FEHD restaurant licence lists (EN and TC), archived versions from 1 Jan 2016 to 13 Nov 2026 via DATA.GOV.HK, about 3,830 versions per language.
+- FEHD restaurant licence lists (EN and TC), monthly files from Jan 2016 to Nov 2026 via DATA.GOV.HK.
+- FEHD food, trade and hawker licences; Drug Office register; Home Affairs, Education Bureau, LCSD, Culture, Sports and Tourism Bureau and Housing Authority lists via the CSDI portal; Lands Department iGeoCom; OpenStreetMap.
+- Centaline Commercial lease records and listings (as medians); Rating and Valuation Department area rents; OpenRice price bands and cuisines (matched shops only).
 - Address Lookup Service building coordinates.
 - No user testimonials, press quotes or business-outcome data exist; none may be invented.
 
@@ -52,8 +61,9 @@ Used on a laptop while scanning a district, and projected on stage during a thre
 
 1. Say only what the records show; unknown is a real state, shown as such.
 2. One number a person can read at a glance, with the evidence one click away.
-3. The map is the product: scanning comes first, detail opens beside it without losing the map.
-4. Calm by default; colour is reserved for change frequency.
+3. The map is the product: scanning comes first, detail and tools open beside it without losing the map.
+4. Calm by default; colour is reserved for data (change frequency, place categories, a compared brand).
+5. A tool opens with its answer, not with controls; secondary detail waits behind a disclosure.
 
 ## Accessibility & Inclusion
 
