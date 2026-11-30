@@ -234,7 +234,8 @@ class Counting(unittest.TestCase):
         y = {yr: i for i, yr in enumerate(D.YEARS)}
         self.assertEqual([i for i, n in enumerate(r["opened"]) for _ in range(n)], [y[2018], y[2019], y[2022]])
         self.assertEqual([i for i, n in enumerate(r["gone"]) for _ in range(n)], [y[2020]])
-        self.assertEqual(r["stay_median_months"], 30)
+        # one branch no longer listed: too few for a median stay
+        self.assertEqual((r["stay_median_months"], r["stay_n"]), (None, 1))
         by_unit = {b[0]: b for b in r["branches"]}
         self.assertEqual(by_unit[us[0]["id"]][2], None)
         self.assertEqual(by_unit[us[1]["id"]][2:], ["2020-06", "飯吧 · Rice Bar"])
@@ -253,14 +254,183 @@ class Feed(unittest.TestCase):
         self.assertEqual(months[0], LATEST)
         self.assertEqual(len(months), 24)
         self.assertEqual(months[-1], "2024-12")
-        self.assertEqual(events, [[1, "n", us[0]["id"], "新開 · New One"],
-                                  [3, "n", us[4]["id"], ""],
-                                  [5, "g", us[1]["id"], "已去 · Gone One"]])
+        self.assertEqual([e[:4] for e in events], [[1, "n", us[0]["id"], "新開 · New One"],
+                                                   [3, "n", us[4]["id"], ""],
+                                                   [5, "g", us[1]["id"], "已去 · Gone One"]])
+        self.assertTrue(all(len(e) == 6 for e in events))
 
     def test_hold_from_renewal_lag(self):
         meta = {"renewal_lag": {"months": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 16, 18],
                                 "n": [14393, 2891, 868, 279, 87, 46, 19, 13, 4, 3, 1, 1, 1]}}
         self.assertEqual(D.hold_months(meta), 3)
+
+
+def brand_rows(us, cu="noodles"):
+    brands, _, _ = D.build_brands(us)
+    return D.brand_records(brands, {u["id"]: u for u in us}, {u["id"]: {"cu": cu} for u in us}, FIRST, LATEST, 3)
+
+
+class DisplayNames(unittest.TestCase):
+    def names(self, signs):
+        """one unit per (en, tc) pair, all listed now"""
+        us = [unit(hist(sign(en, tc, "2018-01", LATEST))) for en, tc in signs]
+        rows = brand_rows(us)
+        self.assertEqual(len(rows), 1, [r["k"] for r in rows])
+        return rows[0]["en"], rows[0]["tc"]
+
+    def test_company_suffix_and_branch_cut(self):
+        self.assertEqual(self.names([("Noodle Lab Company Limited", "麵研所有限公司"),
+                                     ("Noodle Lab (Tsuen Wan)", "麵研所(荃灣分店)"),
+                                     ("Noodle Lab - Olympian City Shop", "麵研所 - 奧海城店")]),
+                         ("Noodle Lab", "麵研所"))
+
+    def test_place_after_the_name_is_cut(self):
+        self.assertEqual(self.names([("Sushiro Tuen Mun", "壽司郎屯門店"), ("Sushiro Kwai Fong", "壽司郎葵芳店"),
+                                     ("SUSHIRO (MARITIME SQUARE 1)", "壽司郎(青衣城1)")]),
+                         ("Sushiro", "壽司郎"))
+
+    def test_kind_of_place_word_is_kept(self):
+        self.assertEqual(self.names([("Tsui Wah Restaurant", "翠華餐廳")] * 3), ("Tsui Wah Restaurant", "翠華餐廳"))
+
+    def test_only_a_company_name_is_not_shown(self):
+        # the English side carries only the licensee company, which is not the shop's name
+        en, tc = self.names([("Fresh Field Holdings Limited", "農田湘菜"), ("農田湘菜", "農田湘菜"),
+                             ("農田湘菜", "農田湘菜")])
+        self.assertEqual((en, tc), ("", "農田湘菜"))
+
+    def test_trading_name_preferred_to_company_name(self):
+        en, _ = self.names([("Pacific Coffee Company Limited", "Pacific Coffee Company Limited"),
+                            ("PACIFIC COFFEE", "PACIFIC COFFEE"), ("Pacific Coffee", "Pacific Coffee")])
+        self.assertEqual(en, "Pacific Coffee")
+
+    def test_shouting_is_title_cased(self):
+        self.assertEqual(self.names([("BAFANG YUNJI", "八方雲集")] * 3), ("Bafang Yunji", "八方雲集"))
+        # a mixed-case spelling is preferred when there is one, even if rarer
+        self.assertEqual(self.names([("YU MAI", "魚米")] * 3 + [("Yu Mai", "魚米")]), ("Yu Mai", "魚米"))
+
+    def test_generic_english_name_still_shown(self):
+        self.assertEqual(self.names([("Milk Cafe", "牛奶冰室")] * 3), ("Milk Cafe", "牛奶冰室"))
+
+    def test_display_table_overrides(self):
+        en, tc = self.names([("McDonald's Restaurant", "麥當勞餐廳")] * 3)
+        self.assertEqual((en, tc), ("McDonald's", "麥當勞"))
+
+    def test_smart_case(self):
+        self.assertEqual(D.smart_case("KFC"), "KFC")
+        self.assertEqual(D.smart_case("MOS BURGER"), "MOS Burger")
+        self.assertEqual(D.smart_case("MAK'S NOODLE"), "Mak's Noodle")
+        self.assertEqual(D.smart_case("GING SUN HO KING OF BUN"), "Ging Sun Ho King of Bun")
+        self.assertEqual(D.smart_case("PRET A MANGER"), "Pret A Manger")
+        self.assertEqual(D.smart_case("HAAGEN-DAZS"), "Haagen-Dazs")
+        self.assertEqual(D.smart_case("Lok Yuen MASTER OF FISH BALL"), "Lok Yuen Master of Fish Ball")
+        self.assertEqual(D.smart_case("CHICHA San Chen"), "CHICHA San Chen")
+        self.assertEqual(D.smart_case("Café de Coral"), "Café de Coral")
+
+
+class MultiBrandSigns(unittest.TestCase):
+    def test_sign_naming_two_brands_counts_for_both(self):
+        us = [unit(hist(sign("Noodle Lab", "麵研所", "2018-01", LATEST))) for _ in range(3)]
+        us += [unit(hist(sign("Rice Bar", "飯吧", "2018-01", LATEST))) for _ in range(3)]
+        us += [unit(hist(sign("Noodle Lab / Rice Bar", "麵研所 / 飯吧", "2019-01", LATEST)))]
+        rows = {r["k"]: r for r in brand_rows(us)}
+        self.assertEqual((rows["noodlelab"]["now"], rows["ricebar"]["now"]), (4, 4))
+
+    def test_second_name_alone_does_not_make_a_brand(self):
+        # "Pop Up" is named only after another brand on shared signs: not a brand of its own
+        us = [unit(hist(sign("Noodle Lab", "麵研所", "2018-01", LATEST))) for _ in range(3)]
+        us += [unit(hist(sign("Noodle Lab / Pop Up Kiosk", "麵研所 / 快閃亭", "2019-01", LATEST))) for _ in range(3)]
+        self.assertEqual([r["k"] for r in brand_rows(us)], ["noodlelab"])
+
+
+class BrandFields(unittest.TestCase):
+    def test_stay_median_needs_five(self):
+        def gone(first, last):
+            return unit(hist(sign("Noodle Lab", "麵研所", first, last)))
+        us = [gone("2017-01", "2017-12"), gone("2018-01", "2018-06"), gone("2018-01", "2019-12"),
+              gone("2019-01", "2020-12"), unit(hist(sign("Noodle Lab", "麵研所", FIRST, "2019-01")))]
+        r = brand_rows(us)[0]
+        # the branch listed in the first file has no known start, so it does not count
+        self.assertEqual((r["stay_n"], r["stay_median_months"]), (4, None))
+        us.append(gone("2020-01", "2022-12"))
+        r = brand_rows(us)[0]
+        self.assertEqual((r["stay_n"], r["stay_median_months"]), (5, 24))
+
+    def test_next_keeps_one_sign_and_counts_the_rest(self):
+        mall = unit(hist(sign("Noodle Lab", "麵研所", "2018-01", "2020-06")),
+                    hist(sign("Rice Bar", "飯吧", "2021-01", LATEST)),
+                    hist(sign("Soup Hut", "湯屋", "2021-01", LATEST)),
+                    hist(sign("Tea Spot", "茶點", "2022-01", LATEST)))
+        us = [mall] + [unit(hist(sign("Noodle Lab", "麵研所", "2018-01", LATEST))) for _ in range(2)]
+        r = brand_rows(us)[0]
+        row = next(b for b in r["branches"] if b[0] == mall["id"])
+        self.assertEqual(row[3], "飯吧 · Rice Bar")
+        self.assertEqual(r["next_more"], {str(mall["id"]): 2})
+        self.assertTrue(all(len(b) == 4 for b in r["branches"]))
+
+
+class AreaRent(unittest.TestCase):
+    def ctx(self, us):
+        return {"units": {u["id"]: u for u in us}, "props": {u["id"]: {"cu": "", "pr": -1} for u in us},
+                "brand_now": {}, "first_m": FIRST, "latest_m": LATEST, "hold": 3, "price_bands": []}
+
+    def test_shared_lease_sets_count_once(self):
+        def shop(psf, n):
+            u = unit(hist(sign("Shop", "店", "2019-01", LATEST)))
+            u["rent"]["leases"] = {"n": n, "psf": psf, "psf_low": psf - 5, "psf_high": psf + 5, "area": 500, "rent": 1}
+            return u
+        # six units in one building share one set of nearby leases at $20; three other places
+        us = [shop(20, 7) for _ in range(6)] + [shop(60, 5), shop(80, 6), shop(100, 8)]
+        s = D.area_stats([u["id"] for u in us], self.ctx(us))
+        self.assertEqual((s["psf_n"], s["psf_pools"]), (9, 4))
+        self.assertEqual(s["psf"], 70)  # median of 20, 60, 80, 100; a median of units would say 20
+
+    def test_one_lease_set_is_not_enough(self):
+        us = []
+        for _ in range(6):
+            u = unit(hist(sign("Shop", "店", "2019-01", LATEST)))
+            u["rent"]["leases"] = {"n": 5, "psf": 30, "psf_low": 25, "psf_high": 35, "area": 500, "rent": 1}
+            us.append(u)
+        s = D.area_stats([u["id"] for u in us], self.ctx(us))
+        self.assertEqual((s["psf"], s["psf_n"], s["psf_pools"]), (None, 6, 1))
+
+    def test_upstairs_units_are_left_out(self):
+        us = [unit(hist(sign("Up", "上", "2019-01", LATEST)), street=False, rent_psf=p) for p in (10, 20, 30, 40, 50)]
+        s = D.area_stats([u["id"] for u in us], self.ctx(us))
+        self.assertEqual((s["psf"], s["psf_n"]), (None, 0))
+
+
+class FeedSignFacts(unittest.TestCase):
+    def test_cuisine_and_brand_of_each_sign(self):
+        noodle = [unit(hist(sign("Noodle Lab", "麵研所", "2018-01", LATEST))) for _ in range(3)]
+        # a sign no longer listed, named after nothing the rules know; its brand says noodles
+        nl_gone = unit(hist(sign("Noodle Lab", "麵研所", "2019-01", "2026-03"), not_seen="2026-04-01"))
+        # a sign no longer listed whose name says what it is
+        sushi_gone = unit(hist(sign("Sushi Taro", "太郎壽司", "2019-01", "2026-03"), not_seen="2026-04-01"),
+                          hist(sign("Plain", "平凡", "2026-06", LATEST)))
+        # a sign first listed and listed now: the unit's own cu (from OpenRice in the app)
+        new_now = unit(hist(sign("Plain Two", "平凡二", "2026-06", LATEST)))
+        # nothing to go on
+        odd_gone = unit(hist(sign("Zzyzx", "怪", "2019-01", "2026-03"), not_seen="2026-04-01"))
+        us = noodle + [nl_gone, sushi_gone, new_now, odd_gone]
+        brands, _, groups = D.build_brands(us)
+        kog = {g: b["key"] for g, b in brands.items()}
+        cu_of = {u["id"]: "" for u in us}
+        cu_of[new_now["id"]] = "korean"
+        cu_of[sushi_gone["id"]] = "western"  # describes "Plain", listed now, not the sushi sign
+        _, events = D.feed_events(us, FIRST, LATEST, 3, cu_of=cu_of,
+                                  brand_of=lambda u, s: D.sign_brand(s, groups, D.unit_ctx(u), kog),
+                                  brand_cu={"noodlelab": "noodles"})
+        got = {(e[1], e[2]): (e[4], e[5]) for e in events}
+        self.assertEqual(got[("g", nl_gone["id"])], ("noodles", "noodlelab"))
+        self.assertEqual(got[("g", sushi_gone["id"])], ("japanese", ""))
+        self.assertEqual(got[("n", sushi_gone["id"])], ("western", ""))
+        self.assertEqual(got[("n", new_now["id"])], ("korean", ""))
+        self.assertEqual(got[("g", odd_gone["id"])], ("unknown", ""))
+
+    def test_rules_match_cuisine_py(self):
+        self.assertEqual(D.guess_cuisine({"en": "McDonald's", "tc": "麥當勞"}), "fast_food")
+        self.assertEqual(D.guess_cuisine({"en": "Ichiran", "tc": "一蘭拉麵"}), "fast_food")  # first rule wins
+        self.assertEqual(D.guess_cuisine({"en": "No Record", "tc": "沒有記錄"}), "unknown")
 
 
 if __name__ == "__main__":

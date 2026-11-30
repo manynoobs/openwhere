@@ -56,18 +56,26 @@ interface BrandsFile {
 }
 interface Brand {
   k: string;                      // key: normalised name, stable
-  en: string; tc: string;         // display names, either may be ""
+  en: string; tc: string;         // display names (trading name, not the licensee company), either may be "" (see "Brand names" below)
   cu: string;                     // most common cuisine group among branches listed now ("" if none)
   now: number;                    // branches listed in the latest file
   ever: number;                   // branches since 2016
   opened: number[];               // 11 numbers, 2016..2026: branches first listed that year
   gone: number[];                 // 11 numbers: branches last listed that year (not counting ones still listed, nor ones last listed within hold_months of the latest file)
-  stay_median_months: number | null; // median listed span of branches no longer listed (those first listed after the first 2016 file, so the span is known)
+  stay_median_months: number | null; // median listed span of branches no longer listed (those first listed after the first 2016 file, so the span is known); null when stay_n < 5 (CHANGED 2026-11-30: was given from any number)
+  stay_n: number;                 // ADDED 2026-11-30, optional for readers: how many branches the median rests on (no longer listed, past hold_months, first listed after the first file)
   // unit id, first listed "YYYY-MM", last listed "YYYY-MM" or null if still listed,
-  // and for branches no longer listed the sign listed at that unit now ("" if none)
+  // and for branches no longer listed the sign listed at that unit now ("" if none).
+  // CHANGED 2026-11-30: `next` is one sign only (the first sign history listed now at the unit);
+  // it used to join every sign at a mall-level unit with " | ". The rest are counted in next_more.
   branches: [id: number, from: string, to: string | null, next: string][];
+  next_more?: Record<string, number>; // ADDED 2026-11-30, optional for readers: unit id (as a string) -> how many more signs are listed now at that unit besides `next`; only units with more than one, and the key is absent when no unit has more
 }
 ```
+
+**Brand names** (`en`, `tc`). Each name on a brand's signs is cut to the shortest start that still gives the brand's key, which drops places, branch parts, shop numbers and legal suffixes ("Sushiro Tuen Mun" → "Sushiro", "太平洋咖啡有限公司" → "太平洋咖啡") and keeps a trailing kind-of-place word ("Tsui Wah Restaurant", "翠華餐廳"). The spelling on most shopfronts wins; spellings differing only in case, spaces or punctuation count together, a mixed-case one is preferred, and one only in capitals is title-cased with known stylings kept (KFC, MX, MOS Burger, McDonald's, TamJai SamGor). A name that only names the licensee company ("… Holding Limited") is never shown unless it is named after the brand itself, so a side can be "" rather than wrong. A table in `derive.py` (DISPLAY) fixes about 35 of the largest brands, filling the other language only where the brand's Hong Kong name is certain (Sukiya has no Chinese name, so `tc` is ""). About 300 brands have no English and 330 no Chinese name, because their signs carry only one language.
+
+**Multi-brand signs** (ADDED 2026-11-30). One licence can carry several names ("MX / Starbucks", "Genki Sushi / Dondonya", "KFC / Pizza Hut"). Whether a name is a brand is decided on the first-named brand of each sign alone (MIN_BRANCHES at 3+ places). A sign naming several brands then also counts its unit as a branch of every other brand it names that is a brand on that footing; a name that only ever appears after another brand's name is not made a brand. The same unit can therefore be a branch of two brands, and `areas.json` `top` counts it under each (`chain` counts it once).
 
 ### `areas.json`
 ```ts
@@ -86,13 +94,15 @@ interface AreaStats {
   gone3: number | null;           // share of street-level signs first listed 2016..(latest-3y) no longer listed three years later (the map's shop-lifespan definition); null under 20 signs
   cu: Record<string, number>;     // cuisine group -> restaurants listed now ("unknown" included)
   pr: number[];                   // count per meta.price_bands index, listed now
-  psf: number | null;             // median street-level lease HK$/sq ft a month across units with rent data; null under 5
+  psf: number | null;             // median street-level lease HK$/sq ft a month, whole dollars (CHANGED 2026-11-30, see below); null under 5 units with rent data or under 3 distinct lease sets
+  psf_n: number;                  // ADDED 2026-11-30, optional for readers: street-level units with rent data behind psf
+  psf_pools: number;              // ADDED 2026-11-30, optional for readers: distinct sets of nearby leases among those units (the real breadth of the evidence; neighbouring units share one set)
   chain: number;                  // restaurants listed now that belong to a brand in brands.json
   top: string[];                  // up to 8 brand keys with most branches here now
 }
 ```
 
-### `feed.json`
+**How `psf` is counted** (CHANGED 2026-11-30). Each unit's rent figure (`units/<id>.json` `rent.leases`, from `pipeline/rents.py`) is the median of recorded leases on the same level within 150 m, or 300 m when 150 m holds fewer than 5, so units next to each other carry the same set of leases. The area figure used to be the median over units, which let one mall or block with many licensed units outvote the rest (Kwun Tong read HK$215, Kowloon Bay HK$105.5). Now each distinct lease set (same n, median, quartiles, area and rent) counts once, and `psf` is the median over those sets, rounded to whole dollars. Only units whose own rent level is street (`rent.level == "street"`) count; upstairs units never do.
 ```ts
 interface FeedFile {
   generated: string;
@@ -103,13 +113,19 @@ interface FeedFile {
   hold_months: number;
   months: string[];               // the last 24 "YYYY-MM", newest first
   // month index, "n" first listed or "g" no longer listed (the month of the first file without it),
-  // unit id, sign (tc · en as available; "" when the records hold only a placeholder)
-  events: [m: number, t: "n" | "g", id: number, sign: string][];
+  // unit id, sign (tc · en as available; "" when the records hold only a placeholder),
+  // ADDED 2026-11-30, optional for readers (older code reading only the first four keeps working):
+  // cu: cuisine group of that sign (see below), "unknown" when nothing says;
+  // b: brand key of that sign in brands.json, "" when none (the same per-sign assignment that builds
+  //    brands.json `branches`, so no need to match months; a multi-brand sign gives its first-named brand)
+  events: [m: number, t: "n" | "g", id: number, sign: string, cu?: string, b?: string][];
 }
 ```
 
+**Cuisine of a feed event's sign**, first that applies: (1) the sign listed now at the unit (the one units.geojson `cu` describes): the unit's `cu` (OpenRice's cuisine where matched, else the guess); (2) the rule-based guess from the sign's own names, with the same keyword rules as `pipeline/cuisine.py` (read from that file, so they stay in step); (3) the `cu` of units where a sign with the same names is listed now; (4) the `cu` of the sign's brand; (5) "unknown". OpenRice cuisines exist only for signs listed now, so older signs rest on (2)-(4). For the 2026-11 data, 32% of events are "unknown" (23% of "n", 41% of "g"; 218 events have no usable sign name at all).
+
 ### Added to each feature in `units.geojson`
-- `b`: brand key when the sign listed now (or the last sign) belongs to a brand in `brands.json`, else absent.
+- `b`: brand key when the sign listed now (or the last sign) belongs to a brand in `brands.json`, else absent. For a multi-brand sign, its first-named brand, else the first other brand it names.
 - `st`: station-area id, when within 800 m of a station.
 
 All four are written by `pipeline/derive.py` from the published files alone (no raw archive): `python3 pipeline/derive.py`. `generated` is meta.json's `generated`, so reruns give identical files.

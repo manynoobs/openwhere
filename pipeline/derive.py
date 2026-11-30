@@ -8,7 +8,8 @@ it runs without the raw licence archive. Standard library only. Writes:
 
   brands.json   restaurant brands (a sign name listed at 3+ shopfronts since 2016)
   areas.json    Hong Kong, FEHD districts and MTR station areas compared
-  feed.json     signs first listed / no longer listed, month by month, last 24 months
+  feed.json     signs first listed / no longer listed, month by month, last 24 months, each with
+                the sign's cuisine group and brand
   units.geojson adds `b` (brand key) and `st` (station-area id) to each feature
 
 The contracts are in docs/chains-spec.md ("Data contracts"). Running it twice gives identical
@@ -31,7 +32,16 @@ join different brands through one odd sign. A brand needs MIN_BRANCHES shopfront
 
 Each sign history at a unit is cut into runs of signs of the same brand; a run is a branch,
 with the months it was first and last listed. Runs of one brand at one unit less than a year
-apart are one branch (licence renewals and replacements).
+apart are one branch (licence renewals and replacements). Whether a name is a brand is decided on
+the first name of each sign; a sign naming several brands ("MX / Starbucks") then also counts as
+a branch of each other brand it names that is a brand on that footing.
+
+Display names: each name on a brand's signs is cut to the shortest start that still gives its key
+(dropping places, branches, shop numbers and legal suffixes, keeping a trailing "Restaurant" or
+"餐廳"); the spelling on most shopfronts wins, a mixed-case spelling before one in capitals, and
+capitals are title-cased with known stylings kept (smart_case). A name that only names the
+licensee company is shown only when it is named after the brand. DISPLAY fixes the largest brands
+where the rules still go wrong. `--report` prints the top 150 with what the rules chose.
 """
 import difflib
 import json
@@ -50,7 +60,9 @@ MIN_BRANCHES = 3
 STATION_RADIUS = 800  # metres
 GONE3_MONTHS = 36  # mirrors heat.py HORIZON
 GONE3_MIN = 20
-PSF_MIN = 5
+PSF_MIN = 5  # units with street-level lease data an area needs for a rent figure
+PSF_POOLS_MIN = 3  # ... and distinct sets of nearby leases among them
+STAY_MIN = 5  # branches no longer listed (with a known start) a median stay needs
 FEED_MONTHS = 24
 SAME_BRANCH_GAP = 12  # months: runs of one brand at one unit this close are one branch
 
@@ -176,12 +188,62 @@ JOIN = {
     ("watamijapanesecasual", "和民居食屋"), ("trustycongeeking", "靠得住粥麵小館"),
     ("thealchemistcafebistro", "牧羊少年咖啡館"), ("wheatfieldx", "wheatfieldxborschnoodles"),
 }
-# display names where the signs do not carry a usable one (key -> en, tc)
+# Display names the rules still get wrong, for the largest brands (key -> en, tc; None keeps
+# what the rules chose, "" means no name in that language). Only names that are certain: the
+# brand's own trading name in Hong Kong, never a guessed translation.
 DISPLAY = {
-    "美心mx": ("MX", "美心MX"),
+    "mcdonalds": ("McDonald's", "麥當勞"),
+    "大家樂": ("Café de Coral", "大家樂"),
+    "fairwoodfastfood": ("Fairwood", "大快活"),
+    "starbuckscoffee": ("Starbucks", "星巴克"),
     "譚仔雲南米線": ("TamJai Yunnan Mixian", "譚仔雲南米線"),
     "譚仔三哥米線": ("TamJai SamGor Mixian", "譚仔三哥米線"),
+    "saizeriyaitalian": ("Saizeriya", "薩莉亞"),
+    "八方雲集": ("Bafang Dumpling", "八方雲集"),
+    "pacificcoffee": ("Pacific Coffee", "太平洋咖啡"),
+    "百份百": ("Cafe 100%", "百份百"),
+    "一粥麵": ("Super Super Congee & Noodles", "一粥麵"),
+    "美心mx": ("MX", "美心MX"),
+    "sushiexpress": ("Sushi Express", "爭鮮"),
+    "袁記雲餃": ("Yuan Ji Dumpling", "袁記雲餃"),
+    "sukiya": ("Sukiya", ""),
+    "mosburger": ("MOS Burger", None),
+    "pizzaexpress": ("PizzaExpress", None),
+    "gyukakujapaneseyakiniku": ("Gyu-Kaku", "牛角"),
+    "subway": ("Subway", "賽百味"),
+    "haagendazs": ("Häagen-Dazs", None),
+    "添好運點心": ("Tim Ho Wan", "添好運"),
+    "noccoffee": ("NOC Coffee Co.", None),
+    "comebuytea": ("Comebuy", None),
+    "湊湊茶米茶": ("Coucou Tea Mi Tea", "湊湊茶米茶"),
+    "翠華": ("Tsui Wah Restaurant", "翠華餐廳"),
+    "居食屋和民": ("Watami", "和民"),
+    "靠得住": ("Trusty Congee King", "靠得住"),
+    "curryhousecocoichibanya": ("CoCo Ichibanya", None),
+    "ucccoffee": ("UCC Coffee Shop", None),
+    "moscafe": ("MOS Cafe", None),
+    "teawoodtaiwanesecafe": ("Teawood", "茶木"),
+    "putien": ("PUTIEN", "莆田"),
+    "marksandspencer": ("Marks & Spencer", "馬莎"),
 }
+
+# Words written in a fixed way whatever the case of the sign ("KFC", "MOS Burger", "TamJai").
+STYLE = {w.lower(): w for w in [
+    "McDonald's", "KFC", "MX", "MOS", "IKEA", "TamJai", "SamGor", "HK", "BBQ", "UCC", "NOC", "PHI", "YKY",
+    "CHAGEE", "PUTIEN", "II", "III", "IV", "USA", "NYC", "DIY", "OK", "TST", "CJ", "CoCo", "PizzaExpress",
+    "Häagen-Dazs", "SOHO", "K11", "XO", "BB", "BLT", "DIM", "TKO",
+]}
+STYLE["dim"] = "Dim"
+SMALL_WORDS = {"of", "and", "de", "du", "des", "la", "le", "on", "in", "at", "by", "for", "to", "with", "the", "da", "di"}
+# a sign that names a company rather than a shop
+COMPANY = re.compile(r"\b(?:limited|ltd)\b\.?|\bholdings?\b|\bcorporation\b|有限公司", re.I)
+LEGAL_TOKENS = {"limited", "ltd", "ltd.", "co", "co.", "company", "corporation", "corp", "holdings", "holding",
+                "group", "(hk)", "hk", "h.k.", "international"}
+# kind-of-place words kept at the end of a display name ("Victoria Harbour Restaurant", "翠華餐廳")
+KIND_EN = {"restaurant", "restaurants", "shop", "cafe", "café", "kitchen", "bistro", "bar", "dining", "eatery",
+           "steakhouse", "noodle", "noodles", "dessert", "desserts", "bakery", "cuisine", "congee"}
+KIND_ZH = {"餐廳", "茶餐廳", "酒家", "酒樓", "冰室", "冰廳", "餐室", "小館", "茶室", "麵家", "粥店", "專門店",
+           "粥品", "甜品", "茶座"}
 # keys that are never a brand even with 3+ shopfronts (common phrases, not one business)
 NOT_BRAND = set()
 
@@ -543,25 +605,55 @@ def sign_group(sign, groups, ctx=None):
     return gs[-1]  # a SPLIT pair: the Chinese name decides
 
 
-def brand_runs(u, groups):
-    """Cut each sign history of a unit into runs of one brand group: (group, first, last, hist index)."""
+def name_parts(s):
+    """the names on one sign, in order: "MX / Starbucks" -> ["MX", "Starbucks"]"""
+    s = unicodedata.normalize("NFKC", s or "")
+    s = re.split(r"\b[tT]/[aA]\b", s)[-1]
+    return [p.strip() for p in re.split(r"\s*[/／|;]\s*", s) if p.strip() and not is_placeholder(p)]
+
+
+def sign_groups(sign, groups, ctx=None, extra=frozenset()):
+    """Brand groups a sign names: the first-named brand (as sign_group), then any brand named
+    after it on a multi-brand sign ("MX / Starbucks") whose group is in `extra`."""
+    first = sign_group(sign, groups, ctx)
+    out = [first] if first is not None else []
+    if not extra:
+        return out
+    for n in (sign.get("en"), sign.get("tc")):
+        for p in name_parts(n)[1:]:
+            k = name_key(p, ctx)
+            g = groups.get(k) if k else None
+            if g is not None and g in extra and g not in out:
+                out.append(g)
+    return out
+
+
+def brand_runs(u, groups, extra=frozenset()):
+    """Cut each sign history of a unit into runs of one brand group: (group, first, last, hist index).
+
+    A sign naming several brands ("MX / Starbucks") belongs to a run of each of them (only the
+    first-named one, unless the others are in `extra`)."""
     runs = []
     ctx = unit_ctx(u)
     for hi, h in enumerate(u["sign_histories"]):
-        cur = None
-        for s in sorted(h["signs"], key=lambda s: (s["first_seen"], s["last_seen"])):
-            g = sign_group(s, groups, ctx)
-            if g is None:
-                continue  # placeholders and generic names neither start nor end a run
-            if cur and cur[0] == g:
-                cur[1] = min(cur[1], s["first_seen"])
-                cur[2] = max(cur[2], s["last_seen"])
-            else:
-                if cur:
+        signs = sorted(h["signs"], key=lambda s: (s["first_seen"], s["last_seen"]))
+        sgs = [sign_groups(s, groups, ctx, extra) for s in signs]
+        for g in dict.fromkeys(g for gl in sgs for g in gl):
+            cur = None
+            for s, gl in zip(signs, sgs):
+                if not gl:
+                    continue  # placeholders and generic names neither start nor end a run
+                if g in gl:
+                    if cur:
+                        cur[1] = min(cur[1], s["first_seen"])
+                        cur[2] = max(cur[2], s["last_seen"])
+                    else:
+                        cur = [g, s["first_seen"], s["last_seen"], hi]
+                elif cur:
                     runs.append(tuple(cur))
-                cur = [g, s["first_seen"], s["last_seen"], hi]
-        if cur:
-            runs.append(tuple(cur))
+                    cur = None
+            if cur:
+                runs.append(tuple(cur))
     # one brand at one unit, runs less than a year apart: one branch
     runs.sort(key=lambda r: (r[0], r[1]))
     out = []
@@ -579,26 +671,29 @@ def sign_label(s):
     return " · ".join(dict.fromkeys(names))
 
 
-def clean_display(s):
-    s = unicodedata.normalize("NFKC", s or "").strip()
-    s = re.split(r"\s+/\s+", s)[0]
-    t = re.sub(r"\s*[(（][^)）]*[)）]\s*", " ", s).strip()
-    t = re.sub(r"\s+", " ", t or s)
-    return t
-
-
-def build_brands(units, log=None):
-    """Brands with MIN_BRANCHES places or more: group -> {key, en, tc, branches: [(unit, first, last)]}"""
-    groups = group_keys(units, log)
-    branches = defaultdict(list)  # group -> [unit id, first, last, ...]
-    names_en, names_tc, keys = defaultdict(Counter), defaultdict(Counter), defaultdict(Counter)
-    unit_runs = {}
-    points = {u["id"]: (round(u["lon"], 3), round(u["lat"], 3)) for u in units}
+def brand_branches(units, groups, extra=frozenset()):
+    """group -> [(unit id, first month, last month)], and unit id -> runs"""
+    branches, unit_runs = defaultdict(list), {}
     for u in units:
-        runs = brand_runs(u, groups)
+        runs = brand_runs(u, groups, extra)
         unit_runs[u["id"]] = runs
         for g, first, last, hi in runs:
             branches[g].append((u["id"], ym(first), ym(last)))
+    return branches, unit_runs
+
+
+def build_brands(units, log=None):
+    """Brands with MIN_BRANCHES places or more: group -> {key, en, tc, branches: [(unit, first, last)]}
+
+    Whether a name is a brand is decided on the first-named brand of each sign alone. A sign that
+    names several brands ("MX / Starbucks", "Genki Sushi / Dondonya") then also counts as a branch
+    of every other brand it names that is a brand on that footing.
+    """
+    groups = group_keys(units, log)
+    points = {u["id"]: (round(u["lon"], 3), round(u["lat"], 3)) for u in units}
+    branches, _ = brand_branches(units, groups)
+    keys = defaultdict(Counter)
+    for u in units:
         ctx = unit_ctx(u)
         for h in u["sign_histories"]:
             for s in h["signs"]:
@@ -606,25 +701,32 @@ def build_brands(units, log=None):
                 if g is None:
                     continue
                 for n in (s.get("en"), s.get("tc")):
-                    if not n or is_placeholder(n):
-                        continue
                     k = name_key(n, ctx)
-                    if k and groups.get(k) != g:
-                        continue  # the other name of a split sign
-                    side = names_tc if CJK.search(n) else names_en
-                    side[g][(clean_display(n), k)] += 1
-                    if k:
+                    if k and groups.get(k) == g:
                         keys[g][k] += 1
-    brands = {}
+    main_key = {}
     for g, bl in branches.items():
         # three shopfronts in one hotel or mall block are one place, not a chain
         if len({points[b[0]] for b in bl}) < MIN_BRANCHES:
             continue
-        key = sorted(((k, n) for k, n in keys[g].items() if k), key=lambda kv: (-kv[1], kv[0]))[0][0] if keys[g] else g
+        key = sorted(keys[g].items(), key=lambda kv: (-kv[1], kv[0]))[0][0] if keys[g] else g
         if key in NOT_BRAND or g in NOT_BRAND:
             continue
-        en, tc = DISPLAY.get(key) or (pick_name(names_en[g]), pick_name(names_tc[g]))
-        brands[g] = {"key": key, "en": en, "tc": tc, "branches": bl}
+        main_key[g] = key
+    qualified = frozenset(main_key)
+    branches, unit_runs = brand_branches(units, groups, qualified)
+    names = display_variants(units, groups, qualified)
+    brands = {}
+    for g in sorted(main_key):
+        key = main_key[g]
+        en = pick_display(names[g]["en"], key)
+        tc = pick_display(names[g]["tc"], key)
+        fixed = DISPLAY.get(key)
+        if fixed:
+            en = en if fixed[0] is None else fixed[0]
+            tc = tc if fixed[1] is None else fixed[1]
+        brands[g] = {"key": key, "en": en, "tc": tc, "branches": branches[g], "rule": (
+            pick_display(names[g]["en"], key), pick_display(names[g]["tc"], key))}
     return brands, unit_runs, groups
 
 
@@ -632,39 +734,135 @@ def trim_to_key(n, k):
     """the shortest start of name n (whole words, or characters for Chinese) whose key is k"""
     parts = re.findall(r"\S+\s*", n) if not CJK.search(n) else list(n)
     for i in range(1, len(parts) + 1):
-        head = "".join(parts[:i]).strip(" -–·•")
+        head = "".join(parts[:i]).strip(" -–·•.")
         if key_of(strip_tails(strip_name(head))) == k:
-            return head
-    return n
+            return head, "".join(parts[i:])
+    return None, ""
 
 
-def pick_name(c):
-    """display name: the spelling most used among names with the commonest key, mixed case first"""
+CJK_DOT = re.compile(r"(?<=[㐀-鿿])\s*[.．‧•·˙・]\s*(?=[㐀-鿿])")
+
+
+def clean_display(n):
+    """a sign name tidied for display: width, quotes, middle dots and spaces"""
+    s = unicodedata.normalize("NFKC", n or "").strip()
+    s = s.replace("’", "'").replace("‘", "'").replace("`", "'")
+    s = CJK_DOT.sub("·", s)
+    return re.sub(r"\s+", " ", s)
+
+
+def display_name(part, ctx):
+    """(display text, key, names a company) for one name on a sign, or None.
+
+    The display is the shortest start of the name that still gives its key, so a place, branch,
+    shop number or legal suffix after the name is cut ("Sushiro Tuen Mun" -> "Sushiro",
+    "大家樂有限公司" -> "大家樂"); a trailing kind-of-place word is kept ("Tsui Wah Restaurant",
+    "翠華餐廳")."""
+    company = bool(COMPANY.search(part))
+    s = clean_display(part)
+    t = BRACKETS.sub(" ", s).strip()
+    if not re.search(r"\w", t):
+        t = " ".join(m.group(0)[1:-1] for m in BRACKETS.finditer(s))
+    t = re.sub(r"\s+", " ", re.sub(r"[(\[（【「〔)\]）】」〕]", " ", t)).strip()
+    k = key_of(strip_tails(strip_place(strip_name(t), ctx)))
+    if not k or is_generic(k):
+        # a name of only generic words ("Milk Cafe"): shown whole, and only when nothing better
+        return (t, None, True) if t and not is_placeholder(t) else None
+    head, rest = trim_to_key(t, k)
+    if head is None:
+        return None
+    # keep a kind-of-place word that follows ("Restaurant", "餐廳"), never a legal word
+    if CJK.search(head):
+        rest = re.sub(r"(?:有限公司|公司)$", "", rest.strip())
+        if rest in KIND_ZH:
+            head += rest
+    else:
+        toks = rest.split()
+        while toks and toks[-1].lower().strip(",") in LEGAL_TOKENS:
+            toks.pop()
+        if toks and all(x.lower().strip(",.") in KIND_EN for x in toks):
+            head = (head + " " + " ".join(toks)).strip()
+    head = head.strip(" -–,.&")
+    return head, ALIASES.get(k, k), company
+
+
+def display_variants(units, groups, qualified):
+    """group -> {"en"/"tc": Counter((display, key, company) -> units carrying it)}"""
+    seen = defaultdict(lambda: {"en": defaultdict(set), "tc": defaultdict(set)})
+    for u in units:
+        ctx = unit_ctx(u)
+        for h in u["sign_histories"]:
+            for s in h["signs"]:
+                gl = sign_groups(s, groups, ctx, qualified)
+                if not gl:
+                    continue
+                for n in (s.get("en"), s.get("tc")):
+                    for i, p in enumerate(name_parts(n)):
+                        k = name_key(p, ctx)
+                        # a generic first name ("Milk Cafe" / "牛奶冰室") goes with the sign's brand
+                        g = groups.get(k) if k else (gl[0] if i == 0 else None)
+                        if g not in gl or g not in qualified:
+                            continue  # another brand's name, or the other name of a split sign
+                        d = display_name(p, ctx)
+                        if d:
+                            seen[g]["tc" if CJK.search(d[0]) else "en"][d].add(u["id"])
+    return {g: {side: Counter({d: len(us) for d, us in v.items()}) for side, v in sides.items()}
+            for g, sides in seen.items()} | {g: {"en": Counter(), "tc": Counter()} for g in qualified - set(seen)}
+
+
+def _title_word(w, i):
+    lw = w.lower()
+    if lw in STYLE:
+        return STYLE[lw]
+    if i and lw in SMALL_WORDS:
+        return lw
+    return "-".join(p[:1].upper() + p[1:].lower() for p in w.split("-"))
+
+
+def smart_case(s):
+    """Title case for a name written in capitals ("BAFANG YUNJI" -> "Bafang Yunji"), keeping known
+    stylings ("KFC", "MOS Burger", "McDonald's") and lower-case small words ("King of Bun"). In a
+    name that is partly in capitals, a run of two or more words in capitals is title-cased
+    ("Lok Yuen MASTER OF FISH BALL" -> "Lok Yuen Master of Fish Ball"); one word in capitals is
+    taken as the brand's styling ("CHICHA San Chen")."""
+    words = s.split(" ")
+    if is_shouting(s):
+        return " ".join(_title_word(w, i) for i, w in enumerate(words))
+    caps = [is_shouting(w) and len(re.findall(r"[A-Za-z]", w)) >= 2 for w in words]
+    out = []
+    for i, w in enumerate(words):
+        run = caps[i] and ((i > 0 and caps[i - 1]) or (i + 1 < len(words) and caps[i + 1]))
+        out.append(_title_word(w, i) if run and w.lower() not in STYLE else w)
+    return " ".join(out)
+
+
+def is_shouting(s):
+    letters = [c for c in s if c.isalpha() and not CJK.search(c)]
+    return len(letters) >= 2 and (all(c.isupper() for c in letters) or all(c.islower() for c in letters))
+
+
+def pick_display(c, main):
+    """The display name on one side: the spelling carried by most shopfronts.
+
+    Names that say only the licensee company ("TWELVE FLAVORS AND NGJ HOLDING LIMITED") are
+    used only when the side has no other name and the company is named after the brand itself.
+    Spellings that differ only in case, spaces or punctuation count together; of those, a mixed-
+    case one is preferred, and a name only in capitals is title-cased."""
     if not c:
         return ""
-    by_key = Counter()
-    for (n, k), w in c.items():
-        if k and bool(CJK.search(k)) == bool(CJK.search(n)):
-            by_key[k] += w
-    main = sorted(by_key.items(), key=lambda kv: (-kv[1], kv[0]))[0][0] if by_key else None
-    pool = Counter()
-    for (n, k), w in c.items():
-        if k == main:
-            pool[n] += w
-    # names that are the brand name alone, without a place or branch; failing that, the
-    # shortest start of each name that still gives the brand's key ("CHAGEE V City Shop")
-    bare = Counter({n: w for n, w in pool.items() if key_of(strip_tails(strip_name(n))) == main})
-    if not bare:
-        for n, w in pool.items():
-            bare[trim_to_key(n, main)] += w
-    pool = bare or Counter({n: w for (n, k), w in c.items()})
-    by_fold = Counter()
-    for n, w in pool.items():
-        by_fold[fold(n)] += w
-    best_fold = sorted(by_fold.items(), key=lambda kv: (-kv[1], len(kv[0]), kv[0]))[0][0]
-    variants = [(n, w) for n, w in pool.items() if fold(n) == best_fold]
-    variants.sort(key=lambda nw: (nw[0].isupper(), -nw[1], nw[0]))
-    return variants[0][0]
+    pool = Counter({d: w for d, w in c.items() if not d[2]})
+    if not pool:
+        pool = Counter({d: w for d, w in c.items() if d[1] == main})
+    if not pool:  # only names of generic words ("Milk Cafe")
+        pool = Counter({d: w for d, w in c.items() if d[1] is None and not COMPANY.search(d[0])})
+    if not pool:
+        return ""
+    buckets = defaultdict(Counter)
+    for (n, k, _), w in pool.items():
+        buckets[key_of(fold(n))][n] += w
+    best = sorted(buckets.items(), key=lambda kv: (-sum(kv[1].values()), len(kv[0]), kv[0]))[0][1]
+    name = sorted(best.items(), key=lambda nw: (is_shouting(nw[0]), -nw[1], nw[0]))[0][0]
+    return smart_case(name)
 
 
 def brand_records(brands, units_by_id, props, first_m, latest_m, hold):
@@ -673,12 +871,14 @@ def brand_records(brands, units_by_id, props, first_m, latest_m, hold):
     out = []
     for g, b in brands.items():
         rows, opened, gone, stays = [], [0] * len(YEARS), [0] * len(YEARS), []
-        cus = Counter()
+        cus, more = Counter(), {}
         for uid, first, last in sorted(b["branches"], key=lambda r: (r[0], r[1])):
             listed = last == latest_m
             to = None if listed else last
-            nxt = "" if listed else current_sign(units_by_id[uid])
-            rows.append([uid, first, to, nxt])
+            nxt = [] if listed else current_signs(units_by_id[uid])
+            rows.append([uid, first, to, nxt[0] if nxt else ""])
+            if len(nxt) > 1:
+                more[str(uid)] = len(nxt) - 1
             if first != first_m:
                 opened[int(first[:4]) - YEARS[0]] += 1
             if to and latest_n - mnum(to) >= hold:
@@ -690,13 +890,17 @@ def brand_records(brands, units_by_id, props, first_m, latest_m, hold):
                 if cu and cu != "unknown":
                     cus[cu] += 1
         now = sum(1 for r in rows if r[2] is None)
-        out.append({
+        rec = {
             "k": b["key"], "en": b["en"], "tc": b["tc"],
             "cu": sorted(cus.items(), key=lambda kv: (-kv[1], kv[0]))[0][0] if cus else "",
             "now": now, "ever": len(rows), "opened": opened, "gone": gone,
-            "stay_median_months": median_int(stays),
+            "stay_median_months": median_int(stays) if len(stays) >= STAY_MIN else None,
+            "stay_n": len(stays),
             "branches": rows,
-        })
+        }
+        if more:
+            rec["next_more"] = more
+        out.append(rec)
     out.sort(key=lambda r: (-r["now"], -r["ever"], r["k"]))
     return out
 
@@ -708,8 +912,9 @@ def median_int(xs):
     return int(m) if m == int(m) else round(m, 1)
 
 
-def current_sign(u):
-    """the sign listed at the unit now, "" if none"""
+def current_signs(u):
+    """the signs listed at the unit now, one per sign history listed now (a mall-level unit can
+    have many), in history order, duplicates dropped"""
     names = []
     for h in u["sign_histories"]:
         if h["listed_in_latest_snapshot"]:
@@ -718,19 +923,27 @@ def current_sign(u):
                 if label:
                     names.append(label)
                     break
-    return " | ".join(dict.fromkeys(names))
+    return list(dict.fromkeys(names))
 
 
-def last_sign_group(u, groups):
-    """brand group of the unit's current or last sign, the one units.geojson `s` shows"""
+def sign_brand(s, groups, ctx, key_of_group):
+    """brand key of one sign: its first-named brand, else the first other brand it names; "" if none"""
+    for g in sign_groups(s, groups, ctx, key_of_group.keys()):
+        if g in key_of_group:
+            return key_of_group[g]
+    return ""
+
+
+def last_sign_brand(u, groups, key_of_group):
+    """brand key of the unit's current or last sign, the one units.geojson `s` shows"""
     h = u["sign_histories"][-1] if u["sign_histories"] else None
     if not h:
-        return None
+        return ""
     ctx = unit_ctx(u)
     for s in reversed(h["signs"]):
         if sign_label(s):
-            return sign_group(s, groups, ctx)
-    return None
+            return sign_brand(s, groups, ctx, key_of_group)
+    return ""
 
 
 # ---------------------------------------------------------------- areas
@@ -792,7 +1005,7 @@ def area_stats(uids, ctx):
     cohort = gone3 = 0
     now = street = chain = 0
     cu, pr = Counter(), [0] * len(ctx["price_bands"])
-    psf, top = [], Counter()
+    psf, psf_units, top = Counter(), 0, Counter()
     for uid in uids:
         u, p = units_by_id[uid], props[uid]
         for h in u["sign_histories"]:
@@ -808,8 +1021,12 @@ def area_stats(uids, ctx):
                 if not h["listed_in_latest_snapshot"] and mnum(last) - mnum(first) + 1 <= GONE3_MONTHS:
                     gone3 += 1
         rent = u.get("rent") or {}
-        if rent.get("level") == "street" and rent.get("leases") and rent["leases"].get("psf") is not None:
-            psf.append(rent["leases"]["psf"])
+        lease = rent.get("leases") or {}
+        if rent.get("level") == "street" and lease.get("psf") is not None:
+            # units next to each other share one set of nearby leases (rents.py takes leases
+            # within 150-300 m of each unit): count each set once, not once per unit on it
+            psf_units += 1
+            psf[tuple(lease.get(f) for f in ("n", "psf", "psf_low", "psf_high", "area", "rent"))] = lease["psf"]
         if not u["listed_now"]:
             continue
         now += 1
@@ -826,7 +1043,10 @@ def area_stats(uids, ctx):
         "gone3": round(gone3 / cohort, 3) if cohort >= GONE3_MIN else None,
         "cu": dict(sorted(cu.items(), key=lambda kv: (-kv[1], kv[0]))),
         "pr": pr,
-        "psf": median_int(psf) if len(psf) >= PSF_MIN else None,
+        "psf": (round(statistics.median(psf.values()))
+                if psf_units >= PSF_MIN and len(psf) >= PSF_POOLS_MIN else None),
+        "psf_n": psf_units,
+        "psf_pools": len(psf),
         "chain": chain,
         "top": [k for k, _ in sorted(top.items(), key=lambda kv: (-kv[1], kv[0]))[:8]],
     }
@@ -835,24 +1055,94 @@ def area_stats(uids, ctx):
 # ---------------------------------------------------------------- feed
 
 
-def feed_events(units, first_m, latest_m, hold):
+def _cuisine_rules():
+    """The keyword rules of pipeline/cuisine.py, read from its source (that module imports the
+    archive tooling, so it is not imported). Same rules, same order: the first match wins."""
+    import ast
+    tree = ast.parse((Path(__file__).resolve().parent / "cuisine.py").read_text())
+    for node in tree.body:
+        if isinstance(node, ast.Assign) and any(getattr(t, "id", "") == "RULES" for t in node.targets):
+            return [(k, re.compile(p, re.I)) for k, p in ast.literal_eval(node.value)]
+    raise RuntimeError("RULES not found in pipeline/cuisine.py")
+
+
+CUISINE_RULES = _cuisine_rules()
+
+
+def guess_cuisine(s):
+    """cuisine group guessed from a sign's names, as cuisine.py does for shops listed now"""
+    text = " ".join(n for n in (s.get("tc"), s.get("en")) if n and not is_placeholder(n))
+    if text:
+        for label, rx in CUISINE_RULES:
+            if rx.search(text):
+                return label
+    return "unknown"
+
+
+def current_sign_obj(u):
+    """the sign object units.geojson `cu` describes (as cuisine.py picks it), or None"""
+    listed = [x for x in u["sign_histories"] if x["listed_in_latest_snapshot"]]
+    return listed[-1]["signs"][-1] if listed and listed[-1]["signs"] else None
+
+
+def sign_cuisine(u, s, unit_cu, label_cu=None, brand_cu=None, brand=""):
+    """Cuisine group of one sign, first that applies:
+      1. the sign listed now: the unit's `cu` (OpenRice's cuisine where matched, else the guess);
+      2. the rule-based guess from the sign's own names (pipeline/cuisine.py rules);
+      3. the `cu` of units where a sign with the same names is listed now;
+      4. the `cu` of the sign's brand (most common among its branches listed now);
+      5. "unknown"."""
+    if unit_cu and s is current_sign_obj(u):
+        return unit_cu
+    cu = guess_cuisine(s)
+    if cu == "unknown" and label_cu:
+        cu = label_cu.get(sign_label(s)) or cu
+    if cu == "unknown" and brand_cu and brand:
+        cu = brand_cu.get(brand) or cu
+    return cu
+
+
+def cuisine_by_label(units, cu_of):
+    """sign text -> the most common known `cu` of units where that sign is listed now"""
+    c = defaultdict(Counter)
+    for u in units:
+        s = current_sign_obj(u)
+        cu = cu_of.get(u["id"])
+        if s is not None and cu and cu != "unknown" and sign_label(s):
+            c[sign_label(s)][cu] += 1
+    return {k: sorted(v.items(), key=lambda kv: (-kv[1], kv[0]))[0][0] for k, v in c.items()}
+
+
+def feed_events(units, first_m, latest_m, hold, cu_of=None, brand_of=None, brand_cu=None):
+    """[month index, "n"|"g", unit id, sign, cuisine group of that sign, brand key of that sign]
+
+    cu_of: unit id -> units.geojson `cu`; brand_of(unit, sign) -> brand key or "";
+    brand_cu: brand key -> the brand's `cu` in brands.json."""
     latest_n = mnum(latest_m)
     months = [mstr(latest_n - i) for i in range(FEED_MONTHS)]
     index = {m: i for i, m in enumerate(months)}
+    cu_of = cu_of or {}
+    label_cu = cuisine_by_label(units, cu_of)
     events = []
     for u in units:
         for h in u["sign_histories"]:
             signs = sorted(h["signs"], key=lambda s: (s["first_seen"], s["last_seen"]))
-            labels = [sign_label(s) for s in signs]
-            labels = [l for l in labels if l]
+            named = [s for s in signs if sign_label(s)]
+
+            def event(i, t, s):
+                if s is None:
+                    return [i, t, u["id"], "", "unknown", ""]
+                b = brand_of(u, s) if brand_of else ""
+                return [i, t, u["id"], sign_label(s), sign_cuisine(u, s, cu_of.get(u["id"]), label_cu, brand_cu, b), b]
+
             first, last = ym(h["first_seen"]), ym(h["last_seen"])
             if not h["listed_before_2016"] and first != first_m and first in index:
-                events.append([index[first], "n", u["id"], labels[0] if labels else ""])
+                events.append(event(index[first], "n", named[0] if named else None))
             if not h["listed_in_latest_snapshot"] and latest_n - mnum(last) >= hold:
                 off = ym(h["first_not_seen"]) if h.get("first_not_seen") else mstr(mnum(last) + 1)
                 if off in index:
-                    events.append([index[off], "g", u["id"], labels[-1] if labels else ""])
-    events.sort(key=lambda e: (e[0], e[1], e[2], e[3]))
+                    events.append(event(index[off], "g", named[-1] if named else None))
+    events.sort(key=lambda e: (e[0], e[1], e[2], e[3], e[4], e[5]))
     return months, events
 
 
@@ -924,7 +1214,10 @@ def main(argv=()):
     write_json(DATA / "areas.json", {"generated": generated, "hold_months": hold, "hk": hk,
                                      "districts": districts, "stations": st_rows})
 
-    months, events = feed_events(units, first_m, latest_m, hold)
+    months, events = feed_events(
+        units, first_m, latest_m, hold, cu_of={uid: p.get("cu") or "" for uid, p in props.items()},
+        brand_of=lambda u, s: sign_brand(s, groups, unit_ctx(u), key_of_group),
+        brand_cu={r["k"]: r["cu"] for r in rows if r["cu"]})
     write_json(DATA / "feed.json", {"generated": generated, "hold_months": hold, "months": months,
                                     "events": events})
 
@@ -933,9 +1226,9 @@ def main(argv=()):
         p = f["properties"]
         p.pop("b", None)
         p.pop("st", None)
-        g = last_sign_group(units_by_id[p["id"]], groups)
-        if g in key_of_group:
-            p["b"] = key_of_group[g]
+        b = last_sign_brand(units_by_id[p["id"]], groups, key_of_group)
+        if b:
+            p["b"] = b
         if station_of[p["id"]]:
             p["st"] = station_of[p["id"]]
     write_json(DATA / "units.geojson", gj)
@@ -946,13 +1239,16 @@ def main(argv=()):
     print(f"Hong Kong gone3 {hk['gone3']} (street-level signs first listed by {mstr(mnum(latest_m) - GONE3_MONTHS)}); "
           f"map lifespan figure {round(1 - meta['heat']['district'], 3) if meta.get('heat') else 'n/a'}")
     if "--report" in argv:
-        report(rows, log)
+        report(rows, log, {b["key"]: b["rule"] for b in brands.values()})
 
 
-def report(rows, log):
-    print(f"\n{'now':>4} {'ever':>4}  key | en | tc")
-    for r in rows[:60]:
-        print(f"{r['now']:>4} {r['ever']:>4}  {r['k']} | {r['en']} | {r['tc']}")
+def report(rows, log, rule_names=None):
+    """top brands with their display names; where DISPLAY changed what the rules chose, both"""
+    print(f"\n{'now':>4} {'ever':>4}  key | en | tc   [rules: en | tc, where DISPLAY overrides them]")
+    for r in rows[:150]:
+        rule = (rule_names or {}).get(r["k"])
+        note = f"   [rules: {rule[0]} | {rule[1]}]" if rule and rule != (r["en"], r["tc"]) else ""
+        print(f"{r['now']:>4} {r['ever']:>4}  {r['k']} | {r['en']} | {r['tc']}{note}")
     weak = [w for w in log if w[0] != "dropped"]
     print(f"\n{len(weak)} single-sign links not followed (both sides 2+ units), largest:")
     for a, b, na, nb in sorted(weak, key=lambda w: (-min(w[2], w[3]), w[0], w[1]))[:25]:
