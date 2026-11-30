@@ -3,6 +3,7 @@ import { CUISINES, CUISINE_LABEL, type UnitProps } from "../../types";
 import { Icon } from "../../components/Icon";
 import { PinMark } from "../../components/PinMark";
 import { fmtDist, fmtPct, type Exit, type Surroundings, type Turnover } from "./metrics";
+import { Disclosure, Empty, Figure, Group, HowCounted, Note, NoData, ShowMore } from "../common";
 
 export interface SiteState {
   lon: number | null;
@@ -28,15 +29,17 @@ interface Props {
   onSave: () => void;
   printing: boolean;
   onPrint: () => void;
-  /** the chain groups, after the headline */
-  extra: ReactNode;
+  /** My brand, a group after the spot's own facts */
+  mine: ReactNode;
+  /** chains, places and rent, as disclosures */
+  more: ReactNode;
   /** sources and definitions, in "How this is counted" */
   notes: string[];
 }
 
 const SHORT = 4; // rows shown before "Show all"
 
-export function SiteCheck({ site, result, turn, mtr, typical, typicalWhere, counts, priceBands, onChange, onOpen, saved, onSave, printing, onPrint, extra, notes }: Props) {
+export function SiteCheck({ site, result, turn, mtr, typical, typicalWhere, counts, priceBands, onChange, onOpen, saved, onSave, printing, onPrint, mine, more, notes }: Props) {
   const [showAll, setShowAll] = useState(false);
   const list = result ? (site.cuisine ? result.comp : result.inside) : [];
   const label = site.cuisine ? CUISINE_LABEL[site.cuisine] : "";
@@ -77,24 +80,20 @@ export function SiteCheck({ site, result, turn, mtr, typical, typicalWhere, coun
         </p>
       ) : (
         <div className="site-body">
-          <div className="site-lead">
-            <span className="site-big num">{site.cuisine ? result.comp.length : result.inside.length}</span>
-            <span>
-              {site.cuisine ? (
-                <>
-                  <b>{label}</b> {result.comp.length === 1 ? "shop" : "shops"} listed now within {site.radius} m
-                </>
-              ) : (
-                <>restaurants listed now within {site.radius} m</>
-              )}
-            </span>
-          </div>
+          <Figure
+            n={site.cuisine ? result.comp.length : result.inside.length}
+            label={site.cuisine ? `${label} ${result.comp.length === 1 ? "shop" : "shops"} listed now` : "restaurants listed now"}
+            sub={`within ${site.radius} m${site.cuisine ? ` · ${result.inside.length} restaurants in all` : ""}`}
+          />
+          {typical != null && (
+            <Note>
+              Around a typical restaurant in {typicalWhere ?? "this district"}: {typical} other {label ? `${label} shops` : "restaurants"} within {site.radius} m.
+            </Note>
+          )}
 
-          {typical != null && <Benchmark n={list.length} typical={typical} where={typicalWhere ?? "this district"} radius={site.radius} what={label ? `${label} shops` : "restaurants"} />}
-
-          <div className="actions sx-actions">
-            <button className="btn" onClick={onSave} disabled={saved} aria-pressed={saved}>
-              <Icon name="bookmark" size={16} />
+          <div className="t-actions">
+            <button className="btn" onClick={onSave} aria-pressed={saved}>
+              <Icon name={saved ? "bookmarkFilled" : "bookmark"} size={16} />
               {saved ? "Saved to shortlist" : "Save to shortlist"}
             </button>
             <button className="btn" onClick={onPrint} disabled={printing} aria-busy={printing}>
@@ -102,92 +101,75 @@ export function SiteCheck({ site, result, turn, mtr, typical, typicalWhere, coun
             </button>
           </div>
 
-          {list.length > 0 && (
-            <ul className="site-list">
-              {(showAll ? list : list.slice(0, SHORT)).map((u) => (
-                <li key={u.id}>
-                  <button onClick={() => onOpen(u)}>
-                    <PinMark n={u.chg} size={18} />
-                    <span className="site-name">
-                      {u.s || "Sign not recorded"}
-                      <small>{u.pr >= 0 ? priceBands[u.pr] : "No price data"}</small>
-                    </span>
-                    <span className="site-dist num">{fmtDist(u.dist)}</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-          {list.length > SHORT && (
-            <button className="linkbtn site-more num" onClick={() => setShowAll(!showAll)}>
-              {showAll ? "Show nearest 4" : `Show all ${list.length}`}
-            </button>
-          )}
-
-          <dl className="site-stats num">
-            {site.cuisine && (
-              <div>
-                <dt>All restaurants listed now</dt>
-                <dd>{result.inside.length}</dd>
-              </div>
+          <Group title={label ? `Nearest ${label} shops` : "Nearest restaurants"}>
+            {list.length === 0 ? (
+              <Empty>None listed now within {site.radius} m.</Empty>
+            ) : (
+              <ul className="t-rows">
+                {(showAll ? list : list.slice(0, SHORT)).map((u) => (
+                  <li key={u.id}>
+                    <button className="t-row" onClick={() => onOpen(u)}>
+                      <PinMark n={u.chg} size={18} />
+                      <span className="t-row-main">
+                        <b>{u.s || "Sign not recorded"}</b>
+                        <span className="t-row-meta num">{u.pr >= 0 ? priceBands[u.pr] : "Price: no data"}</span>
+                      </span>
+                      <span className="t-row-end num">{fmtDist(u.dist)}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
             )}
-            <div>
-              <dt>No longer listed within three years</dt>
-              <dd>
-                {turn && turn.share != null ? fmtPct(turn.share) : "No data"}
-                {turn && turn.share != null && turn.hk != null && <small> · Hong Kong {fmtPct(turn.hk)}</small>}
-              </dd>
-            </div>
-            <div>
-              <dt>Licensed before, none listed now</dt>
-              <dd>{result.prev}</dd>
-            </div>
-            <div>
-              <dt>Licences listed now</dt>
-              <dd>
-                {result.general} general · {result.light} light refreshment
-              </dd>
-            </div>
-            <div>
-              <dt>Nearest MTR exit</dt>
-              <dd>
-                {mtr ? (
-                  <>
-                    {fmtDist(mtr.dist)} <small>{mtr.name}</small>
-                  </>
-                ) : (
-                  "No data"
-                )}
-              </dd>
-            </div>
-          </dl>
+            <ShowMore total={list.length} shown={SHORT} all={showAll} onToggle={() => setShowAll(!showAll)} />
+          </Group>
 
+          <Group title="Around this spot">
+            <dl className="t-facts num">
+              <div>
+                <dt>No longer listed within three years</dt>
+                <dd>
+                  {turn && turn.share != null ? fmtPct(turn.share) : <NoData />}
+                  {turn && turn.share != null && turn.hk != null && <small>Hong Kong {fmtPct(turn.hk)}</small>}
+                </dd>
+              </div>
+              <div>
+                <dt>Licensed before, none listed now</dt>
+                <dd>{result.prev}</dd>
+              </div>
+              <div>
+                <dt>Licences listed now</dt>
+                <dd>
+                  {result.general} general
+                  <small>{result.light} light refreshment</small>
+                </dd>
+              </div>
+              <div>
+                <dt>Nearest MTR exit</dt>
+                <dd>
+                  {mtr ? (
+                    <>
+                      {fmtDist(mtr.dist)} <small>{mtr.name}</small>
+                    </>
+                  ) : (
+                    <NoData />
+                  )}
+                </dd>
+              </div>
+            </dl>
+          </Group>
+
+          {mine}
+          {more}
           <Prices shops={list} bands={priceBands} cuisine={label} />
 
-          {extra}
-
-          <details className="sx-how">
-            <summary>
-              <Icon name="chevron" size={14} />
-              How this is counted
-            </summary>
+          <HowCounted>
             {notes.map((t) => (
-              <p key={t}>{t}</p>
+              <li key={t}>{t}</li>
             ))}
-          </details>
+          </HowCounted>
         </div>
       )}
     </section>
-  );
-}
-
-/** This spot's count read against the typical restaurant's surroundings in the district. */
-function Benchmark({ n, typical, where, radius, what }: { n: number; typical: number; where: string; radius: number; what: string }) {
-  const verdict = n >= typical * 1.5 && n - typical >= 2 ? "More than usual" : n <= typical / 1.5 && typical - n >= 2 ? "Fewer than usual" : "About usual";
-  return (
-    <p className="site-bench num">
-      <b>{verdict}.</b> A typical restaurant in {where} has {typical} other {what} within {radius} m
-    </p>
   );
 }
 
@@ -198,13 +180,9 @@ function Prices({ shops, bands, cuisine }: { shops: UnitProps[]; bands: string[]
   const known = counts.reduce((a, b) => a + b, 0);
   const max = Math.max(1, ...counts);
   return (
-    <details className="site-prices sx-disclose">
-      <summary>
-        <Icon name="chevron" size={14} />
-        What {cuisine ? `${cuisine} shops` : "they"} charge per person
-      </summary>
+    <Disclosure title={`What ${cuisine ? `${cuisine} shops` : "they"} charge per person`} className="site-prices">
       {known === 0 ? (
-        <p className="fine">No price data for these shops.</p>
+        <Empty>No price data for these shops.</Empty>
       ) : (
         <ul>
           {bands.map((b, i) => (
@@ -218,9 +196,9 @@ function Prices({ shops, bands, cuisine }: { shops: UnitProps[]; bands: string[]
           ))}
         </ul>
       )}
-      <p className="fine num">
+      <Note>
         {known} of {shops.length} have a price on OpenRice{shops.length - known ? `; ${shops.length - known} no data` : ""}.
-      </p>
-    </details>
+      </Note>
+    </Disclosure>
   );
 }

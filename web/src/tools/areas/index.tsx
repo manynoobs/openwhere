@@ -20,7 +20,6 @@ import {
   type AreasFile,
   type BrandsFile,
   type FeedFile,
-  type Unit,
 } from "./data";
 import "./areas.css";
 
@@ -48,7 +47,7 @@ function Areas({ ctx }: ToolProps) {
   const sort: Sort = p.sort === "name" || (METRIC_KEYS as string[]).includes(p.sort ?? "") ? (p.sort as Sort) : "name";
   const desc = sort === "name" ? p.dir === "desc" : p.dir !== "asc";
   const cols = parseCols(p.cols);
-  const units = ctx.units as Unit[];
+  const units = ctx.units;
 
   const set = (patch: Record<string, string | null>) => {
     const next: Record<string, string> = { ...p };
@@ -67,7 +66,7 @@ function Areas({ ctx }: ToolProps) {
     const f = feed.data;
     for (const [m, t, id] of f.events) {
       if (m >= 12 || t !== "n") continue;
-      const u = ctx.unitById.get(id) as Unit | undefined;
+      const u = ctx.unitById.get(id);
       if (!u) continue;
       hk += 1;
       if (u.st != null) c.set(`st:${u.st}`, (c.get(`st:${u.st}`) ?? 0) + 1);
@@ -193,11 +192,6 @@ function Areas({ ctx }: ToolProps) {
         />
       ) : (
         <div ref={enterRef}>
-          {!ctx.narrow && (
-            <p className="aw-intro num">
-              {data.stations.length} station areas and {data.districts.length} districts. Tap a heading to sort, or a row to open the area.
-            </p>
-          )}
           <AreaTable
             kind={kind}
             rows={rows}

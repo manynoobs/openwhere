@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { DataNote, useToolData } from "../common";
+import { DataNote, Empty, Group, Note, useToolData } from "../common";
 import type { ToolDef, ToolProps } from "../types";
 import { BrandView } from "./BrandView";
 import { buildIndex, type AreasFile, type BrandsFile } from "./model";
@@ -49,7 +49,7 @@ function Brands({ ctx }: ToolProps) {
       {query.trim() ? null : brand ? (
         <BrandView key={brand.k} ctx={ctx} file={data} brand={brand} byKey={byKey} ix={ix} areas={areas.status === "ready" ? areas.data : null} />
       ) : ctx.params.brand ? (
-        <p className="tool-note">No brand “{ctx.params.brand}” in the current data.</p>
+        <Empty>No brand “{ctx.params.brand}” in the current data.</Empty>
       ) : (
         <Start file={data} onPick={open} />
       )}
@@ -59,27 +59,26 @@ function Brands({ ctx }: ToolProps) {
 
 function Start({ file, onPick }: { file: BrandsFile; onPick: (k: string) => void }) {
   return (
-    <section className="br-start">
-      <h3 className="br-h">Most branches listed now</h3>
-      <ul className="br-rows">
+    <Group title="Most branches listed now" className="br-start">
+      <ul className="t-rows">
         {file.brands.slice(0, 12).map((b) => (
           <li key={b.k}>
             <BrandRow b={b} onPick={() => onPick(b.k)} />
           </li>
         ))}
       </ul>
-      <p className="br-fine">
+      <Note>
         {file.brands.length.toLocaleString("en-GB")} brands with {file.min_branches} or more branches since 2016, grouped by the
         name on the licence. Small groups can be unrelated shops sharing a name.
-      </p>
-    </section>
+      </Note>
+    </Group>
   );
 }
 
 const tool: ToolDef = {
   id: "brands",
   title: "Brands",
-  summary: "Where a chain is, where it opened and where it stopped being listed",
+  summary: "Where a chain is listed, and where it was first listed or stopped being listed",
   icon: "M3.5 8.5 5 4h10l1.5 4.5M3.5 8.5a2.2 2.2 0 0 0 4.3 0 2.2 2.2 0 0 0 4.4 0 2.2 2.2 0 0 0 4.3 0M5 10.5V16h10v-5.5M8.5 16v-3.5h3V16",
   Component: Brands,
 };

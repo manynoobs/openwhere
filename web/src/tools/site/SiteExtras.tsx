@@ -3,6 +3,7 @@ import { Icon } from "../../components/Icon";
 import { monthYear } from "../../data";
 import { placeHue, placePath, kindLabel, type PlaceCategory, type PlaceCollection, type PlaceIndex } from "../../places";
 import { PairFigure, ShareBars } from "../charts";
+import { Disclosure, Empty, Group, Note, ShowMore } from "../common";
 import { BrandPicker } from "./BrandPicker";
 import type { Loaded } from "./load";
 import {
@@ -37,12 +38,11 @@ export function MyBrandGroup(p: {
   const [changing, setChanging] = useState(false);
   const { brand, net } = p;
   return (
-    <section className="sx-group" aria-labelledby="sx-mine">
-      <h3 id="sx-mine">My brand</h3>
+    <Group title="My brand">
       {p.brands === undefined ? (
-        <p className="sx-quiet">Loading brands…</p>
+        <Empty>Loading brands…</Empty>
       ) : p.brands === null ? (
-        <p className="sx-quiet">Brand data has not been built yet.</p>
+        <Empty>Brand data has not been built yet.</Empty>
       ) : !brand || changing ? (
         <>
           <BrandPicker
@@ -53,9 +53,9 @@ export function MyBrandGroup(p: {
               setChanging(false);
             }}
           />
-          {!brand && <p className="sx-quiet">Set your brand to see how near your own branches are. Kept on this device.</p>}
+          {!brand && <Note>Set your brand to see how near your own branches are. Kept on this device.</Note>}
           {changing && (
-            <button className="linkbtn sx-link" onClick={() => setChanging(false)}>
+            <button className="linkbtn t-more" onClick={() => setChanging(false)}>
               Cancel
             </button>
           )}
@@ -68,17 +68,17 @@ export function MyBrandGroup(p: {
               {brandName(brand)}
               {brand.tc && brand.en && <small>{brand.en}</small>}
             </span>
-            <button className="linkbtn sx-link" onClick={() => setChanging(true)}>
+            <button className="linkbtn" onClick={() => setChanging(true)}>
               Change
             </button>
           </div>
           {net && (
-            <dl className="sx-facts num">
+            <dl className="t-facts num">
               <div>
                 <dt>Nearest branch</dt>
                 <dd>
                   {net.nearest ? (
-                    <button className="sx-to" onClick={() => p.onOpen(net.nearest!.id)}>
+                    <button className="linkbtn" onClick={() => p.onOpen(net.nearest!.id)}>
                       {fmtDist(net.nearest.dist)}
                     </button>
                   ) : (
@@ -96,12 +96,12 @@ export function MyBrandGroup(p: {
               </div>
             </dl>
           )}
-          <p className="sx-note">
-            Branches listed now. Straight-line distances; those within 1 km are ringed on the map. {n(brand.now)} across Hong Kong.
-          </p>
+          <Note>
+            Branches listed now, {n(brand.now)} across Hong Kong. Straight-line distances; those within 1 km are ringed on the map.
+          </Note>
         </>
       )}
-    </section>
+    </Group>
   );
 }
 
@@ -110,16 +110,15 @@ export function MyBrandGroup(p: {
 export function ChainsGroup({ sur, brands, onBrand }: { sur: Surroundings; brands: Loaded<BrandsFile>; onBrand: (key: string) => void }) {
   const byKey = new Map((brands ?? null)?.brands.map((b) => [b.k, b]) ?? []);
   return (
-    <section className="sx-group" aria-labelledby="sx-chains">
-      <h3 id="sx-chains">Chains nearby</h3>
+    <Disclosure title="Chains nearby" aside={sur.chains.length ? `${n(sur.chain)} of ${n(sur.inside.length)}` : "None"}>
       {sur.chains.length === 0 ? (
-        <p className="sx-quiet">No branch of a chain is listed within {sur.radius} m.</p>
+        <Empty>No branch of a chain is listed within {sur.radius} m.</Empty>
       ) : (
         <>
-          <p className="sx-lead num">
+          <Note className="lead">
             {n(sur.chain)} of {n(sur.inside.length)} restaurants here are branches of {n(sur.chains.length)}{" "}
-            {sur.chains.length === 1 ? "chain" : "chains"}
-          </p>
+            {sur.chains.length === 1 ? "chain" : "chains"}.
+          </Note>
           <ShareBars
             limit={5}
             rows={sur.chains.map((c) => {
@@ -135,7 +134,7 @@ export function ChainsGroup({ sur, brands, onBrand }: { sur: Surroundings; brand
           />
         </>
       )}
-    </section>
+    </Disclosure>
   );
 }
 
@@ -164,9 +163,8 @@ export function PlacesGroup(p: {
   const [all, setAll] = useState(false);
   const partial = SITE_PLACES.map((k) => p.index?.categories.find((c) => c.key === k)).filter((c) => c?.partial);
   return (
-    <section className="sx-group" aria-labelledby="sx-places">
-      <h3 id="sx-places">Shops and services within {p.radius} m</h3>
-      <ul className="sx-places">
+    <Disclosure title={`Shops and services within ${p.radius} m`}>
+      <ul className="t-rows sx-places">
         {SITE_PLACES.map((k) => {
           const cat = p.index?.categories.find((c) => c.key === k);
           const fc = p.sets[k];
@@ -176,7 +174,7 @@ export function PlacesGroup(p: {
           return (
             <li key={k} className={isOpen ? "open" : ""}>
               <button
-                className="sx-prow"
+                className="t-row sx-prow"
                 aria-expanded={isOpen}
                 disabled={fc === null || (near != null && near.length === 0)}
                 onClick={() => {
@@ -189,8 +187,8 @@ export function PlacesGroup(p: {
                     <path d={placePath(k)} />
                   </svg>
                 </span>
-                <span className="sx-plabel">{cat?.label ?? PLACE_LABEL[k]}</span>
-                <span className="sx-pcount num">
+                <span className="t-row-main">{cat?.label ?? PLACE_LABEL[k]}</span>
+                <span className="t-row-end num">
                   {fc === undefined ? (k === "food_shop" && !isOpen ? "Show" : "…") : fc === null ? "No data" : n(near!.length)}
                 </span>
                 <span className="sx-chev" aria-hidden="true">
@@ -199,40 +197,36 @@ export function PlacesGroup(p: {
               </button>
               {isOpen && near && near.length > 0 && (
                 <>
-                  <ul className="sx-names">
+                  <ul className="t-rows sx-names">
                     {shown.map((x, i) => {
                       const nm = placeName(x, cat);
                       return (
                         <li key={i}>
-                          <button onClick={() => p.onFly(x.lon, x.lat)}>
-                            <span className="sx-nm">
-                              {nm.main}
+                          <button className="t-row" onClick={() => p.onFly(x.lon, x.lat)}>
+                            <span className="t-row-main">
+                              <b>{nm.main}</b>
                               {nm.sub && <small>{nm.sub}</small>}
                             </span>
-                            <span className="num">{fmtDist(x.dist)}</span>
+                            <span className="t-row-end num">{fmtDist(x.dist)}</span>
                           </button>
                         </li>
                       );
                     })}
                   </ul>
-                  {near.length > SHORT_NAMES && (
-                    <button className="linkbtn sx-more num" onClick={() => setAll(!all)}>
-                      {all ? "Show nearest 8" : `Show all ${n(near.length)}`}
-                    </button>
-                  )}
+                  <span className="sx-more">
+                    <ShowMore total={near.length} shown={SHORT_NAMES} all={all} onToggle={() => setAll(!all)} />
+                  </span>
                 </>
               )}
-              {isOpen && fc === undefined && <p className="sx-quiet sx-in">Loading…</p>}
+              {isOpen && fc === undefined && <p className="t-note sx-in">Loading…</p>}
             </li>
           );
         })}
       </ul>
       {partial.map((c) => (
-        <p key={c!.key} className="sx-note">
-          {c!.partial}
-        </p>
+        <Note key={c!.key}>{c!.partial}</Note>
       ))}
-    </section>
+    </Disclosure>
   );
 }
 
@@ -240,15 +234,14 @@ export function PlacesGroup(p: {
 
 export function RentGroup({ rent, radius }: { rent: Loaded<RentNear>; radius: number }) {
   return (
-    <section className="sx-group" aria-labelledby="sx-rent">
-      <h3 id="sx-rent">Rent nearby</h3>
+    <Disclosure title="Rent nearby" aside={rent === undefined ? "…" : rent?.leases ? `${hkd(rent.leases.psf)} per sq ft` : "No data"}>
       {rent === undefined ? (
-        <p className="sx-quiet">Reading lease records…</p>
+        <Empty>Reading lease records…</Empty>
       ) : !rent || !rent.leases ? (
-        <p className="sx-quiet">
+        <Empty>
           No data. {rent && rent.checked === 0 ? `No street-level shopfront within ${radius} m.` : `None of the nearest street-level shopfronts within ${radius} m has five or more recorded leases around it.`}
           {rent?.area && rent.areaPsf != null && ` ${areaLabel(rent.area)} average ${hkd(rent.areaPsf)} per sq ft.`}
-        </p>
+        </Empty>
       ) : (
         <>
           <PairFigure
@@ -259,17 +252,17 @@ export function RentGroup({ rent, radius }: { rent: Loaded<RentNear>; radius: nu
             note={`Median of ${n(rent.leases.n)} leases within ${rent.leases.radius} m of ${rent.leases.dist < 5 ? "this street-level shopfront" : `the nearest street-level shopfront with lease records, ${fmtDist(rent.leases.dist)} from this spot`}${rent.since ? `, since ${monthYear(rent.since)}` : ""}. Most between ${hkd(rent.leases.psf_low)} and ${hkd(rent.leases.psf_high)}.`}
           />
           {rent.spread && rent.spread.high > rent.spread.low && (
-            <p className="sx-note num">
+            <Note>
               Figures at the {rent.spread.n} nearest street-level shopfronts with lease records run from {hkd(rent.spread.low)} to {hkd(rent.spread.high)}.
-            </p>
+            </Note>
           )}
           {rent.asking && (
-            <p className="sx-note num">
+            <Note>
               Asking now {hkd(rent.asking.psf)} per sq ft, {n(rent.asking.n)} {rent.asking.n === 1 ? "unit" : "units"} within {rent.asking.radius} m.
-            </p>
+            </Note>
           )}
         </>
       )}
-    </section>
+    </Disclosure>
   );
 }

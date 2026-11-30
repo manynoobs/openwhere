@@ -7,7 +7,7 @@ import type { Meta, RentSummary, UnitDetail, UnitProps } from "../../types";
 // disagree. Pure functions over the loaded data; loading lives in data.ts.
 
 /** a shopfront as units.geojson gives it, with the brand key the pipeline adds */
-export type Unit = UnitProps & { b?: string; st?: number };
+export type Unit = UnitProps;
 export type Near<T> = T & { dist: number };
 
 export const listedNow = (u: UnitProps) => u.l[u.l.length - 1] === "1";
@@ -61,23 +61,9 @@ export function surroundings(units: Unit[], lon: number, lat: number, radius: nu
 
 // ---- brands --------------------------------------------------------------------------------------------
 
-export interface Brand {
-  k: string;
-  en: string;
-  tc: string;
-  cu: string;
-  now: number;
-  ever: number;
-  branches: [id: number, from: string, to: string | null, next: string][];
-}
-export interface BrandsFile {
-  generated: string;
-  hold_months: number;
-  min_branches: number;
-  brands: Brand[];
-}
-
-export const brandName = (b: Pick<Brand, "en" | "tc" | "k">) => b.tc || b.en || b.k;
+export type { Brand, BrandsFile } from "../files";
+export { brandShort as brandName } from "../files";
+import type { Brand } from "../files";
 
 export interface Network {
   /** nearest branch listed now */
@@ -91,7 +77,7 @@ export function network(brand: Brand, unitById: Map<number, UnitProps>, lon: num
   const all: Near<Unit>[] = [];
   for (const [id, , to] of brand.branches) {
     if (to != null) continue;
-    const u = unitById.get(id) as Unit | undefined;
+    const u = unitById.get(id);
     if (!u || u.lon == null || u.lat == null) continue;
     all.push({ ...u, dist: metres(lon, lat, u.lon, u.lat) });
   }

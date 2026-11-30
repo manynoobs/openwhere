@@ -3,57 +3,13 @@ import { normName, type UnitProps } from "../../types";
 // brands.json and areas.json as docs/chains-spec.md describes them, and the sums the Brands tool
 // works out from them. Nothing here touches React.
 
-export type BranchRow = [id: number, from: string, to: string | null, next: string];
+export type { AreaStats, AreasFile, Brand, BranchRow, BrandsFile, District, Station } from "../files";
+import type { Brand, BranchRow } from "../files";
+export { brandName } from "../files";
 
-export interface Brand {
-  k: string;
-  en: string;
-  tc: string;
-  cu: string;
-  now: number;
-  ever: number;
-  opened: number[];
-  gone: number[];
-  stay_median_months: number | null;
-  branches: BranchRow[];
-}
+export type Unit = UnitProps;
 
-export interface BrandsFile {
-  generated: string;
-  min_branches: number;
-  hold_months: number;
-  brands: Brand[];
-}
 
-export interface AreaStats {
-  en: string;
-  tc: string;
-  now: number;
-  street: number;
-  opened: number[];
-  gone: number[];
-  gone3: number | null;
-  cu: Record<string, number>;
-  pr: number[];
-  psf: number | null;
-  chain: number;
-  top: string[];
-}
-export type Station = AreaStats & { id: number; lon: number; lat: number; d: string };
-export type District = AreaStats & { code: string };
-export interface AreasFile {
-  generated: string;
-  hold_months: number;
-  hk: AreaStats;
-  districts: District[];
-  stations: Station[];
-}
-
-/** units.geojson carries these two beyond UnitProps (chains-spec.md) */
-export type Unit = UnitProps & { st?: number; b?: string };
-
-/** the brand's name as one line: Chinese first, then English */
-export const brandName = (b: Pick<Brand, "en" | "tc" | "k">) => (b.tc && b.en ? `${b.tc} ${b.en}` : b.tc || b.en || b.k);
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const MONTHS_LONG = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
@@ -133,10 +89,11 @@ export const stayMonths = (from: string, to: string) =>
 export const stayCount = (gone: BranchRow[], firstMonth: string) => gone.filter((r) => r[1] > firstMonth).length;
 
 /** "肯德基 · KFC | 牛奶冰室" -> first sign and how many more */
-export function nextSign(next: string): { first: string; more: number } | null {
+/** the sign listed now where a branch was; older files joined several with " | ", newer ones count the rest in next_more */
+export function nextSign(next: string, more = 0): { first: string; more: number } | null {
   if (!next.trim()) return null;
   const parts = next.split(" | ").map((s) => s.trim()).filter(Boolean);
-  return { first: parts[0], more: parts.length - 1 };
+  return { first: parts[0], more: parts.length - 1 + more };
 }
 
 export interface Tally {

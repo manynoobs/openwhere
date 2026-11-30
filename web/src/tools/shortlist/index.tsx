@@ -66,7 +66,7 @@ function Shortlist({ ctx }: ToolProps) {
   if (!items.length)
     return (
       <div className="sl-empty">
-        <p className="tool-note">Nothing saved yet. Check a spot on the map, then save it here to compare it with others.</p>
+        <p className="t-empty">Nothing saved yet. Check a spot on the map or open a shop, save it, and it appears here to compare with others.</p>
         <button className="btn primary" onClick={() => ctx.openTool("site")}>
           <Icon name="target" size={16} />
           Start a site check
@@ -164,7 +164,7 @@ function Row({ ctx, item, n, checked, canCheck, onCheck }: { ctx: ToolProps["ctx
             onBlur={commitName}
             onKeyDown={(e) => {
               if (e.key === "Enter") e.currentTarget.blur();
-              if (e.key === "Escape") (setName(item.label), e.currentTarget.blur());
+              if (e.key === "Escape") (e.preventDefault(), setName(item.label), e.currentTarget.blur());
             }}
           />
           <button className="sl-icon" onClick={show} aria-label={`Show ${item.label} on the map`} title="Show on the map">
@@ -184,7 +184,7 @@ function Row({ ctx, item, n, checked, canCheck, onCheck }: { ctx: ToolProps["ctx
           onBlur={commitNote}
           onKeyDown={(e) => {
             if (e.key === "Enter" && !e.shiftKey) (e.preventDefault(), e.currentTarget.blur());
-            if (e.key === "Escape") (setNote(item.note ?? ""), e.currentTarget.blur());
+            if (e.key === "Escape") (e.preventDefault(), setNote(item.note ?? ""), e.currentTarget.blur());
           }}
         />
         <p className="sl-meta num">

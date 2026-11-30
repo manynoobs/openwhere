@@ -7,49 +7,11 @@ import type { UnitProps } from "../../types";
 // and small formatting helpers.
 
 /** units.geojson adds `b` (brand key) and `st` (station-area id) to every feature */
-export type Unit = UnitProps & { b?: string; st?: number | null };
+export type Unit = UnitProps;
 
-export interface AreaStats {
-  en: string;
-  tc: string;
-  now: number;
-  street: number;
-  opened: number[];
-  gone: number[];
-  gone3: number | null;
-  cu: Record<string, number>;
-  pr: number[];
-  psf: number | null;
-  chain: number;
-  top: string[];
-}
-export interface AreasFile {
-  generated: string;
-  hold_months: number;
-  hk: AreaStats;
-  districts: (AreaStats & { code: string })[];
-  stations: (AreaStats & { id: number; lon: number; lat: number; d: string })[];
-}
-export interface FeedFile {
-  generated: string;
-  hold_months: number;
-  months: string[];
-  events: [m: number, t: "n" | "g", id: number, sign: string][];
-}
-export interface Brand {
-  k: string;
-  en: string;
-  tc: string;
-  cu: string;
-  now: number;
-  branches: [id: number, from: string, to: string | null, next: string][];
-}
-export interface BrandsFile {
-  generated: string;
-  min_branches: number;
-  hold_months: number;
-  brands: Brand[];
-}
+export type { AreaStats, AreasFile, Brand, BrandsFile, FeedEvent, FeedFile } from "../files";
+export { brandName } from "../files";
+import type { AreaStats, AreasFile, Brand, BrandsFile } from "../files";
 
 export type AreaKind = "st" | "d";
 /** one area, whichever kind: what both tools need to name it, find its units and frame it */
@@ -118,7 +80,6 @@ export function signParts(sign: string): [tc: string, en: string] {
   if (!parts.length) return ["", ""];
   return CJK.test(parts[0]) ? [parts[0], ""] : ["", parts[0]];
 }
-export const brandName = (b: Pick<Brand, "en" | "tc" | "k">) => (b.tc && b.en ? `${b.tc} ${b.en}` : b.tc || b.en || b.k);
 
 /** the units of an area as [lon, lat] points, for framing */
 export const pointsOf = (us: Unit[]) => us.filter((u) => u.lon != null && u.lat != null).map((u) => [u.lon!, u.lat!] as [number, number]);

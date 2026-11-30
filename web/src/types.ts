@@ -22,6 +22,10 @@ export interface UnitProps {
   pr: number; // OpenRice price band index into meta.price_bands; -1 = no data
   mtr: number; // straight-line metres to the nearest MTR exit
   mtrx: string; // that exit, e.g. "Yau Ma Tei Exit A1"
+  /** brand key (brands.json) when the sign listed now, or the last sign, belongs to a brand */
+  b?: string;
+  /** station-area id (areas.json) when within 800 m of a station */
+  st?: number;
   lon?: number;
   lat?: number;
 }

@@ -1,21 +1,14 @@
 import type { ReactNode } from "react";
-import { dayMonthYear } from "../common";
+import { dayMonthYear, HowCounted as How } from "../common";
 import type { Meta } from "../../types";
 import { longMonth, word } from "./data";
 
-/** the disclosure that closes Areas and New and gone: sources, dates and definitions */
+/** "How this is counted" for Areas and New and gone: sources, dates and definitions */
 export function HowCounted({ meta, hold, children }: { meta: Meta | null; hold: number; children?: ReactNode }) {
   const first = meta ? longMonth(meta.first_file.slice(0, 7)) : "January 2016";
   const latest = meta ? longMonth(meta.latest_file.slice(0, 7)) : "the latest file";
   return (
-    <details className="aw-how">
-      <summary>
-        <svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="M8 5.5 12.5 10 8 14.5" />
-        </svg>
-        How this is counted
-      </summary>
-      <ul>
+    <How>
         <li>
           Source: the Food and Environmental Hygiene Department’s monthly lists of licensed restaurants, {first} to {latest}
           {meta ? ` (latest file dated ${dayMonthYear(meta.latest_file)})` : ""}. A “sign” is one shop name at one shopfront.
@@ -34,14 +27,13 @@ export function HowCounted({ meta, hold, children }: { meta: Meta | null; hold: 
         </li>
         <li>
           Street rent: the median of Centaline lease records at street level{meta?.rent ? ` since ${longMonth(meta.rent.since.slice(0, 7))}` : ""}, per
-          square foot a month, across units with a record. Shown only when at least 5 units have one; small samples are not shown.
+          square foot a month, across units with a record, with the number of units it rests on. Shown only when at least 5 units have one.
         </li>
         <li>
           A chain is a brand with 3 or more branches at 3 or more places since 2016. Cuisine and price per person come from OpenRice
           where a listing matched; otherwise cuisine is guessed from the sign.
         </li>
         {children}
-      </ul>
-    </details>
+    </How>
   );
 }

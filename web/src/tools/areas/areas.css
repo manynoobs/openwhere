@@ -1,51 +1,27 @@
-/* Areas and the parts New and gone shares with it (title, lead figure, groups, "How this is counted"). */
+/* Areas: the table of areas is its own. Everything else (title, figure, groups, notes, pickers,
+   disclosures) comes from tools.css. */
 
-.aw-tool { padding-bottom: 8px; }
-.aw-intro { margin: 4px 0 12px; font-size: 13.5px; color: var(--ink-2); line-height: 1.4; text-wrap: pretty; }
-
-/* ---- the table ---- */
-.aw-seg { margin-bottom: 10px; }
-.aw-tools { display: grid; gap: 8px; margin-bottom: 6px; }
-.aw-filter {
-  display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 10px; border-radius: 10px; background: var(--fill); color: var(--ink-3);
-}
-.aw-filter.focus { box-shadow: 0 0 0 3px color-mix(in srgb, var(--ink) 18%, transparent); }
-.aw-filter input { flex: 1; min-width: 0; border: 0; background: transparent; font: inherit; font-size: 14px; color: var(--ink); outline: none; }
-.aw-filter input::placeholder { color: var(--ink-3); }
-.aw-filter input::-webkit-search-cancel-button { opacity: 0.5; }
+.aw-tools { display: grid; gap: 8px; margin: 8px 0 4px; }
 .aw-showing { margin: 0; font-size: 12.5px; color: var(--ink-3); line-height: 1.7; }
-/* a select as wide as its chosen option (Pick.tsx) */
-.pick { position: relative; display: inline-flex; align-items: center; max-width: 100%; vertical-align: baseline; }
-.pick select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 16px; appearance: none; border: 0; }
-.pick:focus-within { outline: 3px solid var(--focus); outline-offset: 1px; border-radius: 6px; }
-.pick:active { scale: 0.97; transition-duration: 0ms; }
-.pick { transition: scale 200ms var(--ease), background-color 200ms var(--ease); }
-.pick-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.aw-pick .pick-text {
-  font-weight: 500; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line-strong);
-}
-.aw-pick::after {
-  content: ""; width: 9px; height: 9px; margin-left: 3px; flex: none;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 20 20' fill='none' stroke='%2375757d' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='M5 8l5 5 5-5'/%3E%3C/svg%3E") center / contain no-repeat;
-}
-.aw-pick:hover .pick-text { text-decoration-color: var(--ink-3); }
 
 .aw-table { margin: 4px -8px 0; }
 .aw-row {
-  width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) 84px 84px; column-gap: 8px; align-items: center;
+  width: 100%; min-height: 40px; display: grid; grid-template-columns: minmax(0, 1fr) 84px 84px; column-gap: 8px; align-items: center;
   border: 0; background: transparent; padding: 8px; border-radius: 9px; text-align: left; color: var(--ink); font-size: 13.5px;
 }
 .aw-rows { list-style: none; margin: 0; padding: 0; }
+.aw-rows li { content-visibility: auto; contain-intrinsic-size: auto 40px; }
 .aw-rows li + li .aw-row { box-shadow: 0 -0.5px 0 var(--line); }
 .aw-rows li:hover + li .aw-row, .aw-rows li:hover .aw-row { box-shadow: none; }
 button.aw-row:hover { background: var(--fill); }
-.aw-rows button.aw-row:active { scale: 0.985; background: var(--fill-2); }
+.aw-rows button.aw-row:active { scale: 0.985; background: var(--fill-2); transition-duration: 0ms; }
 .aw-n { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .aw-n small { font-size: 12px; color: var(--ink-3); margin-left: 3px; }
 .aw-c { text-align: right; font-size: 13.5px; font-weight: 500; }
 .aw-c.nodata { color: var(--ink-3); font-weight: 400; font-size: 12.5px; }
+.aw-none { padding: 0 8px; }
 
-.aw-head { padding-top: 4px; padding-bottom: 6px; align-items: end; }
+.aw-head { min-height: 0; padding-top: 4px; padding-bottom: 6px; align-items: end; }
 .aw-h {
   border: 0; background: transparent; padding: 2px 0; font: inherit; font-size: 12px; line-height: 1.25; color: var(--ink-3);
   display: flex; align-items: flex-end; gap: 3px; border-radius: 5px; min-width: 0;
@@ -59,41 +35,11 @@ button.aw-row:hover { background: var(--fill); }
 .aw-hk .aw-n { font-weight: 600; }
 .aw-hk + .aw-rows { margin-top: 2px; }
 
-/* ---- an area ---- */
-.aw-back { display: inline-flex; align-items: center; gap: 2px; font-size: 13px; margin: 2px 0 8px; text-decoration: none; color: var(--ink-2); }
-.aw-back:hover { color: var(--ink); }
-.aw-title h3 { margin: 0; font-size: 19px; font-weight: 600; letter-spacing: -0.015em; line-height: 1.25; }
-.aw-title h3 span { font-weight: 500; color: var(--ink-2); margin-left: 2px; }
-.aw-title p { margin: 2px 0 0; font-size: 12.5px; color: var(--ink-3); }
-.aw-lead { display: flex; align-items: center; gap: 12px; margin-top: 14px; line-height: 1.3; font-size: 14px; }
-.aw-big { font-size: 34px; font-weight: 600; letter-spacing: -0.02em; line-height: 1; }
-.aw-lead small { display: block; color: var(--ink-3); font-size: 12.5px; margin-top: 1px; }
-.aw-def { margin: 8px 0 0; font-size: 12.5px; color: var(--ink-3); line-height: 1.4; }
-.aw-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
-.aw-actions .btn { height: 32px; padding: 0 12px; font-size: 13px; font-weight: 500; }
-
-.aw-group { margin-top: 18px; padding-top: 12px; border-top: 0.5px solid var(--line); }
-.aw-group h4 { margin: 0 0 8px; font-size: 13px; font-weight: 600; color: var(--ink-3); }
-.aw-group h5 { margin: 14px 0 4px; font-size: 12.5px; font-weight: 600; color: var(--ink-2); }
-.aw-net { margin: 10px 0 0; display: grid; grid-template-columns: 1fr repeat(3, 52px); row-gap: 3px; font-size: 12.5px; align-items: baseline; }
-.aw-net span { text-align: right; font-weight: 600; color: var(--ink); }
-.aw-net span:nth-child(4n + 1) { text-align: left; font-weight: 400; color: var(--ink-2); }
-.aw-net .yr { font-size: 11px; font-weight: 400; color: var(--ink-3); }
-.aw-net .ref { font-weight: 400; color: var(--ink-3); }
-.aw-net span.ref:nth-child(4n + 1) { color: var(--ink-3); }
-
-/* ---- How this is counted ---- */
-.aw-how { margin-top: 20px; padding-top: 10px; border-top: 0.5px solid var(--line); }
-.aw-how summary {
-  cursor: pointer; list-style: none; display: inline-flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 600; color: var(--ink-2);
-  border-radius: 6px; padding: 2px 0;
-}
-.aw-how summary::-webkit-details-marker { display: none; }
-.aw-how summary svg { transition: rotate 200ms var(--ease); }
-.aw-how[open] summary svg { rotate: 90deg; }
-.aw-how ul { margin: 8px 0 0; padding-left: 16px; display: grid; gap: 6px; font-size: 12px; line-height: 1.45; color: var(--ink-2); }
+.aw-end { margin-top: 16px; }
 
 @media (max-width: 720px) {
   .aw-row { grid-template-columns: minmax(0, 1fr) 80px 80px; }
 }
-.aw-end { margin-top: 18px; padding-top: 12px; border-top: 0.5px solid var(--line); }
+@media (prefers-contrast: more) {
+  .aw-rows li + li .aw-row { box-shadow: 0 -1px 0 var(--line-strong); }
+}

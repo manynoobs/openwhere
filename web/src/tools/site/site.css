@@ -1,81 +1,32 @@
-/* Site check: the chain groups under the headline (SiteExtras), the brand field, disclosures. */
-
-.sx-actions { margin-top: 12px; }
-
-.sx-group { margin-top: 18px; padding-top: 12px; border-top: 0.5px solid var(--line); }
-.sx-group h3 { margin: 0 0 8px; font-size: 13px; font-weight: 600; color: var(--ink-3); }
-.sx-quiet { margin: 0; font-size: 13px; color: var(--ink-2); line-height: 1.4; }
-.sx-quiet.sx-in { padding: 4px 0 6px 30px; font-size: 12.5px; color: var(--ink-3); }
-.sx-note { margin: 6px 0 0; font-size: 12px; color: var(--ink-3); line-height: 1.4; }
-.sx-lead { margin: 0 0 4px; font-size: 12.5px; color: var(--ink-2); }
-.sx-link { font-size: 13px; margin-top: 6px; }
+/* Site check: what is its own. Groups, figures, rows, facts, notes and disclosures come from tools.css. */
 
 /* my brand */
 .sx-brand { display: flex; align-items: center; gap: 10px; }
 .sx-ring { width: 14px; height: 14px; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--ink); flex: none; }
 .sx-bname { flex: 1; min-width: 0; font-weight: 600; font-size: 14px; line-height: 1.3; }
 .sx-bname small { display: block; font-weight: 400; font-size: 12.5px; color: var(--ink-3); }
-.sx-brand .sx-link { margin: 0; }
-.sx-facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 10px 0 0; }
-.sx-facts div { min-width: 0; display: flex; flex-direction: column; justify-content: space-between; }
-.sx-facts dt { font-size: 12px; color: var(--ink-3); line-height: 1.3; }
-.sx-facts dd { margin: 2px 0 0; font-size: 16px; font-weight: 600; letter-spacing: -0.01em; }
-.sx-to {
-  border: 0; background: transparent; padding: 0; font: inherit; color: inherit; text-decoration: underline;
-  text-decoration-color: var(--line-strong); text-underline-offset: 3px;
-}
+.sx-brand + .t-facts { margin-top: 8px; }
+.t-note.lead { margin: 0 0 4px; color: var(--ink-2); }
 
-/* brand field */
-.bp { position: relative; }
-.bp-field { height: 36px; }
-.bp-field input { font-size: 14px; }
-.bp-hits { list-style: none; margin: 4px -8px 0; padding: 0; }
-.bp-hits button {
-  width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 12px; text-align: left;
-  border: 0; background: transparent; padding: 7px 8px; border-radius: 9px; color: var(--ink); font-size: 13.5px;
-}
-.bp-hits li[aria-selected="true"] button { background: var(--fill); }
-.bp-hits button:active { scale: 0.985; background: var(--fill-2); }
-.bp-hits small { display: block; color: var(--ink-3); font-size: 12px; }
-.bp-hits .num { color: var(--ink-3); font-size: 12.5px; flex: none; }
-.bp-none { margin: 8px 0 0; font-size: 12.5px; color: var(--ink-3); }
-.bp + .sx-quiet { margin-top: 8px; font-size: 12.5px; color: var(--ink-3); }
-
-/* shops and services */
-.sx-places { list-style: none; margin: 0 -8px; padding: 0; }
-.sx-prow {
-  width: 100%; display: grid; grid-template-columns: 22px 1fr auto 14px; gap: 8px; align-items: center; text-align: left;
-  border: 0; background: transparent; padding: 7px 8px; border-radius: 9px; color: var(--ink); font-size: 13.5px;
-}
-.sx-prow:hover:not(:disabled) { background: var(--fill); }
-.sx-prow:active:not(:disabled) { scale: 0.985; background: var(--fill-2); }
+/* shops and services: a row per category that opens to its names */
+.sx-places { margin-top: 0; }
 .sx-prow:disabled { cursor: default; color: var(--ink-2); }
 .sx-prow:disabled .sx-chev { visibility: hidden; }
-.sx-pic { display: grid; place-items: center; }
-.sx-pcount { font-weight: 600; font-size: 13.5px; }
-.sx-prow:disabled .sx-pcount { font-weight: 500; color: var(--ink-3); }
+.sx-prow:disabled .t-row-end { font-weight: 450; color: var(--ink-3); }
+.sx-pic { display: grid; place-items: center; width: 22px; flex: none; }
 .sx-chev { color: var(--ink-3); display: grid; transition: rotate 200ms var(--ease); }
-.sx-places li.open .sx-chev { rotate: 90deg; }
-.sx-names { list-style: none; margin: 0 0 4px; padding: 0 0 0 30px; }
-.sx-names button {
-  width: 100%; display: flex; justify-content: space-between; align-items: baseline; gap: 12px; text-align: left;
-  border: 0; background: transparent; padding: 5px 8px; border-radius: 8px; color: var(--ink); font-size: 13px;
-}
-.sx-names button:hover { background: var(--fill); }
-.sx-names button:active { scale: 0.985; background: var(--fill-2); }
-.sx-names .num { color: var(--ink-3); font-size: 12px; flex: none; }
-.sx-nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sx-nm small { display: block; font-size: 11.5px; color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; }
-.sx-more { margin: 0 0 6px 38px; font-size: 12.5px; }
+.sx-places > li.open .sx-chev { rotate: 90deg; }
+.sx-names { margin: 0 0 4px 30px; }
+.sx-names .t-row { min-height: 40px; font-size: 13.5px; }
+.sx-more { display: block; margin: 0 0 6px 38px; }
+.sx-in { padding: 0 0 6px 38px; }
 
-/* disclosures: prices and "How this is counted" */
-.sx-disclose summary, .sx-how summary {
-  cursor: pointer; list-style: none; display: inline-flex; align-items: center; gap: 4px;
-  font-size: 12.5px; font-weight: 600; color: var(--ink-2); padding: 2px 0;
-}
-.sx-disclose summary::-webkit-details-marker, .sx-how summary::-webkit-details-marker { display: none; }
-.sx-disclose summary svg, .sx-how summary svg { transition: rotate 200ms var(--ease); color: var(--ink-3); }
-.sx-disclose[open] summary svg, .sx-how[open] summary svg { rotate: 90deg; }
-.site-prices.sx-disclose[open] summary { margin-bottom: 8px; }
-.sx-how { margin-top: 18px; padding-top: 10px; border-top: 0.5px solid var(--line); }
-.sx-how p { margin: 6px 0 0; font-size: 12px; color: var(--ink-3); line-height: 1.45; }
+/* what they charge: one bar per price band */
+.site-prices ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.site-prices li { display: grid; grid-template-columns: 78px 1fr 28px; gap: 8px; align-items: center; font-size: 12px; }
+.site-prices li.zero { color: var(--ink-3); }
+.site-prices .pb { height: 8px; border-radius: 4px; background: var(--fill); overflow: hidden; }
+.site-prices .pb i { display: block; height: 100%; border-radius: 4px; background: var(--ink-2); }
+.site-prices .pc { text-align: right; font-weight: 600; }
+
+@media (prefers-reduced-motion: reduce) { .sx-chev { transition: none; } }

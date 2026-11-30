@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { shortAddress } from "../../components/Search";
 import { CUISINES, CUISINE_LABEL } from "../../types";
 import { SplitBars } from "../charts";
-import { DataNote, useToolData } from "../common";
+import { DataNote, Empty, Figure, Group, Pick, ShowMore, useToolData } from "../common";
 import type { ToolDef, ToolProps } from "../types";
 import { HowCounted } from "../areas/HowCounted";
 import {
@@ -29,9 +29,7 @@ import {
   type FeedFile,
   type Unit,
 } from "../areas/data";
-import { Pick } from "../areas/Pick";
 import { downloadCsv } from "./csv";
-import "../areas/areas.css";
 import "./feed.css";
 
 // New and gone: which signs were first listed and which stopped being listed, month by month,
@@ -44,6 +42,8 @@ interface Ev {
   sign: string;
   u: Unit;
   brand: Brand | null;
+  /** cuisine group of this sign: from the feed when it says, else that of the shop listed there now */
+  cu: string;
 }
 
 const SHORT = 12; // rows shown before "Show all"
@@ -82,20 +82,27 @@ function Feed({ ctx }: ToolProps) {
     if (!f || !ctx.units.length) return [];
     const { byKey, atUnit } = brandIndex(brandsState.status === "ready" ? brandsState.data : null);
     const out: Ev[] = [];
-    for (const [m, t, id, sign] of f.events) {
-      const u = ctx.unitById.get(id) as Unit | undefined;
+    for (const [m, t, id, sign, evCu, evBrand] of f.events) {
+      const u = ctx.unitById.get(id);
       if (!u) continue;
-      // the branch whose span starts (first listed) or ends (no longer listed) at this event
-      const ym = f.months[m];
-      const spans = atUnit.get(id) ?? [];
-      const hit = t === "n" ? spans.find((s) => s.from === ym) : spans.find((s) => s.to === prevMonth(ym)) ?? spans.find((s) => s.to != null && s.to < ym && s.to >= prevMonth(ym, 3));
-      out.push({ m, t, id, sign, u, brand: hit ? byKey.get(hit.k) ?? null : null });
+      let brand: Brand | null = null;
+      if (evBrand !== undefined) {
+        // newer feed files name the sign's brand and cuisine themselves
+        brand = evBrand ? byKey.get(evBrand) ?? null : null;
+      } else {
+        // older files: the branch whose span starts (first listed) or ends (no longer listed) at this event
+        const ym = f.months[m];
+        const spans = atUnit.get(id) ?? [];
+        const hit = t === "n" ? spans.find((s) => s.from === ym) : spans.find((s) => s.to === prevMonth(ym)) ?? spans.find((s) => s.to != null && s.to < ym && s.to >= prevMonth(ym, 3));
+        brand = hit ? byKey.get(hit.k) ?? null : null;
+      }
+      out.push({ m, t, id, sign, u, brand, cu: evCu !== undefined ? evCu : u.cu });
     }
     return out;
   }, [f, ctx.units, ctx.unitById, brandsState]);
 
   const scoped = useMemo(
-    () => events.filter((e) => (!area || inArea(e.u, area)) && (!cu || e.u.cu === cu) && (!chainsOnly || e.brand)),
+    () => events.filter((e) => (!area || inArea(e.u, area)) && (!cu || e.cu === cu) && (!chainsOnly || e.brand)),
     [events, area, cu, chainsOnly],
   );
 
@@ -118,7 +125,7 @@ function Feed({ ctx }: ToolProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [monthN, monthG, f, ctx.map]);
 
-  const areaUnits = useMemo(() => (area ? (ctx.units as Unit[]).filter((u) => inArea(u, area)) : []), [area, ctx.units]);
+  const areaUnits = useMemo(() => (area ? ctx.units.filter((u) => inArea(u, area)) : []), [area, ctx.units]);
   useEffect(() => {
     if (!area) {
       ctx.map.setOverlay("feed-ring", null);
@@ -143,13 +150,13 @@ function Feed({ ctx }: ToolProps) {
       return tc || en ? [tc, en].filter(Boolean).join(" ") : "Name not on record";
     };
     const out: (string | number)[][] = [
-      ["Sign", "Address", "Address (Chinese)", "Brand", "Cuisine (shop listed now)", "District", "Month", "Event"],
+      ["Sign", "Address", "Address (Chinese)", "Brand", "Cuisine", "District", "Month", "Event"],
       ...[...monthN, ...monthG].map((e) => [
         name(e),
         e.u.en,
         e.u.tc,
         e.brand ? brandName(e.brand) : "",
-        e.u.cu ? CUISINE_LABEL[e.u.cu] ?? e.u.cu : "",
+        e.cu ? CUISINE_LABEL[e.cu] ?? e.cu : "",
         ctx.meta?.district_names?.[e.u.d] ?? e.u.d,
         month,
         e.t === "n" ? "First listed" : "No longer listed",
@@ -160,9 +167,9 @@ function Feed({ ctx }: ToolProps) {
   };
 
   return (
-    <div className="aw-tool fd">
+    <div className="fd">
       <div className="fd-filters" role="group" aria-label="Where and what">
-        <Pick className="fd-pick" value={area?.ref ?? ""} label={area ? area.en : "All Hong Kong"} aria="Area" onChange={(v) => set({ area: v || null })}>
+        <Pick look="chip" on={!!area} value={area?.ref ?? ""} label={area ? area.en : "All Hong Kong"} aria="Area" onChange={(v) => set({ area: v || null })}>
           <option value="">All Hong Kong</option>
           <optgroup label="Districts">
             {areas
@@ -185,7 +192,7 @@ function Feed({ ctx }: ToolProps) {
               ))}
           </optgroup>
         </Pick>
-        <Pick className="fd-pick" value={cu} label={cu ? CUISINE_LABEL[cu] : "Any cuisine"} aria="Cuisine" onChange={(v) => set({ cu: v || null })}>
+        <Pick look="chip" on={!!cu} value={cu} label={cu ? CUISINE_LABEL[cu] : "Any cuisine"} aria="Cuisine" onChange={(v) => set({ cu: v || null })}>
           <option value="">Any cuisine</option>
           {CUISINES.map(([k, l]) => (
             <option key={k} value={k}>
@@ -202,18 +209,16 @@ function Feed({ ctx }: ToolProps) {
         </label>
       </div>
 
-      <div className="aw-lead fd-lead">
-        <span className="aw-big num">{fmt(monthN.length)}</span>
-        <span>
-          {monthN.length === 1 ? "sign" : "signs"} first listed {area ? `in ${area.en} ` : ""}in {longMonth(month)}
-          <small className="num">{gCounted ? `${fmt(monthG.length)} no longer listed` : "No longer listed: not counted yet"}</small>
-        </span>
-      </div>
+      <Figure
+        n={fmt(monthN.length)}
+        label={`${monthN.length === 1 ? "sign" : "signs"} first listed ${area ? `in ${area.en} ` : ""}in ${longMonth(month)}`}
+        sub={gCounted ? `${fmt(monthG.length)} no longer listed` : "No longer listed: not counted yet"}
+      />
 
-      <section className="aw-group fd-chart">
-        <h4>By month</h4>
+      <Group title="By month">
         <SplitBars
-          labels={order.map((i) => tickMonth(f.months[i]))}
+          labels={order.map((i) => longMonth(f.months[i]))}
+          ticks={order.map((i) => tickMonth(f.months[i]))}
           up={order.map((i) => series.n[i])}
           down={order.map((i) => (i < pending ? null : series.g[i]))}
           upLabel="First listed"
@@ -221,50 +226,44 @@ function Feed({ ctx }: ToolProps) {
           selected={f.months.length - 1 - mIdx}
           onSelect={(j) => set({ month: order[j] === 0 ? null : f.months[order[j]] })}
           height={96}
-          note={`${longMonth(f.months[f.months.length - 1])} to ${longMonth(f.months[0])}; tap a month to list it. A sign counts as no longer listed after ${word(hold)} months off the list, so the last ${word(pending)} months show new signs only.`}
+          note={`${shortMonth(f.months[f.months.length - 1])} to ${shortMonth(f.months[0])}. A sign counts as no longer listed after ${word(hold)} months off the list, so the last ${word(pending)} months show new signs only.`}
         />
-      </section>
+      </Group>
 
-      <section className="aw-group fd-month">
-        <div className="fseg fd-seg" role="group" aria-label={`Signs in ${longMonth(month)}`}>
+      <Group title={`Signs in ${longMonth(month)}`}>
+        <div className="fseg t-seg" role="group" aria-label={`Signs in ${longMonth(month)}`}>
           <button type="button" aria-pressed={list === "n"} onClick={() => set({ list: null })}>
-            First listed <span className="num">{fmt(monthN.length)}</span>
+            First listed<span className="num">{fmt(monthN.length)}</span>
           </button>
           <button type="button" aria-pressed={list === "g"} onClick={() => set({ list: "g" })}>
-            No longer listed <span className="num">{gCounted ? fmt(monthG.length) : "–"}</span>
+            No longer listed<span className="num">{gCounted ? fmt(monthG.length) : "–"}</span>
           </button>
         </div>
         <div ref={enterRef}>
           {list === "g" && !gCounted ? (
-            <p className="tool-note">
+            <Empty>
               Not counted yet for {longMonth(month)}: a sign missing from this list may still come back after renewal. Signs no longer
               listed are counted from {longMonth(f.months[pending] ?? month)} back.
-            </p>
+            </Empty>
           ) : !rows.length ? (
-            <p className="tool-note">
-              No sign {list === "n" ? "first listed" : "no longer listed"} in {longMonth(month)} {area || cu || chainsOnly ? "with these filters" : ""}.
-            </p>
+            <Empty>
+              No sign {list === "n" ? "first listed" : "no longer listed"} in {longMonth(month)}{area || cu || chainsOnly ? " with these filters" : ""}.
+            </Empty>
           ) : (
-            <ul className="fd-list">
+            <ul className="t-rows fd-list">
               {(all ? rows : rows.slice(0, SHORT)).map((e) => {
                 const [tc, en] = signParts(e.sign);
                 return (
                   <li key={`${e.t}-${e.id}`}>
-                    <button type="button" onClick={() => ctx.openUnit(e.id)} aria-pressed={ctx.selectedUnitId === e.id}>
+                    <button type="button" className="t-row" onClick={() => ctx.openUnit(e.id)} aria-current={ctx.selectedUnitId === e.id ? "true" : undefined}>
                       <i className={`fd-mark ${e.t}`} aria-hidden="true" />
-                      <span className="fd-row">
-                        <span className={`fd-sign${tc || en ? "" : " none"}`}>
-                          {tc || en ? (
-                            <>
-                              {tc || en}
-                              {tc && en && <small>{en}</small>}
-                            </>
-                          ) : (
-                            "Name not on record"
-                          )}
+                      <span className="t-row-main">
+                        {tc || en ? <b>{tc || en}</b> : <b className="none">Name not on record</b>}
+                        {tc && en && <small>{en}</small>}
+                        <span className="t-row-meta">
+                          {shortAddress(e.u.en)}
                         </span>
-                        <span className="fd-addr">{shortAddress(e.u.en)}</span>
-                        {e.brand && <span className="fd-brand">Brand: {brandName(e.brand)}</span>}
+                        {e.brand && <small>Part of {brandName(e.brand)}</small>}
                       </span>
                     </button>
                   </li>
@@ -272,27 +271,24 @@ function Feed({ ctx }: ToolProps) {
               })}
             </ul>
           )}
-          {rows.length > SHORT && (list === "n" || gCounted) && (
-            <button type="button" className="linkbtn fd-more num" onClick={() => setAll(!all)}>
-              {all ? "Show first 12" : `Show all ${fmt(rows.length)}`}
-            </button>
-          )}
+          {(list === "n" || gCounted) && <ShowMore total={rows.length} shown={SHORT} all={all} onToggle={() => setAll(!all)} />}
         </div>
-        <div className="fd-export">
+        <div className="t-actions fd-export">
           <button type="button" className="btn" onClick={exportCsv} disabled={!monthN.length && !monthG.length}>
             Export {shortMonth(month)} as CSV
           </button>
-          <span className="fine num">
+          <span className="t-note num">
             {fmt(monthN.length + monthG.length)} rows, both lists{area || cu || chainsOnly ? ", with these filters" : ""}
           </span>
         </div>
-      </section>
+      </Group>
 
       <HowCounted meta={ctx.meta} hold={hold}>
         <li>
-          Area, cuisine and chain filters use the shopfront: its district and station area, and the cuisine of the shop listed there now
-          (so a sign no longer listed has a cuisine only when another shop is listed there now). “Chains only” keeps signs that belong to
-          a brand with 3 or more branches.
+          Area filters use the shopfront’s district and station area. {f.events[0]?.[4] !== undefined
+            ? "Cuisine is that of the sign itself, where the records give one."
+            : "Cuisine is that of the shop listed at the address now, so a sign no longer listed has a cuisine only when another shop is listed there now."}{" "}
+          “Chains only” keeps signs that belong to a brand with 3 or more branches.
         </li>
         <li>
           A sign whose records hold only a placeholder shows as “Name not on record”. The CSV holds the chosen month’s two lists with the

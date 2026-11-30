@@ -44,8 +44,8 @@ export function BrandSearch(p: {
   };
 
   return (
-    <div className={`br-search${p.compact ? " compact" : ""}`}>
-      <div className="search-field">
+    <div className="br-search">
+      <div className={`t-search${p.compact ? " compact" : ""}`}>
         <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
           <circle cx="8.5" cy="8.5" r="5.5" />
           <path d="m13 13 4 4" />
@@ -89,16 +89,16 @@ export function BrandSearch(p: {
       </div>
       {open && (
         <>
-          <ul className="br-rows br-results" id={`${id}-list`} role="listbox" aria-label="Brands">
+          <ul className="t-rows br-results" id={`${id}-list`} role="listbox" aria-label="Brands">
             {shown.map((b, i) => (
               <li key={b.k} role="presentation">
                 <BrandRow b={b} id={`${id}-${i}`} active={i === a} onPick={() => p.onPick(b)} option />
               </li>
             ))}
           </ul>
-          {!results.length && <p className="br-empty">No brand by that name. Brands here have three or more branches.</p>}
+          {!results.length && <p className="t-empty">No brand by that name. Brands here have three or more branches.</p>}
           {results.length > shown.length && (
-            <button type="button" className="linkbtn br-more" onClick={() => setAll(true)}>
+            <button type="button" className="linkbtn t-more num" onClick={() => setAll(true)}>
               Show all {fmt(results.length)}
             </button>
           )}
@@ -120,16 +120,16 @@ export function BrandRow(p: { b: Brand; onPick: () => void; active?: boolean; id
       aria-selected={p.option ? p.active : undefined}
       aria-pressed={p.pressed}
       aria-label={`${brandName(b)}, ${b.now} branches listed now`}
-      className="br-row"
+      className="t-row"
       tabIndex={p.option ? -1 : undefined}
       onMouseDown={p.option ? (e) => e.preventDefault() : undefined}
       onClick={p.onPick}
     >
-      <span className="br-row-name">
-        <span>{first}</span>
+      <span className="t-row-main">
+        <b>{first}</b>
         {second && <small>{second}</small>}
       </span>
-      <span className="br-row-n num">
+      <span className="t-row-end num">
         {fmt(b.now)}
         <small>now</small>
       </span>

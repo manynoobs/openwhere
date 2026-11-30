@@ -1,4 +1,5 @@
 import { useId, useState } from "react";
+import { ShowMore } from "./common";
 import "./charts.css";
 
 // Small charts any tool may use. Plain HTML, ink only, themed through the stylesheet's variables,
@@ -31,8 +32,16 @@ export function SplitBars(p: {
   const scale = (height - 2 * LBL) / (maxUp + downRoom);
   const upH = Math.round(maxUp * scale) + LBL;
   const downH = height - upH;
-  // label every column when few, else every third and the ends
-  const showTick = (i: number) => !dense || i === 0 || i === p.labels.length - 1 || i % 3 === 0;
+  // label every column when few, else every third and the ends. With many columns the chosen one is
+  // read out in a fixed line above the chart instead of a bold tick that would collide with its
+  // neighbours, and the ticks beside it step aside.
+  const sel = p.selected ?? -1;
+  const showTick = (i: number) =>
+    !dense ? true : (i === 0 || i === p.labels.length - 1 || i % 3 === 0) && (sel < 0 || Math.abs(i - sel) > 1 || i === sel);
+  const readout =
+    dense && sel >= 0
+      ? `${p.labels[sel]}: ${fmt(p.up[sel] ?? 0)} ${p.upLabel.toLowerCase()}${p.down[sel] == null ? "" : `, ${fmt(p.down[sel]!)} ${p.downLabel.toLowerCase()}`}`
+      : "";
   const summary =
     `${p.upLabel} above, ${p.downLabel.toLowerCase()} below. ` +
     p.labels.map((l, i) => `${l}: ${fmt(p.up[i] ?? 0)} ${p.upLabel.toLowerCase()}, ${p.down[i] == null ? "not counted yet" : `${fmt(p.down[i]!)} ${p.downLabel.toLowerCase()}`}`).join("; ");
@@ -43,12 +52,17 @@ export function SplitBars(p: {
         <span><i className="ch-sw up" />{p.upLabel}</span>
         <span><i className="ch-sw down" />{p.downLabel}</span>
       </div>
+      {dense && sel >= 0 && (
+        <p className="ch-readout num" aria-live="polite">
+          {readout}
+        </p>
+      )}
       <div className={`ch-cols${dense ? " dense" : ""}`} style={{ ["--up" as string]: `${upH}px`, ["--down" as string]: `${downH}px` }}>
         {p.labels.map((label, i) => {
           const u = p.up[i] ?? 0;
           const d = p.down[i];
-          const sel = p.selected === i;
-          const showVal = !dense || sel;
+          const on = sel === i;
+          const showVal = !dense;
           const body = (
             <>
               <span className="ch-up">
@@ -59,22 +73,22 @@ export function SplitBars(p: {
                 {d != null && <span className="ch-bar down" style={{ height: d ? Math.max(2, d * scale) : 0 }} />}
                 {showVal && d != null && <span className="ch-val num">{d ? fmt(d) : ""}</span>}
               </span>
-              <span className="ch-tick num">{showTick(i) || sel ? p.ticks?.[i] ?? label : ""}</span>
+              <span className="ch-tick num">{showTick(i) ? p.ticks?.[i] ?? label : ""}</span>
             </>
           );
           const aria = `${label}: ${fmt(u)} ${p.upLabel.toLowerCase()}, ${d == null ? "no longer listed not counted yet" : `${fmt(d)} ${p.downLabel.toLowerCase()}`}`;
           return p.onSelect ? (
-            <button key={label + i} type="button" className="ch-col" aria-pressed={sel} aria-label={aria} onClick={() => p.onSelect!(i)}>
+            <button key={label + i} type="button" className="ch-col" aria-pressed={on} aria-label={aria} onClick={() => p.onSelect!(i)}>
               {body}
             </button>
           ) : (
-            <div key={label + i} className={`ch-col${sel ? " sel" : ""}`} aria-label={aria} role="img">
+            <div key={label + i} className={`ch-col${on ? " sel" : ""}`} aria-label={aria} role="img">
               {body}
             </div>
           );
         })}
       </div>
-      {p.note && <figcaption className="ch-note">{p.note}</figcaption>}
+      {p.note && <figcaption className="t-note">{p.note}</figcaption>}
     </figure>
   );
 }
@@ -119,11 +133,7 @@ export function ShareBars(p: {
           );
         })}
       </ul>
-      {p.rows.length > limit && (
-        <button type="button" className="linkbtn ch-more" aria-expanded={all} aria-controls={id} onClick={() => setAll(!all)}>
-          {all ? "Show fewer" : `Show all ${fmt(p.rows.length)}`}
-        </button>
-      )}
+      <ShowMore total={p.rows.length} shown={limit} all={all} onToggle={() => setAll(!all)} controls={id} />
     </div>
   );
 }
@@ -139,7 +149,39 @@ export function PairFigure(p: { label: string; value: string; refLabel: string; 
           <span className="num">{p.refValue}</span> {p.refLabel}
         </span>
       </div>
-      {p.note && <div className="ch-note">{p.note}</div>}
+      {p.note && <p className="t-note">{p.note}</p>}
     </div>
+  );
+}
+
+/** net change (first listed less no longer listed) for a few years, one row per place compared */
+export function NetTable(p: { years: string[]; rows: { label: string; values: number[]; ref?: boolean }[]; caption: string }) {
+  const signed = (n: number) => (n > 0 ? `+${fmt(n)}` : n < 0 ? `−${fmt(-n)}` : "0");
+  return (
+    <table className="ch-net num">
+      <caption className="sr">{p.caption}</caption>
+      <thead>
+        <tr>
+          <th scope="col">
+            <span className="sr">Net change</span>
+          </th>
+          {p.years.map((y) => (
+            <th key={y} scope="col">
+              {y}
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {p.rows.map((r) => (
+          <tr key={r.label} className={r.ref ? "ref" : ""}>
+            <th scope="row">{r.label}</th>
+            {r.values.map((v, i) => (
+              <td key={i}>{signed(v)}</td>
+            ))}
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }

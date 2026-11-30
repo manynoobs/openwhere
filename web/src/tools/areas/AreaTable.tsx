@@ -1,6 +1,6 @@
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { fmt, money, pct, type Area, type AreaKind, type AreaStats } from "./data";
-import { Pick } from "./Pick";
+import { Note, Pick, SearchField } from "../common";
 
 // The start state: station areas or districts as a table of name and two figures the user picks.
 // The default order is alphabetical; any other order is the user's own choice. Hong Kong is pinned
@@ -63,7 +63,6 @@ export function sortRows(rows: Row[], sort: Sort, desc: boolean) {
 }
 
 export function AreaTable({ kind, rows, hk, cols, sort, desc, query, monthsSpan, onKind, onCols, onSort, onQuery, onOpen }: Props) {
-  const [focus, setFocus] = useState(false);
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
     const list = q ? rows.filter((r) => r.en.toLowerCase().includes(q) || r.tc.includes(query.trim())) : rows;
@@ -94,7 +93,7 @@ export function AreaTable({ kind, rows, hk, cols, sort, desc, query, monthsSpan,
 
   const pick = (i: 0 | 1) => (
     <Pick
-      className="aw-pick"
+      look="inline"
       value={cols[i]}
       label={METRICS[cols[i]].label.replace(/ a month$| of restaurants$/, "").toLowerCase().replace(/^./, (c) => (i === 0 ? c.toUpperCase() : c))}
       aria={i === 0 ? "First figure shown" : "Second figure shown"}
@@ -112,6 +111,7 @@ export function AreaTable({ kind, rows, hk, cols, sort, desc, query, monthsSpan,
     </Pick>
   );
 
+  const said = (r: Row) => cols.map((m) => `${METRICS[m].label} ${METRICS[m].show(METRICS[m].value(r))}`).join(", ");
   const cells = (r: Row) =>
     cols.map((m) => {
       const v = METRICS[m].value(r);
@@ -124,7 +124,7 @@ export function AreaTable({ kind, rows, hk, cols, sort, desc, query, monthsSpan,
 
   return (
     <div className="aw">
-      <div className="fseg aw-seg" role="group" aria-label="Compare">
+      <div className="fseg t-seg" role="group" aria-label="Compare">
         <button type="button" aria-pressed={kind === "st"} onClick={() => onKind("st")}>
           Station areas
         </button>
@@ -134,32 +134,18 @@ export function AreaTable({ kind, rows, hk, cols, sort, desc, query, monthsSpan,
       </div>
 
       <div className="aw-tools">
-        <label className={`aw-filter${focus ? " focus" : ""}`}>
-          <svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
-            <circle cx="8.5" cy="8.5" r="5.5" />
-            <path d="M12.7 12.7 17 17" />
-          </svg>
-          <input
-            type="search"
-            value={query}
-            placeholder={kind === "st" ? "Filter station areas" : "Filter districts"}
-            onChange={(e) => onQuery(e.target.value)}
-            onFocus={() => setFocus(true)}
-            onBlur={() => setFocus(false)}
-            aria-label="Filter by name"
-          />
-        </label>
+        <SearchField compact value={query} onChange={onQuery} placeholder={kind === "st" ? "Filter station areas" : "Filter districts"} label="Filter by name" />
         <p className="aw-showing">
           Showing {pick(0)} and {pick(1)}
         </p>
       </div>
 
-      <div className="aw-table" role="table" aria-label={kind === "st" ? "Station areas" : "Districts"}>
-        <div className="aw-row aw-head" role="row">
+      <div className="aw-table">
+        <div className="aw-row aw-head" role="group" aria-label="Sort">
           {head("name", kind === "st" ? "Station area" : "District", "aw-n")}
           {cols.map((m) => head(m, METRICS[m].head, "aw-c"))}
         </div>
-        <div className="aw-row aw-hk" role="row" aria-label="Hong Kong, for reference">
+        <div className="aw-row aw-hk" aria-label={`Hong Kong, for reference: ${said(hk)}`}>
           <span className="aw-n">
             Hong Kong <small>香港</small>
           </span>
@@ -168,7 +154,7 @@ export function AreaTable({ kind, rows, hk, cols, sort, desc, query, monthsSpan,
         <ul className="aw-rows">
           {shown.map((r) => (
             <li key={r.area!.ref}>
-              <button type="button" className="aw-row" onClick={() => onOpen(r.area!)}>
+              <button type="button" className="aw-row" onClick={() => onOpen(r.area!)} aria-label={`${r.en}: ${said(r)}`}>
                 <span className="aw-n">
                   {r.en} <small>{r.tc}</small>
                 </span>
@@ -177,14 +163,14 @@ export function AreaTable({ kind, rows, hk, cols, sort, desc, query, monthsSpan,
             </li>
           ))}
         </ul>
-        {!shown.length && <p className="tool-note">No {kind === "st" ? "station area" : "district"} matches “{query.trim()}”.</p>}
+        {!shown.length && <p className="t-empty aw-none">No {kind === "st" ? "station area" : "district"} matches “{query.trim()}”.</p>}
       </div>
-      {cols.includes("new12") && <p className="fine">First listed in the last 12 months: {monthsSpan}.</p>}
-      {(cols.includes("gone3") || cols.includes("psf")) && (
-        <p className="fine">
+      {(cols.includes("new12") || cols.includes("gone3") || cols.includes("psf")) && (
+        <Note>
+          {cols.includes("new12") && `First listed in the last 12 months: ${monthsSpan}. `}
           {cols.includes("gone3") && "No data under 20 street-level signs to count. "}
           {cols.includes("psf") && "Rent shows from 5 units with lease records."}
-        </p>
+        </Note>
       )}
     </div>
   );

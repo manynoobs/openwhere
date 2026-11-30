@@ -5,7 +5,7 @@ import { crossFade, prefersReducedMotion, Spring } from "../../motion/spring";
 import { useMyBrand } from "../../myBrand";
 import { COMPARE_RADII, factCsv, factGroups, factNotes, type FactSite } from "../site/facts";
 import { useBrands, useFacilities, useGrid, usePlaceIndex, usePlaceSets, useRents } from "../site/load";
-import { ANCHORS, brandName, type Unit } from "../site/metrics";
+import { ANCHORS, brandName } from "../site/metrics";
 import { captureMap, usePrint } from "../site/print";
 import type { ToolContext } from "../types";
 
@@ -24,7 +24,7 @@ export function CompareSheet({ ctx, sites, numbers, onClose }: { ctx: ToolContex
   const [mine] = useMyBrand();
   const brand = (brands && mine && brands.brands.find((b) => b.k === mine)) || null;
   const rents = useRents(ctx, sites, COMPARE_RADII.rent);
-  const deps = { units: ctx.units as Unit[], unitById: ctx.unitById, meta: ctx.meta, grid, facilities, places, placeIndex, brand, rents };
+  const deps = { units: ctx.units, unitById: ctx.unitById, meta: ctx.meta, grid, facilities, places, placeIndex, brand, rents };
   const groups = factGroups(sites, deps, COMPARE_RADII);
   const notes = factNotes(deps, COMPARE_RADII, true);
   const ready = grid !== undefined && facilities !== undefined && placeIndex !== undefined && rents.every((r) => r !== undefined) && ANCHORS.every((k) => places[k] !== undefined);
@@ -154,7 +154,7 @@ export function CompareSheet({ ctx, sites, numbers, onClose }: { ctx: ToolContex
             <thead>
               <tr>
                 <th className="cs-corner" scope="col">
-                  <span className="cs-sr">Figure</span>
+                  <span className="sr">Figure</span>
                 </th>
                 {sites.map((s, i) => (
                   <th key={i} scope="col" className="cs-site">
@@ -187,10 +187,12 @@ export function CompareSheet({ ctx, sites, numbers, onClose }: { ctx: ToolContex
               </tbody>
             ))}
           </table>
-          {!brand && <p className="cs-hint">Set your brand in Site check to add your own branches to this table.</p>}
+          {!brand && <p className="t-note cs-hint">Set your brand in Site check to add your own branches to this table.</p>}
           <div className="cs-notes">
             {notes.map((n) => (
-              <p key={n}>{n}</p>
+              <p key={n} className="t-note">
+                {n}
+              </p>
             ))}
           </div>
         </div>

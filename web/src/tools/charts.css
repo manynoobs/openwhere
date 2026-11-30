@@ -27,11 +27,18 @@ button.ch-col:active:not(:disabled) { scale: 0.97; background: var(--fill-2); }
 .ch-down .ch-val { margin-top: 2px; }
 .ch-tick { font-size: 10.5px; line-height: 14px; color: var(--ink-3); text-align: center; white-space: nowrap; padding: 2px 0 1px; min-height: 17px; }
 .ch-col[aria-pressed="true"] .ch-tick, .ch-col.sel .ch-tick { color: var(--ink); font-weight: 600; }
-.ch-note { font-size: 12px; color: var(--ink-3); line-height: 1.4; margin-top: 6px; }
+.ch-readout { margin: -2px 0 6px; font-size: 12px; font-weight: 500; color: var(--ink); min-height: 16px; }
+
+/* net change for the last few years */
+.ch-net { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 12.5px; }
+.ch-net th, .ch-net td { padding: 3px 0; text-align: right; font-weight: 600; color: var(--ink); width: 52px; }
+.ch-net thead th { font-size: 11px; font-weight: 400; color: var(--ink-3); }
+.ch-net tbody th { text-align: left; font-weight: 400; color: var(--ink-2); width: auto; white-space: nowrap; }
+.ch-net tr.ref th, .ch-net tr.ref td { font-weight: 400; color: var(--ink-3); }
 
 .ch-share ul { list-style: none; margin: 0 -8px; padding: 0; }
 .ch-srow {
-  width: 100%; display: grid; grid-template-columns: 1fr auto; column-gap: 12px; row-gap: 5px; align-items: baseline;
+  position: relative; width: 100%; min-height: 44px; display: grid; grid-template-columns: 1fr auto; column-gap: 12px; row-gap: 5px; align-items: baseline;
   text-align: left; border: 0; background: transparent; padding: 7px 8px; border-radius: 9px; color: var(--ink); font-size: 13.5px;
 }
 button.ch-srow:hover { background: var(--fill); }
@@ -41,7 +48,6 @@ button.ch-srow:active:not(:disabled) { scale: 0.985; background: var(--fill-2); 
 .ch-sv { font-size: 13px; color: var(--ink-2); }
 .ch-strack { grid-column: 1 / -1; height: 3px; border-radius: 2px; background: var(--fill); overflow: hidden; }
 .ch-strack span { display: block; height: 100%; background: var(--ink); opacity: 0.55; border-radius: 2px; }
-.ch-more { margin-top: 6px; font-size: 13px; }
 
 .ch-pair { padding: 8px 0; }
 .ch-pair + .ch-pair { border-top: 0.5px solid var(--line); }

@@ -8,7 +8,7 @@ import { CUISINE_LABEL, type UnitProps } from "../../types";
 import type { Highlight, ToolDef, ToolProps } from "../types";
 import { factGroups, factNotes, type FactSite } from "./facts";
 import { useBrands, useFacilities, useGrid, usePlaceIndex, usePlaceSets, useRent } from "./load";
-import { brandName, streetPart, listedNow, nearestExit, network, placesWithin, SITE_PLACES, surroundings, turnover, type Unit } from "./metrics";
+import { brandName, streetPart, listedNow, nearestExit, network, placesWithin, SITE_PLACES, surroundings, turnover } from "./metrics";
 import { captureMap, usePrint } from "./print";
 import { SiteCheck, type SiteState } from "./SiteCheck";
 import { ChainsGroup, MyBrandGroup, PlacesGroup, RentGroup } from "./SiteExtras";
@@ -40,7 +40,7 @@ const OTHERS = SITE_PLACES.filter((k) => k !== "food_shop");
 
 function SiteTool({ ctx }: ToolProps) {
   const { units, meta, map } = ctx;
-  const all = units as Unit[];
+  const all = units;
   const [site, setSite] = useState<SiteState>(() => parse(ctx.params.site) ?? { lon: null, lat: null, radius: 200, cuisine: "" });
   const [mine, setMine] = useMyBrand();
   const [openPlace, setOpenPlace] = useState<string | null>(null);
@@ -193,7 +193,9 @@ function SiteTool({ ctx }: ToolProps) {
   }, [openPlace, openSet, site.lon, site.lat, site.radius, ctx.dark, map]);
 
   const key = has ? spotKey(site.lon!, site.lat!) : "";
-  const label = nearest ? `Near ${streetPart(shortAddress(nearest.en))}` : "Spot on the map";
+  // named after the nearest shopfront's street only when it is close enough to mean that street
+  const nearM = nearest && site.lon != null && site.lat != null ? metres(site.lon, site.lat, nearest.lon!, nearest.lat!) : Infinity;
+  const label = nearest && nearM <= 250 ? `Near ${streetPart(shortAddress(nearest.en))}` : has ? `Spot at ${site.lat!.toFixed(4)}, ${site.lon!.toFixed(4)}` : "Spot on the map";
 
   const factSite = (): FactSite => ({
     label,
@@ -267,16 +269,17 @@ function SiteTool({ ctx }: ToolProps) {
         saved={!!key && ctx.shortlist.has(key)}
         onSave={() => {
           if (!has) return;
+          if (ctx.shortlist.has(key)) return ctx.shortlist.remove(key);
           ctx.shortlist.add({ key, kind: "spot", lon: site.lon!, lat: site.lat!, label, cuisine: site.cuisine || undefined, radius: site.radius });
         }}
         printing={printing}
         onPrint={onPrint}
         notes={notes}
-        extra={
+        mine={result && has && <MyBrandGroup brands={brands} brand={brand} net={net} onPick={setMine} onOpen={(id) => ctx.openUnit(id)} />}
+        more={
           result &&
           has && (
             <>
-              <MyBrandGroup brands={brands} brand={brand} net={net} onPick={setMine} onOpen={(id) => ctx.openUnit(id)} />
               <ChainsGroup sur={result} brands={brands} onBrand={(k) => ctx.openTool("brands", { brand: k })} />
               <PlacesGroup
                 lon={site.lon!}

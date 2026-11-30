@@ -66,4 +66,6 @@ export interface MapHandle {
   getView(): MapView;
   /** called after the map stops moving; returns an unsubscribe function */
   onViewChange(fn: (v: MapView) => void): () => void;
+  /** draw the light basemap whatever the appearance (for a printed map picture); false restores it */
+  printLight(on: boolean): void;
 }

@@ -153,14 +153,24 @@ export async function captureMap(map: MapHandle, points: [number, number][], nud
     [unx(fcx - fw / 2), uny(fcy + fh / 2)],
     [unx(fcx + fw / 2), uny(fcy - fh / 2)],
   ];
+  // the printed picture is always the light map, whatever the appearance on screen
+  map.printLight(true);
+  try {
+    return await shoot();
+  } finally {
+    map.printLight(false);
+  }
+
+  async function shoot() {
+  const cv = canvas!;
   map.fitBounds(corners, { maxZoom: o.maxZoom ?? 17 });
   await moved;
   await sleep(450); // tiles and labels land
 
   const v = map.getView();
   const [[w, s], [e, n]] = v.bounds;
-  const W = canvas.width;
-  const H = canvas.height;
+  const W = cv.width;
+  const H = cv.height;
   const px = (lon: number, lat: number) => [((mx(lon) - mx(w)) / (mx(e) - mx(w))) * W, ((my(lat) - my(n)) / (my(s) - my(n))) * H] as const;
   const [ax, ay] = px(corners[0][0], corners[0][1]);
   const [bx, by] = px(corners[1][0], corners[1][1]);
@@ -186,7 +196,7 @@ export async function captureMap(map: MapHandle, points: [number, number][], nud
       requestAnimationFrame(() => {
         try {
           g.clearRect(0, 0, out.width, out.height);
-          g.drawImage(canvas, rect.x, rect.y, rect.w, rect.h, 0, 0, out.width, out.height);
+          g.drawImage(cv, rect.x, rect.y, rect.w, rect.h, 0, 0, out.width, out.height);
           const d = g.getImageData(0, 0, out.width, out.height).data;
           let seen = 0;
           for (let j = 3; j < d.length; j += 4 * 997) if (d[j] > 0) seen += 1;
@@ -203,4 +213,5 @@ export async function captureMap(map: MapHandle, points: [number, number][], nud
   }
   map.setOverlay("print-nudge", null);
   return null;
+  }
 }
