@@ -511,6 +511,7 @@ export const en = {
   "site.n.rent": "Rent: each figure is the median of street-level leases recorded by Centaline Commercial{since} within 150 m of one shopfront (300 m where 150 m holds fewer than five), with the number of leases; area averages from the Rating and Valuation Department{prov}.",
   "site.n.rentSince": " since {month}",
   "site.n.provisional": " (provisional)",
+  "site.n.chainLists": "the store lists of {n} retail chains",
   "site.n.places": "Places: {list}. MTR exits from the Lands Department iGeoCom.",
   "site.n.listSep": "; ",
   "site.n.srcDate": "{name} ({date})",

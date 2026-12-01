@@ -510,6 +510,7 @@ export const zh: Record<Key, string> = {
   "site.n.rent": "租金：每個數字是中原工商舖{since}在一個舖位 150 米內（不足五宗時擴至 300 米）錄得的地舖租約中位數，並列出租約數目；地區平均來自差餉物業估價署{prov}。",
   "site.n.rentSince": "自{month}起",
   "site.n.provisional": "（臨時數字）",
+  "site.n.chainLists": "{n} 個零售連鎖的官方分店列表",
   "site.n.places": "設施：{list}。港鐵站出口來自地政總署 iGeoCom。",
   "site.n.listSep": "；",
   "site.n.srcDate": "{name}（{date}）",
