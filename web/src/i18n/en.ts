@@ -771,6 +771,16 @@ export const en = {
   "areas.how4": "“No longer listed within three years” counts street-level signs only: of those first listed since 2016 and at least three years before the latest file, the share not listed three years later. Shown from 20 signs.",
   "areas.how5": "Street rent: the median of Centaline lease records at street level{since}, per square foot a month, across units with a record, with the number of units it rests on. Shown only when at least 5 units have one.",
   "areas.how5Since": " since {month}",
+  "areas.print": "Print this area",
+  "areas.printLocked": "Print this area: Teams",
+  "areas.printing": "Preparing print…",
+  "areas.printTitle": "Areas: {name}",
+  "areas.printStreet": "Street-level restaurants listed now",
+  "areas.printNet": "Net change in signs, {year}",
+  "areas.printPriceSample": "{p} of {n} with a price",
+  "areas.printRentSample": "{n} units with lease records",
+  "areas.printGenerated": "Area figures generated {date}.",
+  "areas.printMap": "Map from Protomaps, © OpenStreetMap contributors.",
   "areas.how6": "A chain is a brand with 3 or more branches at 3 or more places since 2016. Cuisine and price per person come from OpenRice where a listing matched; otherwise cuisine is guessed from the sign.",
 } satisfies Record<string, string>;
 

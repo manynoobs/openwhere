@@ -13,7 +13,9 @@ export interface PrintDoc {
   /** one line under the title: where, radius, cuisine, brand */
   subtitle: string;
   image: string | null;
-  sites: FactSite[];
+  sites: Pick<FactSite, "label" | "where" | "note" | "n">[];
+  /** Geographic columns have no site numbers; compact A4 layout. */
+  area?: boolean;
   groups: FactGroup[];
   notes: string[];
 }
@@ -28,7 +30,7 @@ export function PrintPage({ doc }: { doc: PrintDoc }) {
   const t = useT();
   const multi = doc.sites.length > 1;
   return createPortal(
-    <div id="ow-print" aria-hidden="true">
+    <div id="ow-print" className={doc.area ? "pr-area" : undefined} aria-hidden="true">
       <header className="pr-head">
         <span className="pr-brand">
           <b>Open</b>Where
@@ -45,7 +47,7 @@ export function PrintPage({ doc }: { doc: PrintDoc }) {
               <th />
               {doc.sites.map((s, i) => (
                 <th key={i}>
-                  <span className="pr-n">{s.n ?? i + 1}</span> {s.label}
+                  {!doc.area && <span className="pr-n">{s.n ?? i + 1}</span>} {s.label}
                   <small>{s.where}</small>
                   {s.note && <small className="pr-note">{s.note}</small>}
                 </th>
@@ -76,10 +78,12 @@ export function PrintPage({ doc }: { doc: PrintDoc }) {
         {doc.notes.map((n) => (
           <p key={n}>{n}</p>
         ))}
-        <p>
-          {t("print.printed", { date: today() })}
-          {!doc.image && t("print.noMap")}
-        </p>
+        {(!doc.area || !doc.image) && (
+          <p>
+            {!doc.area && t("print.printed", { date: today() })}
+            {!doc.image && t("print.noMap")}
+          </p>
+        )}
       </footer>
     </div>,
     document.body,
@@ -122,7 +126,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
  * (it schedules its frame first); our own frame callback, scheduled after it, runs in the same frame
  * and copies the canvas before the browser clears it. Returns null if no frame could be caught.
  */
-export async function captureMap(map: MapHandle, points: [number, number][], nudge: () => void, o: { maxZoom?: number } = {}) {
+export async function captureMap(map: MapHandle, points: [number, number][], nudge: () => void, o: { maxZoom?: number; aspectRatio?: number } = {}) {
   const canvas = document.querySelector<HTMLCanvasElement>("canvas.maplibregl-canvas");
   if (!canvas || !points.length) return null;
   const moved = new Promise<void>((res) => {
@@ -144,8 +148,9 @@ export async function captureMap(map: MapHandle, points: [number, number][], nud
   const fcy = (Math.max(...Y) + Math.min(...Y)) / 2;
   fw = Math.max(fw * 1.12, 5e-6);
   fh = Math.max(fh * 1.12, 3e-6);
-  if (fw / fh < 16 / 9) fw = (fh * 16) / 9;
-  else fh = (fw * 9) / 16;
+  const aspect = o.aspectRatio ?? 16 / 9;
+  if (fw / fh < aspect) fw = fh * aspect;
+  else fh = fw / aspect;
   const unx = (x: number) => x * 360 - 180;
   const uny = (y: number) => (Math.atan(Math.sinh(Math.PI * (1 - 2 * y))) * 180) / Math.PI;
   const corners: [number, number][] = [

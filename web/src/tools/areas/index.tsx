@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { DataNote, useToolData } from "../common";
-import { usePlan } from "../../plan";
+import { openTeams, usePlan } from "../../plan";
 import type { ToolProps } from "../types";
+import { usePrint } from "../usePrint";
 import { AreaPage } from "./AreaPage";
 import { AreaTable, METRIC_KEYS, type Metric, type Row, type Sort } from "./AreaTable";
 import { HowCounted } from "./HowCounted";
@@ -42,6 +43,8 @@ function Areas({ ctx }: ToolProps) {
   const feed = useToolData<FeedFile>(ctx, "feed.json");
   const brandsState = useToolData<BrandsFile>(ctx, "brands.json");
   const [query, setQuery] = useState("");
+  const [printing, setPrinting] = useState(false);
+  const { print, page } = usePrint();
 
   const p = ctx.params;
   // sorting by a figure and "Compared with Hong Kong" are Teams features in the default plans.json;
@@ -175,6 +178,22 @@ function Areas({ ctx }: ToolProps) {
     [],
   );
 
+  const onPrint = async () => {
+    if (!can("areas.vshk")) return openTeams("areas.vshk");
+    if (!area || !data || printing) return;
+    setPrinting(true);
+    try {
+      const [{ captureMap }, { areaPrintDoc }] = await Promise.all([import("../site/print"), import("./print")]);
+      const points = area.kind === "st" && area.lon != null && area.lat != null ? ringBounds(area) : pointsOf(hereNow.length ? hereNow : here);
+      const image = await captureMap(ctx.map, points, () => ctx.map.highlight({
+        primary: hereNow.map((u) => u.id), context: here.filter((u) => !listedNow(u)).map((u) => u.id),
+      }), { aspectRatio: 3 });
+      print(areaPrintDoc(area, data, ctx.meta, image));
+    } finally {
+      setPrinting(false);
+    }
+  };
+
   const enterRef = useEnter<HTMLDivElement>(area?.ref ?? `table-${kind}`);
 
   if (state.status !== "ready" || !data || !hkRow) return <DataNote state={state} missing={t("areas.missing")} />;
@@ -198,6 +217,9 @@ function Areas({ ctx }: ToolProps) {
           }}
           onFeed={can("feed.filters") ? () => ctx.openTool("feed", { area: area.ref }) : null}
           onBrand={(k) => ctx.openTool("brands", { brand: k })}
+          onPrint={onPrint}
+          printing={printing}
+          printLocked={!can("areas.vshk")}
         />
       ) : (
         <div ref={enterRef}>
@@ -228,6 +250,7 @@ function Areas({ ctx }: ToolProps) {
           />
         </div>
       )}
+      {page}
       <HowCounted meta={ctx.meta} hold={hold}>
         <li>{t("areas.howNew", { span: new12.range ? t("areas.howNewSpan", { span: new12.range }) : "" })}</li>
       </HowCounted>
