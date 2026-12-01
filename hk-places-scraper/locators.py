@@ -29,8 +29,9 @@ every request from a script with "Access Denied" (Akamai and Fastly bot walls), 
 left to the government registers. Nothing here logs in or gets past such a wall.
 
 A list without positions is placed address by address, the way hk-catering-scraper/fehd.py
-places FEHD permits: first by matching the written address to a licence or a mapped shop
-already placed (`address_match` when the building and the shop number agree,
+places FEHD permits: first by matching the written address to a licence, a shopfront or a
+shop of the other collectors' files in out/ as pipeline/places.py merges them, without any
+store list (`address_match` when the building and the shop number agree,
 `building_match` when only the building does), then by the government Address Lookup
 Service (`als`), keeping an answer only when the street and number, village or building it
 returns is the one written, its score is 60 or more (70 for a building name alone) and the
@@ -591,8 +592,11 @@ class Placer:
         with open(path, encoding="utf-8-sig", newline="") as f:
             rows = list(csv.DictReader(f))
         self.districts = fehd.Districts(rows)
-        # not the map's own store-list places: a branch must not be placed by its own earlier position
-        self.refs = fehd.reference_points(rows, skip_src=("loc_",))
+        # the licences, shopfronts and the registers' and OpenStreetMap's shops as places.py merges
+        # them, built from the collectors' files without any store list (a branch must not be placed
+        # by its own list) and without FEHD permits; the published place layers are not read
+        cats = fehd.reference_layers([r for r in rows if r["source"] != "permit"], OUT, with_locators=False)
+        self.refs = fehd.reference_points(rows, cats)
         self.by_key = {}
         for i, ref in enumerate(self.refs):
             for k in ref["parsed"]["keys"]:

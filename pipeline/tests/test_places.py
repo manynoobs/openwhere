@@ -388,15 +388,9 @@ class PermitNamedPlaces(unittest.TestCase):
         cls.fehd = fehd
 
     def layers(self, tmp, malls=(), markets=()):
-        import json
-        from pathlib import Path
-        site = Path(tmp)
-        (site / "places").mkdir()
-        for layer, rows in (("mall", malls), ("market", markets)):
-            feats = [{"type": "Feature", "geometry": {"type": "Point", "coordinates": [lon, lat]},
-                      "properties": {"c": layer, "k": k, "en": en, "tc": ""}} for en, k, lat, lon in rows]
-            (site / "places" / f"{layer}.geojson").write_text(json.dumps({"type": "FeatureCollection", "features": feats}))
-        return self.fehd.named_places(site)
+        cats = {layer: [{"c": layer, "k": k, "en": en, "tc": "", "lat": lat, "lon": lon} for en, k, lat, lon in rows]
+                for layer, rows in (("mall", malls), ("market", markets))}
+        return self.fehd.named_places(cats)
 
     def counts(self, district="Yau Tsim", lat=22.2984, lon=114.1681, n=5):
         rows = [{"placed_by": "licence", "district": district, "lat": str(lat), "lon": str(lon)}] * n
@@ -445,6 +439,103 @@ class PermitNamedPlaces(unittest.TestCase):
             named = self.layers(t, malls=[("Harbour City", "mall", 22.29835, 114.1681)])
         r, parsed = self.permit("SHOP NO. 48, T.M. PARIS LONDON NEW YORK CINEMA SHOPPING CENTRE, TUEN MUN", "Tuen Mun")
         self.assertIsNone(self.fehd.match_named_place(r, parsed, named, self.counts("Tuen Mun")))
+
+
+class PermitReferencesIndependent(unittest.TestCase):
+    """fehd.py permits must not read its own earlier output: what a permit is matched against is
+    built from the collectors' files and FEHD's licences (places.reference_layers), never from the
+    published place layers that places.py builds partly from the permits. Two different places/
+    folders next to the same inputs must give the same positions."""
+
+    @classmethod
+    def setUpClass(cls):
+        sys.path.insert(0, SCRAPER)
+        import fehd  # noqa: E402
+        cls.fehd = fehd
+
+    HEADERS = {
+        "igeocom_places.csv": ["type", "name_en", "name_zh", "address_en", "address_zh", "lat", "lon", "data_date"],
+        "osm_places.csv": ["kind", "category", "brand", "name", "name_en", "name_zh", "house_number", "street",
+                           "building", "lat", "lon", "collected"],
+        "drugoffice.csv": ["licence_type", "name_en", "name_tc", "address_en", "lat", "lon", "list_date"],
+        "csdi_ha_shopping_centres.csv": ["estate_name_en", "estate_name_tc", "lat", "lon", "collected"],
+        "csdi_public_markets.csv": ["NAME_EN", "NAME_TC", "ADDRESS_EN", "lat", "lon", "collected"],
+    }
+
+    def inputs(self, folder):
+        import csv
+        rows = {"igeocom_places.csv": [
+            {"type": "CVS", "name_en": "7-Eleven", "address_en": "Shop 3, G/F, No. 9 Y Road", "lat": "22.2991",
+             "lon": "114.1690"},
+            {"type": "MAL", "name_en": "Harbour City", "address_en": "Canton Road", "lat": "22.29835", "lon": "114.1681"}]}
+        for name, cols in self.HEADERS.items():
+            with open(os.path.join(folder, name), "w", newline="", encoding="utf-8-sig") as f:
+                w = csv.DictWriter(f, fieldnames=cols, restval="")
+                w.writeheader()
+                w.writerows(rows.get(name, []))
+
+    def site(self, folder, store_address=None):
+        """A web/public/data folder; with `store_address`, its places/convenience.geojson (what the
+        permit step used to read) has a store there, at a position no input gives."""
+        import json
+        os.makedirs(os.path.join(folder, "places"))
+        if store_address:
+            f = {"type": "Feature", "geometry": {"type": "Point", "coordinates": [114.1802, 22.3102]},
+                 "properties": {"c": "convenience", "k": "convenience", "en": "Circle K", "tc": "", "b": "Circle K",
+                                "a": store_address, "src": "igeocom"}}
+            with open(os.path.join(folder, "places", "convenience.geojson"), "w") as fh:
+                json.dump({"type": "FeatureCollection", "features": [f]}, fh)
+
+    def rows(self):
+        out = []
+        for n in range(4):  # licences of the district around the permits
+            out.append(dict(fehd_row("food", "FB", "BAKERY %d" % n, "", "G/F, %d X STREET" % (n + 1), lat="22.2990",
+                                     lon="114.1685", lic="f%d" % n), district="Yau Tsim", placed_by="licence"))
+        for lic, addr in (("p1", "SHOP 3, G/F, 9 Y ROAD, TSIM SHA TSUI"),
+                          ("p2", "SHOP 3001, LEVEL 3, HARBOUR CITY, TSIM SHA TSUI"),
+                          ("p3", "SHOP 7, G/F, 77 Q STREET, TSIM SHA TSUI")):
+            out.append(dict(fehd_row("permit", "IG", "", "", addr, lat="", lon="", lic=lic), district="Yau Tsim",
+                            placed_by=""))
+        return out
+
+    def place_all(self, places_dir, site):
+        placer = self.fehd.PermitPlacer(self.rows(), places_dir, site)
+        state = {"asked": 0, "fails": 0}
+        return {r["licence_no"]: placer.place(r, {}, state, no_lookup=True)[0]
+                for r in self.rows() if r["source"] == "permit"}
+
+    def test_published_layers_do_not_change_permit_positions(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as t:
+            inputs, a, b = (os.path.join(t, x) for x in ("out", "site_a", "site_b"))
+            os.makedirs(inputs)
+            self.inputs(inputs)
+            self.site(a)
+            self.site(b, store_address="Shop 7, G/F, 77 Q Street, Tsim Sha Tsui")
+            got_a, got_b = self.place_all(inputs, a), self.place_all(inputs, b)
+        self.assertEqual(got_a, got_b)
+        self.assertEqual(got_a["p1"], [22.2991, 114.169, "address_match"])   # iGeoCom's store, read from out/
+        self.assertEqual(got_a["p2"], [22.29835, 114.1681, "building_match"])  # iGeoCom's mall, read from out/
+        self.assertIsNone(got_a["p3"])  # only the published layer had a store there
+
+    def test_place_counts_under_the_address_of_its_position_row(self):
+        import tempfile
+        branch = {"c": "household", "k": "household", "en": "AEON Mono Mono Tin Shui Wai Store", "tc": "", "b": "Mono Mono",
+                  "src": "loc_aeon", "lat": 22.44901, "lon": 114.00275,
+                  "a": "Shop L126, 1/F, Tin Shing Shopping Centre 3 Tin Ching Street",
+                  "_addrs": [("Shop L126, 1/F, Tin Shing Shopping Centre 3 Tin Ching Street", 22.4493, 114.0031),
+                             ("Shop No.L126, 1/F, Tin Shing Shoppingcentre, 3 Tin Ching St", 22.449012, 114.002751),
+                             ("Shop 9, Somewhere Else", 22.45, 114.01)]}
+        with tempfile.TemporaryDirectory() as t:
+            refs = self.fehd.reference_points([], {"household": [branch]}, t)
+        self.assertEqual([r["en"] for r in refs], [branch["a"], branch["_addrs"][1][0]])
+        self.assertTrue(all((r["lat"], r["lon"]) == (22.44901, 114.00275) for r in refs))
+
+    def test_permit_step_reads_no_published_place_layer(self):
+        import inspect
+        src = inspect.getsource(self.fehd)
+        self.assertNotIn('/ "places"', src)
+        self.assertNotIn("places/", src.split('"""', 2)[2])  # outside the module notes
 
 
 class Permits(unittest.TestCase):

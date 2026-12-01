@@ -329,7 +329,8 @@ def dedupe(items, radius=DEDUP_METRES, addr_radius=1500, addr_min=0.6):
     addresses (the sources geocode the same shop up to a few hundred metres apart).
     Each place takes at most one row per source, closest match first, so two
     7-Elevens 30 m apart in one list stay two shops. The first row's position and
-    address are kept; a blank en/tc/a/b is filled from the rows merged in.
+    address are kept; a blank en/tc/a/b is filled from the rows merged in. `_addrs` keeps
+    every merged row's (address, lat, lon), for fehd.py permits (reference_points).
     """
     cell = max(radius, addr_radius) / 111320.0
     grid = collections.defaultdict(list)
@@ -369,6 +370,7 @@ def dedupe(items, radius=DEDUP_METRES, addr_radius=1500, addr_min=0.6):
             it, k = batch[i], kept[j]
             k["_srcs"].add(src)
             k["_pos"].setdefault(src, _pos_of(it))
+            k["_addrs"].append((it["a"], it["lat"], it["lon"]))
             key = norm_key(it["en"]) or norm_key(it["tc"])
             if key:
                 k["_keys"].add(key)
@@ -382,6 +384,7 @@ def dedupe(items, radius=DEDUP_METRES, addr_radius=1500, addr_min=0.6):
             key = norm_key(it["en"]) or norm_key(it["tc"])
             new["_srcs"] = {src}
             new["_pos"] = {src: _pos_of(it)}
+            new["_addrs"] = [(it["a"], it["lat"], it["lon"])]
             new["_keys"] = {key} if key else set()
             kept.append(new)
             grid[(int(it["lon"] / cell), int(it["lat"] / cell))].append(len(kept) - 1)
@@ -419,6 +422,7 @@ def merge_loose(kept, radius=150):
         kept[a]["_srcs"] |= kept[b]["_srcs"]
         for src, pos in kept[b].get("_pos", {}).items():
             kept[a].setdefault("_pos", {}).setdefault(src, pos)
+        kept[a].setdefault("_addrs", []).extend(kept[b].get("_addrs", ()))
         for f in ("en", "tc", "a"):
             if not kept[a].get(f) and kept[b].get(f):
                 kept[a][f] = kept[b][f]
@@ -574,18 +578,21 @@ def finish(items, registers, loc_brands):
 
 # --------------------------------------------------------------------------- reading
 
-def read_csv(key):
+def read_csv(key, places_dir=None):
+    """One scraper output of INPUTS; `places_dir` reads hk-places-scraper's files from another folder."""
     path = INPUTS[key][0]
+    if places_dir and os.path.dirname(path) == PLACES_DIR:
+        path = os.path.join(places_dir, os.path.basename(path))
     with open(path, encoding="utf-8-sig", newline="") as fh:
         return list(csv.DictReader(fh))
 
 
-def read_locators():
+def read_locators(places_dir=None):
     """Each chain's store list that hk-places-scraper/locators.py has written; a chain without
     one keeps its branches from the registers as before."""
     out = collections.OrderedDict()
     for chain in LOCATORS:
-        path = os.path.join(PLACES_DIR, "locator_%s.csv" % chain)
+        path = os.path.join(places_dir or PLACES_DIR, "locator_%s.csv" % chain)
         if os.path.exists(path):
             with open(path, encoding="utf-8-sig", newline="") as fh:
                 out[chain] = list(csv.DictReader(fh))
@@ -824,32 +831,33 @@ def absorb_permits(items, refs, radius=DEDUP_METRES):
 
 # --------------------------------------------------------------------------- categories
 
-def build(data):
+def osm_place(r, cat, kind):
+    b, _ = match_brand(r["brand"], r["name_en"], r["name"], r["name_zh"])
+    en = r["name_en"] or (r["name"] if not CJK.search(r["name"] or "") else "")
+    tc = r["name_zh"] or (r["name"] if CJK.search(r["name"] or "") else "")
+    street = " ".join(x for x in (r["house_number"], r["street"]) if x) if r["street"] else ""
+    addr = ", ".join(x for x in (r["building"], street) if x)
+    return place(cat, kind, en, tc, r["lat"], r["lon"], "osm", b, addr)
+
+
+def ig_place(r, cat, kind):
+    b, _ = match_brand(r["name_en"], r["name_zh"])
+    return place(cat, kind, r["name_en"], r["name_zh"], r["lat"], r["lon"], "igeocom", b,
+                 r["address_en"] or r["address_zh"])
+
+
+RETAIL_GROUPS = ("convenience", "supermarket", "snack")
+
+
+def build_retail(data, fehd):
+    """The convenience, supermarket, household and pharmacy layers from the store lists, the
+    registers, OpenStreetMap and `fehd` (build_fehd premises; those of a retail chain join their
+    branches). Returns (cats, notes, the FEHD premises rerouted here)."""
     cats = {}
     notes = collections.OrderedDict()
-    fehd = build_fehd(data["fehd"])
-
-    # ---- food_shop: FEHD food licences and permits, minus supermarket and convenience branches
-    food = [p for p in fehd if p["_group"] not in ("convenience", "supermarket", "snack")]
-    rerouted = [p for p in fehd if p["_group"] in ("convenience", "supermarket", "snack")]
-    notes["food_shop_rerouted"] = len(rerouted)
-
+    rerouted = [p for p in fehd if p["_group"] in RETAIL_GROUPS]
     osm = data["osm"]
     ig = data["igeocom"]
-
-    def osm_place(r, cat, kind):
-        b, _ = match_brand(r["brand"], r["name_en"], r["name"], r["name_zh"])
-        en = r["name_en"] or (r["name"] if not CJK.search(r["name"] or "") else "")
-        tc = r["name_zh"] or (r["name"] if CJK.search(r["name"] or "") else "")
-        street = " ".join(x for x in (r["house_number"], r["street"]) if x) if r["street"] else ""
-        addr = ", ".join(x for x in (r["building"], street) if x)
-        return place(cat, kind, en, tc, r["lat"], r["lon"], "osm", b, addr)
-
-    def ig_place(r, cat, kind):
-        b, _ = match_brand(r["name_en"], r["name_zh"])
-        return place(cat, kind, r["name_en"], r["name_zh"], r["lat"], r["lon"], "igeocom", b,
-                     r["address_en"] or r["address_zh"])
-
     drug = []
     for r in data["drugoffice"]:
         en = re.sub(r"\s+O/B\s+.*$", "", r["name_en"])
@@ -953,6 +961,60 @@ def build(data):
     for c in (s1, s2, s3, s4):
         stale.update(c)
     notes["locators"]["stale"] = stale
+    return cats, notes, rerouted
+
+
+def build_malls(ig, ha_rows):
+    mall = [ig_place(r, "mall", "mall") for r in ig if r["type"] == "MAL"]
+    mall += [ig_place(r, "mall", "department_store") for r in ig if r["type"] == "ROI"]
+    mall = keep(mall)
+    for p in mall:
+        p["b"] = ""
+    ha = keep(place("mall", "ha_mall", r["estate_name_en"], r["estate_name_tc"], r["lat"], r["lon"], "ha_malls")
+              for r in ha_rows)
+    out = dedupe(mall + ha, radius=250)
+    for p in out:
+        if "ha_malls" in p["_srcs"]:
+            p["k"] = "ha_mall"
+    return out
+
+
+# the scraper outputs reference_layers reads (with the store lists and FEHD's licences)
+REFERENCE_INPUTS = ("osm", "igeocom", "drugoffice", "csdi_ha_shopping_centres", "csdi_public_markets")
+
+
+def reference_layers(data):
+    """The place layers a FEHD permit may be placed against (hk-catering-scraper/fehd.py permits),
+    built the way build() builds them but from everything except the permits: the store lists,
+    the registers, OpenStreetMap, FEHD's licences with their published positions, iGeoCom, the
+    Housing Authority's shopping centres and FEHD's public markets. Nothing here reads the
+    published place layers or any permit position, so the permit step does not depend on its own
+    earlier output. `data` holds REFERENCE_INPUTS, "locators" and "fehd" (fehd_latest.csv rows;
+    permit rows are left out here). Returns {category: [place]} for convenience, supermarket,
+    pharmacy, household, mall and market; positions rounded as the published layers round them."""
+    licences = build_fehd([r for r in data["fehd"] if r["source"] != "permit"])
+    cats, _notes, _rerouted = build_retail(data, licences)
+    cats["mall"] = build_malls(data["igeocom"], data["csdi_ha_shopping_centres"])
+    cats["market"], _hawkers = build_markets(data["csdi_public_markets"], data["igeocom"], [])
+    for c in ("convenience", "supermarket", "household", "pharmacy"):
+        infer_brands(cats[c])
+    for items in cats.values():
+        for p in items:
+            p["lat"], p["lon"] = round(p["lat"], 5), round(p["lon"], 5)
+    return cats
+
+
+def build(data):
+    notes = collections.OrderedDict()
+    fehd = build_fehd(data["fehd"])
+
+    # ---- food_shop: FEHD food licences and permits, minus supermarket and convenience branches
+    food = [p for p in fehd if p["_group"] not in RETAIL_GROUPS]
+    notes["food_shop_rerouted"] = len(fehd) - len(food)
+    cats, retail_notes, rerouted = build_retail(data, fehd)
+    notes.update(retail_notes)
+    osm = data["osm"]
+    ig = data["igeocom"]
 
     # ---- food_shop, second pass: a premises holding only permits that is already on the map as a
     # restaurant, a licensed food shop, a convenience store, a supermarket or a pharmacy adds no marker
@@ -1006,17 +1068,7 @@ def build(data):
     cats["school"] = build_schools(data["csdi_schools"], ig)
 
     # ---- mall
-    mall = [ig_place(r, "mall", "mall") for r in ig if r["type"] == "MAL"]
-    mall += [ig_place(r, "mall", "department_store") for r in ig if r["type"] == "ROI"]
-    mall = keep(mall)
-    for p in mall:
-        p["b"] = ""
-    ha = keep(place("mall", "ha_mall", r["estate_name_en"], r["estate_name_tc"], r["lat"], r["lon"], "ha_malls")
-              for r in data["csdi_ha_shopping_centres"])
-    cats["mall"] = dedupe(mall + ha, radius=250)
-    for p in cats["mall"]:
-        if "ha_malls" in p["_srcs"]:
-            p["k"] = "ha_mall"
+    cats["mall"] = build_malls(ig, data["csdi_ha_shopping_centres"])
 
     # ---- market
     cats["market"], notes["hawker_pitches"] = build_markets(data["csdi_public_markets"], ig, data["csdi_hawker_licences"])

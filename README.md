@@ -12,7 +12,7 @@ It reports what the records show, with the source and date beside every figure. 
 
 **Explore** (the map, from the sidebar's Home)
 - **Restaurants**: every licensed shopfront since 2016 (14,920 listed now) as a pin with one number, its **store changes since 2016**. Green means the same sign the whole time, rising through lime, yellow and orange to red at four or more. A white pin has no licence listed now.
-- **Places**, switched on by chip, each with its count: Food shops (16,337: bakeries, siu mei, fresh provisions, frozen confections, takeaway food factories, canteens, herbal tea shops, drinks and juice, cut fruit, sushi and seafood), Convenience stores (1,716), Supermarkets (1,317, with snack and grocery chains), Pharmacies and health and beauty (2,423), and behind "More": household and variety stores (351), hair and beauty, gyms, hotels and guesthouses, schools, malls, markets, entertainment, transport. At street zoom each food shop kind has its own glyph. A place's card gives its names, kind, brand (with how many of that brand are on the map, and a button to show them all), address and source.
+- **Places**, switched on by chip, each with its count: Food shops (16,324: bakeries, siu mei, fresh provisions, frozen confections, takeaway food factories, canteens, herbal tea shops, drinks and juice, cut fruit, sushi and seafood), Convenience stores (1,716), Supermarkets (1,317, with snack and grocery chains), Pharmacies and health and beauty (2,423), and behind "More": household and variety stores (351), hair and beauty, gyms, hotels and guesthouses, schools, malls, markets, entertainment, transport. At street zoom each food shop kind has its own glyph. A place's card gives its names, kind, brand (with how many of that brand are on the map, and a button to show them all), address and source.
 - **Shop lifespan** colours the streets by the share of new shops no longer listed three years after they were first listed. Paler colour means fewer shops to go on.
 - **Open a shop** by clicking a pin or searching in English or Chinese (`砵蘭街100`, `Hau Fook`, a shop name). The card leads with what a future occupier needs: the shop listed now with cuisine and price per person, the brand it belongs to (one tap opens Brands), store changes, how long the current shop has been there, the nearest MTR exit, its station area (one tap opens Areas), the licences on record (full kitchen or light refreshment, and a liquor licence where one is listed), rent medians nearby, every past shop at the address and the licence records behind it.
 - **Filter** by cuisine, price, floor, licence type, outside seating or store changes; **play** 2016 to 2026 on the year bar; **pin** up to three shops to compare their histories on one time axis.
@@ -127,7 +127,7 @@ OpenRice's terms restrict copying, so the raw listings stay out of this reposito
 ### Places
 
 `pipeline/places.py` builds one file per category from the team's collectors' output (nothing is downloaded at build time):
-- **Food shops**: FEHD food licences and permits (bakeries, siu mei and lo mei, fresh provision shops, frozen confection, food factories, factory canteens, herbal tea, non-bottled drinks, cut fruit, sushi, oysters and seafood), latest list. The department publishes no position for permits, so `fehd.py permits` gives them one from the written address (matched to a licence or shop already placed, else the government Address Lookup Service when the street or building it returns agrees, else a shopping centre or market of the map's own layers that the address names); 8,189 of 9,167 are placed. The 978 left are mostly in MTR stations, bus termini, campuses, the racecourses, theme parks, the airport, on boats, or at lot and village addresses, where the lookup returns another place. A permit at a premises already on the map (a restaurant, food shop, convenience store, supermarket or pharmacy, by name or brand within 40 m or by the same building and shop number) adds no marker, and premises holding only vending-machine permits are left off.
+- **Food shops**: FEHD food licences and permits (bakeries, siu mei and lo mei, fresh provision shops, frozen confection, food factories, factory canteens, herbal tea, non-bottled drinks, cut fruit, sushi, oysters and seafood), latest list. The department publishes no position for permits, so `fehd.py permits` gives them one from the written address (matched to a licence, a restaurant shopfront or a shop of the collectors' files, else the government Address Lookup Service when the street or building it returns agrees, else a shopping centre or market that the address names; never to a permit's own earlier position, see "Rebuilding the place layers"); 8,146 of 9,167 are placed. The 1,021 left are mostly in MTR stations, bus termini, campuses, the racecourses, theme parks, the airport, on boats, or at lot and village addresses, where the lookup returns another place; 45 of them have not yet been put to the lookup service. A permit at a premises already on the map (a restaurant, food shop, convenience store, supermarket or pharmacy, by name or brand within 40 m or by the same building and shop number) adds no marker, and premises holding only vending-machine permits are left off.
 - **Convenience stores, supermarkets and household stores**: the chains' own store lists (`hk-places-scraper/locators.py`: 7-Eleven, Circle K, Wellcome, Market Place, Best Mart 360, 759 Store, AEON with Daiso, Living PLAZA and Mono Mono, YATA, DS Groceries, Kai Bo), the Drug Office register (most chain stores hold a poison licence), FEHD licences and permits, iGeoCom and OpenStreetMap, merged by brand, distance and written address. For a chain with a store list, its branches on the map are the list's branches: each one takes the rows of other sources for the same shop (and the best position among them: iGeoCom, then the Drug Office, then the chain's own, then a licence, then a looked-up address), and a place of that chain the list does not hold is dropped. Chains without a list keep the register rule: a place seen only in OpenStreetMap or a food permit is dropped once the registers list 20+ of the chain's shops (checked against Wellcome's list: none of 25 permit-only Wellcome places is a listed branch). Household and variety chains (Japan Home Centre, Daiso, Living PLAZA, Mono Mono) have their own layer instead of sitting among pharmacies.
 - **Pharmacies and health and beauty**: the Drug Office register of medicine sellers, and OpenStreetMap.
 - **Hotels and guesthouses, clubs, karaoke** (Home Affairs Department), **schools** (Education Bureau), **fitness rooms and sports centres** (Leisure and Cultural Services Department), **cinemas** (Culture, Sports and Tourism Bureau), **public markets, hawker pitches and trade licences** (FEHD), **Housing Authority shopping centres**, all through the Common Spatial Data Infrastructure portal; other malls, stations and MTR exits from iGeoCom.
@@ -168,7 +168,7 @@ Only these medians reach the app, never a single lease. **12,256 of the 20,036 s
 | Shopfronts with a rent median nearby | 12,256 of 20,036 (61%) |
 | Restaurant brands (3+ places) | 1,772 |
 | Station areas, districts | 96, 19 |
-| Places | 16,337 food shops, 1,716 convenience stores, 1,317 supermarkets, 2,423 pharmacies and health and beauty, 351 household and variety stores, 1,492 hotels and guesthouses, 5,337 schools, 859 malls, 362 markets, 1,002 entertainment, 2,714 transport, 430 hair and beauty, 163 gyms |
+| Places | 16,324 food shops, 1,716 convenience stores, 1,317 supermarkets, 2,423 pharmacies and health and beauty, 351 household and variety stores, 1,492 hotels and guesthouses, 5,337 schools, 859 malls, 362 markets, 1,002 entertainment, 2,714 transport, 430 hair and beauty, 163 gyms |
 
 ## Rebuild the data
 
@@ -191,9 +191,27 @@ python export.py                       # web/public/data
 python facilities.py                   # MTR exits and their distance
 python heat.py                         # shop lifespan tiles, from web/public/data/units
 python rents.py                        # rent medians (needs hk-rent-scraper/out)
-python places.py                       # places layers (needs hk-places-scraper/out, hk-catering-scraper/out)
+python places.py                       # places layers (needs hk-places-scraper/out, hk-catering-scraper/out; see below)
 python derive.py                       # brands, areas, the monthly feed; brand and station area on each shop
 ```
+
+### Rebuilding the place layers
+
+The place layers (`web/public/data/places/`) come from the collectors' output, which stays out of this repository. Run these in this order, from the repository root; with the collectors' files and the lookup cache (`hk-catering-scraper/data/als_cache.json`) present, no step needs the network, and running the sequence again changes no file:
+
+```bash
+# 1. collectors (network; skip any whose output in out/ you keep)
+(cd hk-catering-scraper && python3 fehd.py latest && python3 fehd.py positions)
+(cd hk-places-scraper && python3 csdi.py && python3 drugoffice.py)
+(cd hk-places-scraper && ~/.local/bin/python3.12 osm.py && ~/.local/bin/python3.12 igeocom.py)
+(cd hk-places-scraper && python3 locators.py)   # last: it places addresses against the files above
+# 2. permits, from the files above and units.geojson only
+(cd hk-catering-scraper && python3 fehd.py permits --no-lookup)
+# 3. the layers
+python3 pipeline/places.py
+```
+
+`fehd.py permits` never reads the published place layers or an earlier permit position: what a permit is matched against (FEHD licences with their own position, the restaurant shopfronts, and the shops, shopping centres and markets that `places.py` merges from the collectors' files without the permits) is built by `places.reference_layers`, and a full run places every permit afresh. Leave out `--no-lookup` to ask the Address Lookup Service for addresses not yet in its cache. `pipeline/tests/test_places.py` (`PermitReferencesIndependent`) fails if the permit step comes to depend on the published layers again.
 
 To add a newer licence list without the full rebuild (for example FEHD's own `LP_Restaurants_EN.XML` and `_TC.XML` as `hk-catering-scraper/fehd.py` saves them), `extend.py` keeps the published units, positions, rents and OpenRice matches and reruns only the licence part: `ingest.py`'s spans over every file in `data/raw/` plus the new one, then `histories.py`'s link and store-change rules. A licence not on the map joins the shopfront filed under the same address, or one within 150 m that its address names as the same premises; otherwise it becomes a new shopfront at FEHD's position. A shopfront whose current sign changes loses its OpenRice match and gets a cuisine guessed from the new name; price is "No data". New shopfronts have no rent median.
 
