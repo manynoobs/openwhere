@@ -94,7 +94,7 @@ A **store change** is a history with a different sign listed after the previous 
 
 ### Shop lifespan
 
-Only shops that opened after January 2016 are used, so each one's start date is known: 9,663 at street level across Hong Kong. Shops that are still listed today count as lasting *at least* as long as they have so far; they are not dropped. This is the Kaplan–Meier method, weighted by distance (σ ≈ 150 m) around every point.
+Only shops that opened after January 2016 are used, so each one's start date is known: 9,726 at street level across Hong Kong in the files up to 30 Nov 2026. Shops that are still listed today count as lasting *at least* as long as they have so far; they are not dropped. This is the Kaplan–Meier method, weighted by distance (σ ≈ 150 m) around every point.
 
 - Across Hong Kong, the share still listed three years after opening is **76%**.
 - The legend reads this as turnover, the share no longer listed within three years: yellow is the Hong Kong average (24%), 39% and above is red, 9% and below is green. One scale covers the whole territory, so a street in Sha Tin and one in Mong Kok read alike.
@@ -162,7 +162,7 @@ Only these medians reach the app, never a single lease. **12,256 of the 20,036 s
 | Licence files read, Jan 2016 to 30 Nov 2026 (EN + TC) | 264: the first of each month from the archive, and FEHD's own list of 30 Nov 2026; none set aside as damaged |
 | Shopfronts on the map, all floors | 20,036 (14,920 listed now) |
 | Street-level shopfronts placed on the map | 12,384 of 12,970 (95%) |
-| New street-level shops since 2016 still listed after 3 years | 76% (shop lifespan tiles, 1 Nov 2026 file) |
+| New street-level shops since 2016 still listed after 3 years | 76% (shop lifespan tiles, 30 Nov 2026 list) |
 | Current shops with a cuisine label | 12,719 of 14,920 (85%), from OpenRice or the name |
 | Current shops with an OpenRice price per person | 10,870 of 14,744 named shops (74%) |
 | Shopfronts with a rent median nearby | 12,256 of 20,036 (61%) |
@@ -189,7 +189,7 @@ python cuisine.py                      # cuisine guessed from current signs
 python openrice.py                     # optional: match OpenRice listings
 python export.py                       # web/public/data
 python facilities.py                   # MTR exits and their distance
-python heat.py                         # shop lifespan tiles
+python heat.py                         # shop lifespan tiles, from web/public/data/units
 python rents.py                        # rent medians (needs hk-rent-scraper/out)
 python places.py                       # places layers (needs hk-places-scraper/out, hk-catering-scraper/out)
 python derive.py                       # brands, areas, the monthly feed; brand and station area on each shop
@@ -200,6 +200,7 @@ To add a newer licence list without the full rebuild (for example FEHD's own `LP
 ```bash
 python extend.py --check                                   # rebuild the published histories from data/raw; must report no differences
 python extend.py --add EN.xml TC.xml                       # the new list becomes the latest file
+python heat.py                                             # shop lifespan tiles from the updated unit files
 python derive.py
 ```
 

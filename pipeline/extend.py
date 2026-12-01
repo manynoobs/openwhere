@@ -28,7 +28,7 @@ the rent collector's output are not all on every machine. This step keeps what w
      name, else "unknown"; price is "No data" (-1). New units get `mtr`/`mtrx` from
      facilities.geojson as facilities.py computes them, and no rent.
 
-Then run derive.py. `--check` rebuilds the histories from the files already published and compares
+Then run heat.py (it reads the unit files) and derive.py. `--check` rebuilds the histories from the files already published and compares
 them with web/public/data/units/<id>.json; run it before `--add` to see the rebuild is faithful.
 """
 import argparse
