@@ -198,8 +198,8 @@ export function MapView(p: Props) {
           "circle-radius": style.circle?.radius ?? 6,
           "circle-color": color,
           "circle-opacity": style.circle?.opacity ?? 1,
-          "circle-stroke-color": themed.current ? "#1E1F22" : "#ffffff",
-          "circle-stroke-width": 2.5,
+          "circle-stroke-color": style.circle?.strokeColor ?? (themed.current ? "#1E1F22" : "#ffffff"),
+          "circle-stroke-width": style.circle?.strokeWidth ?? 2.5,
         },
       });
       if (style.label)
@@ -231,7 +231,7 @@ export function MapView(p: Props) {
         if (map.getLayer(line)) map.setPaintProperty(line, "line-color", color);
         if (map.getLayer(circle)) {
           map.setPaintProperty(circle, "circle-color", color);
-          map.setPaintProperty(circle, "circle-stroke-color", dark ? "#1E1F22" : "#ffffff");
+          map.setPaintProperty(circle, "circle-stroke-color", style.circle?.strokeColor ?? (dark ? "#1E1F22" : "#ffffff"));
         }
         if (map.getLayer(label)) {
           map.setPaintProperty(label, "text-color", INK(dark));

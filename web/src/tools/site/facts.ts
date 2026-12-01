@@ -18,10 +18,10 @@ import {
   streetPart,
   surroundings,
   turnover,
-  type Brand,
   type RentNear,
   type Unit,
 } from "./metrics";
+import { isRetailBrand, type CurrentBrand, type RetailBrandsFile } from "../files";
 import type { Loaded } from "./load";
 
 // The figures table shared by the Shortlist compare, its CSV and both printed pages. One column per
@@ -75,7 +75,10 @@ export interface FactDeps {
   facilities: Loaded<PlaceCollection>;
   places: Record<string, Loaded<PlaceCollection>>;
   placeIndex: Loaded<PlaceIndex>;
-  brand: Brand | null;
+  brand: Loaded<CurrentBrand>;
+  /** set only when My brand is entitled */
+  mine?: string;
+  retail?: Loaded<RetailBrandsFile>;
   rents: Loaded<RentNear>[];
 }
 
@@ -179,18 +182,22 @@ export function factGroups(sites: FactSite[], d: FactDeps, radii: Radii): FactGr
     ],
   });
 
-  if (d.brand) {
+  if (d.brand || d.mine) {
     const b = d.brand;
-    const nets = sites.map((s) => network(b, d.unitById, s.lon, s.lat));
+    const nets = b ? sites.map((s) => network(b, d.unitById, s.lon, s.lat)) : [];
+    const missing = d.brand === undefined ? WAIT : NONE;
     groups.push({
-      title: t("site.g.own", { brand: brandName(b) }),
+      title: t("site.g.own", { brand: b ? brandName(b) : d.mine! }),
       rows: [
         {
-          label: t("site.r.nearestBranch"),
-          cells: nets.map((x) => (x.nearest ? { v: fmtDist(x.nearest.dist), sub: streetPart(shortAddress(x.nearest.en)) } : NONE)),
+          label: t(b && isRetailBrand(b) ? "site.r.nearestMappedBranch" : "site.r.nearestBranch"),
+          cells: sites.map((_, i) => {
+            const x = nets[i];
+            return x?.nearest ? { v: fmtDist(x.nearest.dist), sub: streetPart(shortAddress(x.nearest.a)) } : missing;
+          }),
         },
-        { label: t("site.r.within500"), cells: nets.map((x) => ({ v: n(x.within500.length) })) },
-        { label: t("site.r.within1k"), cells: nets.map((x) => ({ v: n(x.within1k.length) })) },
+        { label: t("site.r.within500"), cells: sites.map((_, i) => nets[i] && !(b!.now > 0 && !nets[i].nearest) ? { v: n(nets[i].within500.length) } : missing) },
+        { label: t("site.r.within1k"), cells: sites.map((_, i) => nets[i] && !(b!.now > 0 && !nets[i].nearest) ? { v: n(nets[i].within1k.length) } : missing) },
       ],
     });
   }
@@ -241,6 +248,11 @@ export function factNotes(d: FactDeps, radii: Radii, sameRadii: boolean, straigh
         sourceLabel("igeocom", "Lands Department iGeoCom"), // i18n-ok source name, English fallback of labels.ts
     }),
   ];
+  if (d.brand && isRetailBrand(d.brand)) {
+    const keys = new Set(d.brand.sources);
+    const sources = (d.retail?.sources ?? []).filter((s) => keys.has(s.key));
+    notes.push(t("site.n.myRetail", { list: sources.map((s) => t("site.n.srcDate", { name: sourceLabel(s.key, s.name), date: fmt.day(s.date) })).join(t("site.n.listSep")) || t("common.noData") }));
+  }
   return notes;
 }
 

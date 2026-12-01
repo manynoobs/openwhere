@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 
-// The user's own brand (a brands.json key), kept in this browser so Site check and Shortlist agree.
+// The user's own brand (a brands.json or retail_brands.json key), kept in this browser so Site check and Shortlist agree.
 // Other tabs stay in step through the storage event.
 
 const KEY = "openwhere.myBrand.v1";

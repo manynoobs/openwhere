@@ -1,12 +1,12 @@
 import { useMemo, useState } from "react";
 import { buildIndex } from "../brands/model";
 import { BrandSearch } from "../brands/Picker";
-import type { Brand } from "./metrics";
+import type { CurrentBrand } from "../files";
 import { useT } from "../../i18n";
 
 // The brand field in Site check: the same search as the Brands tool, a step smaller.
 
-export function BrandPicker({ brands, onPick, autoFocus }: { brands: Brand[]; onPick: (key: string) => void; autoFocus?: boolean }) {
+export function BrandPicker({ brands, onPick, autoFocus }: { brands: CurrentBrand[]; onPick: (key: string) => void; autoFocus?: boolean }) {
   const t = useT();
   const ix = useMemo(() => buildIndex(brands), [brands]);
   const [q, setQ] = useState("");

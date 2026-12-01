@@ -10,7 +10,7 @@ import { CUISINE_LABEL, type UnitProps } from "../../types";
 import { cuisineLabel, districtLabel, getLang, t, useLang } from "../../i18n";
 import type { Highlight, ToolDef, ToolProps } from "../types";
 import { factGroups, factNotes, type FactSite } from "./facts";
-import { useBrands, useFacilities, useGrid, usePlaceIndex, usePlaceSets, useRent } from "./load";
+import { useBrands, useMyBrands, useFacilities, useGrid, usePlaceIndex, usePlaceSets, useRent } from "./load";
 import { brandName, streetPart, listedNow, nearestExit, network, placesWithin, SITE_PLACES, surroundings, turnover } from "./metrics";
 import { captureMap, usePrint } from "./print";
 import { SiteCheck, type SiteState } from "./SiteCheck";
@@ -57,14 +57,19 @@ function SiteTool({ ctx }: ToolProps) {
   const grid = useGrid(ctx);
   const facilities = useFacilities(ctx);
   const brands = useBrands(ctx);
+  const myBrands = useMyBrands(ctx, brands, canMine);
   const placeIndex = usePlaceIndex(ctx);
+  const incomingMine = useRef<string | null>(null);
   const written = useRef(""); // empty, so a spot in the address bar on arrival is flown to
   const { print, page } = usePrint();
 
   // a brand in a shared link becomes this device's brand
   useEffect(() => {
     const m = ctx.params.mine;
-    if (m && m !== mine) setMine(m);
+    if (m && m !== mine) {
+      incomingMine.current = m;
+      setMine(m);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ctx.params.mine]);
 
@@ -82,6 +87,8 @@ function SiteTool({ ctx }: ToolProps) {
 
   // keep the address bar in step
   useEffect(() => {
+    if (incomingMine.current && incomingMine.current !== mine) return;
+    incomingMine.current = null;
     const v = format(site);
     if (v === written.current && (ctx.params.mine ?? "") === (v ? mine : "")) return;
     written.current = v;
@@ -141,7 +148,7 @@ function SiteTool({ ctx }: ToolProps) {
   );
   const turn = has && grid ? turnover(grid, meta, site.lon!, site.lat!) : null;
   const mtr = has && facilities ? nearestExit(facilities, site.lon!, site.lat!) : null;
-  const brand = (brands && mine && brands.brands.find((b) => b.k === mine)) || null;
+  const brand = (canMine && myBrands.brands && mine && myBrands.brands.find((b) => b.k === mine)) || null;
   const net = useMemo(() => (canMine && brand && site.lon != null && site.lat != null ? network(brand, ctx.unitById, site.lon, site.lat) : null), [canMine, brand, site.lon, site.lat, ctx.unitById]);
   const rent = useRent(ctx, canRent ? site.lon : null, canRent ? site.lat : null, site.radius);
 
@@ -160,7 +167,7 @@ function SiteTool({ ctx }: ToolProps) {
       result
         ? {
             primary: result.comp.map((u) => u.id),
-            secondary: net ? net.within1k.map((u) => u.id) : [],
+            secondary: net ? net.within1k.flatMap((u) => u.kind === "restaurant" ? [u.unitId] : []) : [],
             context: result.inside.map((u) => u.id),
           }
         : null,
@@ -185,6 +192,17 @@ function SiteTool({ ctx }: ToolProps) {
     );
     map.highlight(hl);
   }, [site.lon, site.lat, site.radius, hl, map]);
+
+  useEffect(() => {
+    const rows = net?.within1k.filter((u) => u.kind === "retail") ?? [];
+    map.setOverlay("site-mine", rows.length ? {
+      type: "FeatureCollection",
+      features: rows.map((u) => ({ type: "Feature", properties: {}, geometry: { type: "Point", coordinates: [u.lon, u.lat] } })),
+    } : null, {
+      circle: { radius: 8, opacity: 0, strokeColor: ctx.dark ? "#f2f2f5" : "#1d1d1f", strokeWidth: 2 },
+      onClick: (_p, ll) => map.flyTo(ll[0], ll[1], { zoom: 17.5 }),
+    });
+  }, [net, map, ctx.dark]);
 
   // an opened place row shows its places on the map, in its category's colour
   const openSet = openPlace ? sets[openPlace] : null;
@@ -227,14 +245,16 @@ function SiteTool({ ctx }: ToolProps) {
     facilities,
     places: sets,
     placeIndex,
-    brand,
+    brand: canMine && mine && myBrands.brands === undefined ? undefined : brand,
+    mine: canMine ? mine : "",
+    retail: myBrands.retail,
     rents: [rent],
   };
   const notes = factNotes(deps, radii, false, !brand);
 
   const onPrint = async () => {
     if (!can("site.print")) return openTeams("site.print");
-    if (!has || printing) return;
+    if (!has || printing || (canMine && mine && myBrands.brands === undefined)) return;
     setPrinting(true);
     try {
       const r = site.radius * 1.15;
@@ -297,7 +317,7 @@ function SiteTool({ ctx }: ToolProps) {
           result &&
           has && (
             <Locked feature="site.mybrand">
-              <MyBrandGroup brands={brands} brand={brand} net={net} onPick={setMine} onOpen={(id) => ctx.openUnit(id)} />
+              <MyBrandGroup brands={myBrands.brands} brand={brand} mine={mine} latest={meta?.latest_file} net={net} onPick={setMine} onOpen={(b) => b.kind === "restaurant" ? ctx.openUnit(b.unitId) : map.flyTo(b.lon, b.lat, { zoom: 17.5 })} />
             </Locked>
           )
         }

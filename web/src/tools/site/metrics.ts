@@ -64,27 +64,22 @@ export function surroundings(units: Unit[], lon: number, lat: number, radius: nu
 // ---- brands --------------------------------------------------------------------------------------------
 
 export type { Brand, BrandsFile } from "../files";
-import type { Brand } from "../files";
+import { currentBranches, type Brand, type CurrentBrand, type CurrentBranch } from "../files";
 /** a brand's name in the interface language, falling back to the other, then its key */
 export const brandName = (b: Pick<Brand, "en" | "tc" | "k">) => nameOf(b) || b.k;
 
 export interface Network {
   /** nearest branch listed now */
-  nearest: Near<Unit> | null;
-  within500: Near<Unit>[];
-  within1k: Near<Unit>[];
+  nearest: Near<CurrentBranch> | null;
+  within500: Near<CurrentBranch>[];
+  within1k: Near<CurrentBranch>[];
 }
 
 /** a brand's branches listed now around a spot, straight-line */
-export function network(brand: Brand, unitById: Map<number, UnitProps>, lon: number, lat: number): Network {
-  const all: Near<Unit>[] = [];
-  for (const [id, , to] of brand.branches) {
-    if (to != null) continue;
-    const u = unitById.get(id);
-    if (!u || u.lon == null || u.lat == null) continue;
-    all.push({ ...u, dist: metres(lon, lat, u.lon, u.lat) });
-  }
-  all.sort((a, b) => a.dist - b.dist);
+export function network(brand: CurrentBrand, unitById: Map<number, UnitProps>, lon: number, lat: number): Network {
+  const all = currentBranches(brand, unitById)
+    .map((u) => ({ ...u, dist: metres(lon, lat, u.lon, u.lat) }))
+    .sort((a, b) => a.dist - b.dist);
   return { nearest: all[0] ?? null, within500: all.filter((u) => u.dist <= 500), within1k: all.filter((u) => u.dist <= 1000) };
 }
 
