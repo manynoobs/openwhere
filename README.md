@@ -193,6 +193,7 @@ python heat.py                         # shop lifespan tiles, from web/public/da
 python rents.py                        # rent medians (needs hk-rent-scraper/out)
 python places.py                       # places layers (needs hk-places-scraper/out, hk-catering-scraper/out; see below)
 python derive.py                       # brands, areas, the monthly feed; brand and station area on each shop
+python retail_brands.py                # current retail brands, using the final published areas and place layers
 ```
 
 ### Rebuilding the place layers
@@ -208,8 +209,10 @@ The place layers (`web/public/data/places/`) come from the collectors' output, w
 # 2. permits, from the files above and units.geojson only
 (cd hk-catering-scraper && python3 fehd.py permits --no-lookup)
 # 3. the layers
-python3 pipeline/places.py
+python3 pipeline/places.py              # also refreshes retail_brands.json from the published layers
 ```
+
+The current retail brand index can also be rebuilt without collector files or network access: `python3 pipeline/retail_brands.py`. It reads the four published convenience, supermarket, household and pharmacy layers, their source dates, restaurant district records, MTR exits and existing area ids. Rerun it after `derive.py` if district records, exits or area ids changed. Its contract and conservative district inference are documented in `docs/chains-spec.md`.
 
 `fehd.py permits` never reads the published place layers or an earlier permit position: what a permit is matched against (FEHD licences with their own position, the restaurant shopfronts, and the shops, shopping centres and markets that `places.py` merges from the collectors' files without the permits) is built by `places.reference_layers`, and a full run places every permit afresh. Leave out `--no-lookup` to ask the Address Lookup Service for addresses not yet in its cache. `pipeline/tests/test_places.py` (`PermitReferencesIndependent`) fails if the permit step comes to depend on the published layers again.
 

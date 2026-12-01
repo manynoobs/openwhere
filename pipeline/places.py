@@ -1606,6 +1606,10 @@ def main():
         report.append((key, len(items), dict(counts), size))
     write_json(os.path.join(OUT_DIR, "index.json"), {"categories": index})
 
+    # Keep the retail tools' current network in step with the canonical layers.
+    from retail_brands import generate as generate_retail_brands
+    generate_retail_brands()
+
     liquor = liquor_unit_ids(data["fehd"])
     liquor_path = os.path.join(OUT_DIR, "liquor_ids.json")
     if liquor and liquor["ids"]:
