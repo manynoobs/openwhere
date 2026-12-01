@@ -563,6 +563,11 @@ button:active:not(:disabled), summary:active { scale: 0.96; transition-duration:
   .panel-open .sheet { left: 12px; width: calc(100vw - 24px); }
   .sheet { z-index: 7; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
 }
+@media (max-width: 379px) {
+  .topright { left: 8px; right: 8px; gap: 4px; }
+  .topright .segmented button { padding-inline: 4px; }
+}
+
 .chip.more { color: var(--ink-2); background: var(--fill); border-color: transparent; padding: 0 11px; }
 
 /* Chinese interface: no Latin-sized negative tracking on headings and figures, a little more leading
