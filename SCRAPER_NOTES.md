@@ -24,6 +24,7 @@ Status of the Hong Kong data scrapers on the `hk-catering-scraper` branch, as of
 - `csdi.py`: 17 government lists with positions (hotels, hawkers, markets, cinemas, schools and more).
 - `igeocom.py`: 36,776 government points of interest (stations, termini, malls, schools).
 - `osm.py`: 8,896 shops and services from OpenStreetMap.
+- `locators.py` (30 Nov 2026): the chains' own store lists, which decide those chains' branches on the map. 7-Eleven 1,092 (www.7-eleven.com.hk `api/store`, JSON with positions), Circle K 389 (www.circlek.hk store page, list with positions), Wellcome 283 (www.wellcome.com.hk store locator page data, positions), Market Place 42, 3hreeSixty 2 and Oliver's 1 (www.marketplacehk.com, same shop platform), Best Mart 360 181 (www.bestmart360.com store-network JSON, positions), 759 Store 165 (www.759store.com/shop.php, no positions), AEON 12, DAISO Japan 26, Living PLAZA 23, AEON Mono Mono 16 (www.aeonstores.com.hk/shop_info/map, positions), YATA 19 (one page a store on www.yata.hk, map position on 4), DS Groceries 82 (www.dsgroceries.com/location, positions), Kai Bo 107 (www.kaibo.com.hk/address.php, no positions); Macau stores left out. Lists without positions are placed the way `fehd.py permits` places permits (address match, then the Address Lookup Service with the same acceptance rule, sharing its cache): 759 Store 131 of 165 placed (34 not), Kai Bo 105 of 107, YATA 15 of 15, Wellcome 7 of 7.
 
 ### Storage and sharing
 
@@ -37,7 +38,8 @@ Status of the Hong Kong data scrapers on the `hk-catering-scraper` branch, as of
 - Rent paid by a named restaurant: no source publishes it. The government's per-shop rateable values are free to search only from mid-March to the end of May; test that search when it next opens.
 - Beauty salons, hair and nail salons, gyms and massage: no government list exists. The chains' own store locators are the remaining route.
 - Chinese herbal medicine retailers (about 4,879): listed behind a disclaimer that has to be accepted by hand.
-- Snack and variety chains (759 Store, Best Mart 360, Okashi Land): only partly visible through food permits.
+- Store lists not collected: PARKnSHOP (with Fusion, Taste, International), Watsons and Mannings answer every scripted request with "Access Denied" (Akamai and Fastly bot walls); Japan Home Centre, Okashi Land, U Select, Sasa, Bonjour, Colourmix and HKTVmall shops have no reachable store list (no site, a parked domain, or no list page found). These chains still come from the government registers.
+- 34 of 165 759 Store branches have no position: their addresses name only an estate shopping centre, and the Address Lookup Service's answers agree on the name with a score under 70.
 - OpenRice restaurant pages (seats, price range, facilities): 18 collected; the site's security check stops a fast pull.
 - Positions for permits, for clinics, and for 83,317 past licence spans.
 - Sing Tao property news, the one source naming tenants with rents (perhaps 100 to 300 restaurant leases): no scraper yet.

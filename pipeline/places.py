@@ -179,6 +179,7 @@ BRANDS = [
     ("Don Don Donki", "supermarket", [r"\bdon\s*don\s*donki\b", r"驚安"]),
     ("Vanguard", "supermarket", [r"\bvanguard\b", r"華潤萬家"]),
     ("DS Groceries", "supermarket", [r"\bds groceries\b", r"大生生活超市"]),
+    ("Oliver's The Delicatessen", "supermarket", [r"\boliver'?s,?\s+the\s+deli"]),
     ("759 Store", "snack", [r"(?<![\d.])759(?!\d)", r"阿信屋"]),
     ("Best Mart 360", "snack", [r"\bbest\s*mart\s*360", r"優品\s*360"]),
     ("Okashi Land", "snack", [r"\bokashi land\b", r"零食物語"]),
@@ -367,6 +368,7 @@ def dedupe(items, radius=DEDUP_METRES, addr_radius=1500, addr_min=0.6):
             used_j.add(j)
             it, k = batch[i], kept[j]
             k["_srcs"].add(src)
+            k["_pos"].setdefault(src, _pos_of(it))
             key = norm_key(it["en"]) or norm_key(it["tc"])
             if key:
                 k["_keys"].add(key)
@@ -379,6 +381,7 @@ def dedupe(items, radius=DEDUP_METRES, addr_radius=1500, addr_min=0.6):
             new = dict(it)
             key = norm_key(it["en"]) or norm_key(it["tc"])
             new["_srcs"] = {src}
+            new["_pos"] = {src: _pos_of(it)}
             new["_keys"] = {key} if key else set()
             kept.append(new)
             grid[(int(it["lon"] / cell), int(it["lat"] / cell))].append(len(kept) - 1)
@@ -414,6 +417,8 @@ def merge_loose(kept, radius=150):
             continue
         a, b = (i, j) if _rank(kept[i]) <= _rank(kept[j]) else (j, i)
         kept[a]["_srcs"] |= kept[b]["_srcs"]
+        for src, pos in kept[b].get("_pos", {}).items():
+            kept[a].setdefault("_pos", {}).setdefault(src, pos)
         for f in ("en", "tc", "a"):
             if not kept[a].get(f) and kept[b].get(f):
                 kept[a][f] = kept[b][f]
@@ -428,19 +433,143 @@ def _rank(k):
     return SOURCE_RANK.get(k["src"], 9)
 
 
-def register_only(kept, registers=("igeocom", "drugoffice"), min_rows=20):
+def register_only(kept, registers=("igeocom", "drugoffice"), min_rows=20, skip=()):
     """For a chain the government registers list in full (min_rows+ places carry a
     register row), drop places seen only in OpenStreetMap or only through a food
     licence: they are stale map entries or second licences of a listed shop.
+    Brands in `skip` (those with a store locator list, see apply_locators) are left alone.
     Returns (kept, dropped counts by brand)."""
     covered = collections.Counter(k["b"] for k in kept if k["b"] and k["_srcs"] & set(registers))
     out, dropped = [], collections.Counter()
     for k in kept:
-        if k["b"] and covered[k["b"]] >= min_rows and not k["_srcs"] & set(registers):
+        if k["b"] and k["b"] not in skip and covered[k["b"]] >= min_rows and not k["_srcs"] & set(registers):
             dropped[k["b"]] += 1
             continue
         out.append(k)
     return out, dropped
+
+
+# --------------------------------------------------------------------------- store locators
+
+# Each chain's own store list (hk-places-scraper/locators.py): chain -> source key on the map.
+LOCATORS = collections.OrderedDict([
+    ("seven_eleven", "loc_7eleven"), ("circle_k", "loc_circle_k"), ("wellcome", "loc_wellcome"),
+    ("market_place", "loc_market_place"), ("best_mart_360", "loc_best_mart"), ("store_759", "loc_759"),
+    ("aeon", "loc_aeon"), ("yata", "loc_yata"), ("ds_groceries", "loc_ds"), ("kai_bo", "loc_kai_bo"),
+])
+LOCATOR_SOURCES = set(LOCATORS.values())
+# banner written in a locator file -> brand on the map; a banner not here (a chain's bakery or
+# cafe counter) is not a shop of the kind the map shows and is left out
+LOCATOR_BRANDS = {
+    "7-Eleven": "7-Eleven", "Circle K": "Circle K", "Wellcome": "Wellcome", "Market Place": "Market Place",
+    "3hreeSixty": "3hreeSixty", "Oliver's": "Oliver's The Delicatessen", "Best Mart 360": "Best Mart 360",
+    "759 Store": "759 Store", "AEON": "AEON", "Daiso": "Daiso", "Living Plaza by AEON": "Living Plaza by AEON",
+    "Mono Mono": "Mono Mono", "YATA": "YATA", "DS Groceries": "DS Groceries", "Kai Bo": "Kai Bo",
+}
+# the brand as its Chinese shop signs write it, to name a branch the list gives only a place name for
+BRAND_TC = {
+    "Circle K": "OK便利店", "Wellcome": "惠康", "Best Mart 360": "優品360", "759 Store": "759阿信屋",
+    "YATA": "一田", "DS Groceries": "大生生活超市", "Kai Bo": "佳寶", "Living Plaza by AEON": "Living PLAZA",
+}
+# brand group -> (category, kind) of a locator branch
+GROUP_PLACE = {"convenience": ("convenience", "convenience"), "supermarket": ("supermarket", "supermarket"),
+               "snack": ("supermarket", "snack"), "variety": ("household", "household")}
+# how good a source's position is, best first; a locator's own position ranks after the
+# government registers, an address it was placed by after a licence's published position
+POS_RANK = {"igeocom": 0, "drugoffice": 1, "locator": 2, "fehd": 3, "locator_placed": 4, "fehd_permit": 5, "osm": 6}
+
+
+def _pos_of(it):
+    return (it.get("_prank", POS_RANK.get(it["src"], 9)), it["lat"], it["lon"])
+
+
+def _branch_name(name, brand, sign):
+    """A branch name the list gives as a place only ("Belcher's Street") gets the brand in front."""
+    name = " ".join((name or "").split())
+    if not name:
+        return sign
+    if norm_key(sign) and norm_key(sign) in norm_key(name) or norm_key(brand) in norm_key(name):
+        return name
+    return "%s %s" % (sign, name)
+
+
+def locator_rows(rows, src):
+    """Locator file rows -> (places with a position, branches without one), by category."""
+    placed, unplaced = [], []
+    for r in rows:
+        brand = LOCATOR_BRANDS.get(r["banner"])
+        if not brand:
+            continue
+        cat, kind = GROUP_PLACE[BRAND_GROUP[brand]]
+        en = _branch_name(r["name_en"], brand, brand)
+        tc = _branch_name(r["name_tc"], brand, BRAND_TC.get(brand, brand))
+        p = {"c": cat, "k": kind, "en": "", "tc": "", "b": brand, "a": clean_name(r["address_en"] or r["address_tc"]),
+             "src": src, "lat": None, "lon": None, "_addr": (r["address_en"], r["address_tc"]),
+             "_prank": POS_RANK["locator" if r["placed_by"] == "locator" else "locator_placed"]}
+        p["en"], p["tc"] = split_names(en, tc)
+        lat, lon = fnum(r["lat"]), fnum(r["lon"])
+        if lat is not None and lon is not None and in_hk(lat, lon):
+            p["lat"], p["lon"] = lat, lon
+            placed.append(p)
+        else:
+            unplaced.append(p)
+    return placed, unplaced
+
+
+def place_by_brand(unplaced, pool, spread=150):
+    """Give a locator branch with no position the position of a row of the same brand at the
+    same premises (hkaddress: same building and shop number, or same floor where neither names
+    a shop): a licence, register entry or mapped shop of that chain there is the same branch.
+    Rows of several sources at the premises must agree within `spread` metres; the best-ranked
+    position is taken. Returns the branches placed."""
+    by_brand = collections.defaultdict(list)
+    for p in pool:
+        if p.get("b") and p.get("lat") is not None:
+            by_brand[p["b"]].append(p)
+    for p in pool:
+        if "_parsed" not in p and p.get("b"):
+            p["_parsed"] = hkaddress.parse(*(p.get("_addr") or (p.get("a", ""), "")))
+    out = []
+    for u in unplaced:
+        parsed = hkaddress.parse(*u["_addr"])
+        if not parsed["keys"]:
+            continue
+        hits = [p for p in by_brand.get(u["b"], ()) if hkaddress.relation(parsed, p["_parsed"]) == "premises"]
+        if not hits or any(metres(hits[0]["lat"], hits[0]["lon"], h["lat"], h["lon"]) > spread for h in hits):
+            continue
+        best = min(hits, key=_pos_of)
+        u["lat"], u["lon"], u["_prank"] = best["lat"], best["lon"], POS_RANK["locator_placed"]
+        out.append(u)
+    return out
+
+
+def apply_locators(kept, loc_brands):
+    """The store list decides a listed chain's branches. After dedupe and merge_loose, a place
+    of a brand in `loc_brands` stays when it holds that chain's locator row and takes the best
+    position among the rows merged into it (POS_RANK); a place of such a brand without a locator
+    row is a branch the chain no longer lists (or a second licence of a listed one) and is
+    dropped. Returns (kept, Counter of dropped places by brand)."""
+    out, stale = [], collections.Counter()
+    for k in kept:
+        if k["b"] in loc_brands:
+            if not k["_srcs"] & LOCATOR_SOURCES:
+                stale[k["b"]] += 1
+                continue
+            best = min(k.get("_pos", {}).values() or [(9, k["lat"], k["lon"])])
+            k["lat"], k["lon"] = best[1], best[2]
+            loc = [s for s in k["_srcs"] if s in LOCATOR_SOURCES]
+            k["src"] = sorted(loc)[0]
+        out.append(k)
+    return out, stale
+
+
+def finish(items, registers, loc_brands):
+    """dedupe, merge_loose, the locator rule for listed chains and register_only for the rest.
+    Locator rows must come first in `items`, so every listed branch anchors one place."""
+    kept = merge_loose(dedupe(keep(items)))
+    kept, stale = apply_locators(kept, loc_brands)
+    kept, dropped = register_only(kept, registers, skip=loc_brands)
+    return kept, dropped, stale
 
 
 # --------------------------------------------------------------------------- reading
@@ -449,6 +578,18 @@ def read_csv(key):
     path = INPUTS[key][0]
     with open(path, encoding="utf-8-sig", newline="") as fh:
         return list(csv.DictReader(fh))
+
+
+def read_locators():
+    """Each chain's store list that hk-places-scraper/locators.py has written; a chain without
+    one keeps its branches from the registers as before."""
+    out = collections.OrderedDict()
+    for chain in LOCATORS:
+        path = os.path.join(PLACES_DIR, "locator_%s.csv" % chain)
+        if os.path.exists(path):
+            with open(path, encoding="utf-8-sig", newline="") as fh:
+                out[chain] = list(csv.DictReader(fh))
+    return out
 
 
 def read_units():
@@ -719,6 +860,19 @@ def build(data):
             p["_group"] = group
             drug.append(p)
 
+    # ---- store locators: each chain's own list, first in every category so that its branches anchor
+    loc = collections.defaultdict(list)
+    loc_unplaced = []
+    loc_rows = collections.Counter()
+    for chain, rows in data.get("locators", {}).items():
+        placed, unplaced = locator_rows(rows, LOCATORS[chain])
+        for p in placed + unplaced:
+            loc_rows[p["b"]] += 1
+        for p in placed:
+            loc[p["c"]].append(p)
+        loc_unplaced += unplaced
+    loc_brands = set(loc_rows)
+
     # ---- convenience
     conv = []
     conv += [ig_place(r, "convenience", "convenience") for r in ig if r["type"] == "CVS"]
@@ -738,7 +892,6 @@ def build(data):
         if g in ("", "convenience"):
             osm_conv.append(p)
     conv += osm_conv
-    cats["convenience"], notes["dropped_convenience"] = register_only(merge_loose(dedupe(keep(conv))))
 
     # ---- supermarket (and the snack and grocery chains)
     sm = []
@@ -759,24 +912,53 @@ def build(data):
     sm = keep(sm)
     for p in sm:
         p["k"] = "snack" if BRAND_GROUP.get(p["b"]) == "snack" else "supermarket"
-    cats["supermarket"], notes["dropped_supermarket"] = register_only(merge_loose(dedupe(sm)), ("igeocom", "drugoffice", "fehd"))
+
+    # ---- household goods and variety chains (Japan Home Centre, Daiso, Living Plaza ...): their
+    # medicine licences used to put them among pharmacies
+    hh = [dict(p, c="household", k="household") for p in drug if p["_group"] == "variety"]
+    for r in osm:
+        p = osm_place(r, "household", "household")
+        if p and BRAND_GROUP.get(p["b"], "") == "variety":
+            hh.append(p)
 
     # ---- pharmacy, medicine shops, health and beauty retail
-    ph = [p for p in drug if p["_group"] not in ("convenience", "supermarket", "snack")]
+    ph = [p for p in drug if p["_group"] not in ("convenience", "supermarket", "snack", "variety")]
     for r in osm:
         if r["category"] != "Pharmacy and health/beauty retail":
             continue
         kind = "chinese_medicine" if r["kind"] == "shop=herbalist" else "health_beauty"
         p = osm_place(r, "pharmacy", kind)
-        if p and BRAND_GROUP.get(p["b"], "") not in ("convenience", "supermarket", "snack"):
+        if p and BRAND_GROUP.get(p["b"], "") not in ("convenience", "supermarket", "snack", "variety"):
             ph.append(p)
-    cats["pharmacy"], notes["dropped_pharmacy"] = register_only(merge_loose(dedupe(ph)), ("drugoffice",))
+
+    # a locator branch without a position takes that of its chain's row at the same premises
+    pool = keep(conv) + sm + hh + ph
+    for p in place_by_brand(loc_unplaced, pool):
+        loc[p["c"]].append(p)
+    notes["locators"] = {"rows": loc_rows, "placed_by_brand": collections.Counter(
+        p["b"] for p in loc_unplaced if p["lat"] is not None), "unplaced": collections.Counter(
+        p["b"] for p in loc_unplaced if p["lat"] is None)}
+
+    stale = collections.Counter()
+    cats["convenience"], notes["dropped_convenience"], s1 = finish(loc["convenience"] + conv, ("igeocom", "drugoffice"),
+                                                                   loc_brands)
+    # A place seen only through FEHD permits stays off the map for a chain the registers list
+    # (PARKnSHOP, Fusion, Taste ...): of 25 such Wellcome places, Wellcome's own list holds none
+    # (they are second permits of listed branches, placed apart from them), so permits are not
+    # counted as a register here.
+    cats["supermarket"], notes["dropped_supermarket"], s2 = finish(loc["supermarket"] + sm,
+                                                                   SUPERMARKET_REGISTERS, loc_brands)
+    cats["household"], notes["dropped_household"], s3 = finish(loc["household"] + hh, ("drugoffice",), loc_brands)
+    cats["pharmacy"], notes["dropped_pharmacy"], s4 = finish(ph, ("drugoffice",), loc_brands)
+    for c in (s1, s2, s3, s4):
+        stale.update(c)
+    notes["locators"]["stale"] = stale
 
     # ---- food_shop, second pass: a premises holding only permits that is already on the map as a
     # restaurant, a licensed food shop, a convenience store, a supermarket or a pharmacy adds no marker
     refs = unit_refs(data.get("units", []))
     refs += ref_points([p for p in food if not permit_only(p)], "food_shop")
-    for c in ("convenience", "supermarket", "pharmacy"):
+    for c in ("convenience", "supermarket", "pharmacy", "household"):
         refs += ref_points(cats[c], c)
     food, absorbed = absorb_permits(food, refs)
     hidden = [p for p in food if p["k"] in HIDDEN_KINDS]
@@ -847,7 +1029,7 @@ def build(data):
 
     # brands inferred from shared names, retail categories only
     inferred = {}
-    for c in ("food_shop", "convenience", "supermarket", "pharmacy", "beauty", "gym"):
+    for c in ("food_shop", "convenience", "supermarket", "household", "pharmacy", "beauty", "gym"):
         for b, n in infer_brands(cats[c]).items():
             inferred["%s: %s" % (c, b)] = n
     notes["inferred_brands"] = inferred
@@ -858,6 +1040,7 @@ def build(data):
     return cats, notes
 
 
+SUPERMARKET_REGISTERS = ("igeocom", "drugoffice", "fehd")
 NOT_SUPERMARKET = re.compile(r"hkbn|香港寬頻|pricerite|實惠|amway|安利", re.I)
 
 
@@ -1131,6 +1314,7 @@ CATEGORIES = [  # key, label, kinds (key, label)
     ("pharmacy", "Pharmacies and health and beauty",
      [("pharmacy", "Pharmacy"), ("medicine_shop", "Medicine shop"), ("health_beauty", "Health and beauty shop"),
       ("chinese_medicine", "Chinese medicine shop")]),
+    ("household", "Household and variety stores", [("household", "Household goods and variety store")]),
     ("beauty", "Hair and beauty", [("hair", "Hair salon"), ("beauty_salon", "Beauty salon"), ("massage", "Massage")]),
     ("gym", "Gyms", [("gym", "Gym"), ("public_fitness", "Public fitness room"), ("sports_centre", "Sports centre")]),
     ("hotel", "Hotels", [("hotel", "Hotel"), ("guesthouse", "Guesthouse")]),
@@ -1175,6 +1359,16 @@ SOURCE_NAMES = {
     "lcsd_fitness": "LCSD fitness rooms",
     "lcsd_sports": "LCSD sports centres",
     "ha_malls": "Housing Authority shopping centres",
+    "loc_7eleven": "7-Eleven store list (7-eleven.com.hk)",
+    "loc_circle_k": "Circle K store list (circlek.hk)",
+    "loc_wellcome": "Wellcome store list (wellcome.com.hk)",
+    "loc_market_place": "Market Place store list (marketplacehk.com)",
+    "loc_best_mart": "Best Mart 360 store list (bestmart360.com)",
+    "loc_759": "759 Store store list (759store.com)",
+    "loc_aeon": "AEON store list (aeonstores.com.hk)",
+    "loc_yata": "YATA store list (yata.hk)",
+    "loc_ds": "DS Groceries store list (dsgroceries.com)",
+    "loc_kai_bo": "Kai Bo store list (kaibo.com.hk)",
 }
 
 
@@ -1195,6 +1389,8 @@ def source_dates(data):
             "lcsd_sports": "sports_centres", "ha_malls": "ha_shopping_centres"}
     for key, name in csdi.items():
         d[key] = col(data["csdi_" + name], "collected")
+    for chain, rows in data.get("locators", {}).items():
+        d[LOCATORS[chain]] = col(rows, "collected")
     return d
 
 
@@ -1223,6 +1419,11 @@ def main():
     check_inputs()
     data = {k: read_csv(k) for k in INPUTS}
     data["units"] = read_units()
+    data["locators"] = read_locators()
+    missing = [c for c in LOCATORS if c not in data["locators"]]
+    if missing:
+        print("places.py: no store list for %s (cd hk-places-scraper && python3 locators.py); their branches "
+              "come from the registers" % ", ".join(missing))
     cats, notes = build(data)
     dates = source_dates(data)
     os.makedirs(OUT_DIR, exist_ok=True)
@@ -1241,7 +1442,9 @@ def main():
             sys.exit("places.py: category %s has kinds without a label: %s" % (key, sorted(unknown)))
         fc = {"type": "FeatureCollection", "features": [feature(p) for p in items]}
         size = write_json(os.path.join(OUT_DIR, key + ".geojson"), fc)
-        srcs = sorted({p["src"] for p in items})
+        # every source with a row in a place counts (a chain's branch shows its store list as its source
+        # and may take its position from a register)
+        srcs = sorted({"fehd" if s == "fehd_permit" else s for p in items for s in p.get("_srcs") or {p["src"]}})
         entry = {"key": key, "label": label,
                  "kinds": [{"key": k, "label": l, "n": counts[k]} for k, l in kinds if counts[k]],
                  "n": len(items),
@@ -1264,14 +1467,21 @@ def main():
     for key, n, counts, size in report:
         print("  %-14s %6d  %7.0f KB  %s" % (key, n, size / 1024, ", ".join("%s %d" % kv for kv in sorted(counts.items()))))
     brands = collections.Counter()
-    for c in ("food_shop", "convenience", "supermarket", "pharmacy", "beauty", "gym"):
+    for c in ("food_shop", "convenience", "supermarket", "household", "pharmacy", "beauty", "gym"):
         for p in cats[c]:
             if p.get("b"):
                 brands[p["b"]] += 1
     print("top brands:")
     for b, n in brands.most_common(40):
         print("  %5d  %s" % (n, b))
-    for c in ("convenience", "supermarket", "pharmacy"):
+    lc = notes["locators"]
+    if lc["rows"]:
+        print("store lists: brand, branches listed, on the map, placed from a register row at the same premises, "
+              "not placed, places of the brand no longer listed (dropped)")
+        for b, n in sorted(lc["rows"].items(), key=lambda kv: -kv[1]):
+            print("  %-26s %5d %5d %4d %4d %4d" % (b, n, brands[b], lc["placed_by_brand"][b], lc["unplaced"][b],
+                                                  lc["stale"][b]))
+    for c in ("convenience", "supermarket", "household", "pharmacy"):
         d = notes["dropped_" + c]
         print("%s: dropped %d places seen only in OSM or a food licence, of chains the registers list: %s"
               % (c, sum(d.values()), ", ".join("%s %d" % kv for kv in d.most_common(8))))

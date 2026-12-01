@@ -187,6 +187,38 @@ python3 orphf.py --type DPC C
 
 The register may be reproduced for non-commercial use with the Department of Health acknowledged; commercial use needs its written permission.
 
+## locators.py: the chains' own store lists
+
+Reads each retail chain's store locator (the page or the JSON behind it) and writes `out/locator_<chain>.csv`, one row per Hong Kong branch. One request at a time, 1.5 seconds apart, with a plain `hk-places-scraper` User-Agent; every answer is kept in `data/locators/<date>/`, so a stopped run resumes the same day without asking again. Nothing logs in or gets past a bot wall: a chain whose site refuses the request is reported and skipped.
+
+```bash
+python3 locators.py                  # every chain
+python3 locators.py wellcome yata    # some
+python3 locators.py --list
+python3 locators.py --no-lookup      # place addresses from cached lookups only
+```
+
+| Chain key | Branches on 30 Nov 2026 | Source | Positions |
+| --- | --- | --- | --- |
+| `seven_eleven` | 7-Eleven 1,092 | www.7-eleven.com.hk/{en,zh}/api/store | given |
+| `circle_k` | Circle K 389 | www.circlek.hk/{en,hk}/store | given |
+| `wellcome` | Wellcome 283 | www.wellcome.com.hk store locator | given for 276 |
+| `market_place` | Market Place 42, 3hreeSixty 2, Oliver's 1 | www.marketplacehk.com store locator | given |
+| `best_mart_360` | Best Mart 360 181 | www.bestmart360.com store network | given |
+| `store_759` | 759 Store 165, 759 Bakery 1 | www.759store.com/shop.php | none |
+| `aeon` | AEON 12, DAISO Japan 26, Living PLAZA 23, Mono Mono 16, KOMEDA's 6 | www.aeonstores.com.hk/shop_info/map | given |
+| `yata` | YATA 19 | www.yata.hk/{tch,eng}/store/ | map on 4 pages |
+| `ds_groceries` | DS Groceries 82 | www.dsgroceries.com/location/ | given |
+| `kai_bo` | Kai Bo 107 | www.kaibo.com.hk/address.php | none |
+
+Macau and mainland stores are left out. A branch without a position is placed the way `hk-catering-scraper/fehd.py permits` places permits, with that script's code and lookup cache: by its written address matched to a licence or a mapped shop already placed (`address_match`, `building_match`), else by the government Address Lookup Service (`als`) when the returned street and number, village or building agrees, the score is 60 or more (70 for a building name alone) and the point is in the branch's district. `placed_by` says which; `locator` means the chain's own position. On 30 Nov 2026 759 Store has 34 and Kai Bo 2 branches left without a position. Placing needs `hk-catering-scraper/out/fehd_latest.csv`.
+
+Columns: `chain`, `store_id`, `banner`, `name_en`, `name_tc`, `address_en`, `address_tc`, `district`, `phone`, `lat`, `lon`, `placed_by`, `source_url`, `collected`.
+
+Not collected: PARKnSHOP (and Fusion, Taste, International), Watsons and Mannings refuse scripted requests (Akamai and Fastly "Access Denied"); Japan Home Centre, Okashi Land, U Select, Sasa, Bonjour, Colourmix and HKTVmall shops had no reachable store list.
+
+The lists are the chains' public pages; the project owner has accepted the terms-of-use risk of keeping them.
+
 ## Limits
 
 - OpenStreetMap is mapped by volunteers and is far from complete in Hong Kong. It holds 4,910 restaurants where the government licenses over 17,000, and 57 gyms.

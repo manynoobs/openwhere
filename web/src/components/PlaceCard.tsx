@@ -24,7 +24,7 @@ interface Props {
 }
 
 const RADIUS = 100;
-const NOUN: Record<string, "stores" | "shops" | "salons" | "gyms" | "hotels" | "malls"> = { convenience: "stores", supermarket: "stores", pharmacy: "shops", food_shop: "shops", beauty: "salons", gym: "gyms", hotel: "hotels", mall: "malls" };
+const NOUN: Record<string, "stores" | "shops" | "salons" | "gyms" | "hotels" | "malls"> = { convenience: "stores", supermarket: "stores", pharmacy: "shops", household: "stores", food_shop: "shops", beauty: "salons", gym: "gyms", hotel: "hotels", mall: "malls" };
 
 export function PlaceCard({ place, at, category, dark, units, sameBrand, brandShown, onShowBrand, onClose, onCheck }: Props) {
   useT();

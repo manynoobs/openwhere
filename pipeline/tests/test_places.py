@@ -155,6 +155,82 @@ class Dedupe(unittest.TestCase):
 
 
 
+def loc_row(banner, name_en="", name_tc="", addr_en="", addr_tc="", lat="22.3", lon="114.17", how="locator"):
+    return {"banner": banner, "name_en": name_en, "name_tc": name_tc, "address_en": addr_en, "address_tc": addr_tc,
+            "lat": lat, "lon": lon, "placed_by": how if lat else ""}
+
+
+class Locators(unittest.TestCase):
+    """A chain's own store list decides where its branches are."""
+
+    def loc(self, *rows, src="loc_wellcome"):
+        placed, unplaced = P.locator_rows(list(rows), src)
+        return placed, unplaced
+
+    def test_rows_take_brand_category_and_names(self):
+        placed, unplaced = self.loc(loc_row("Wellcome", "Belcher's Street", "卑路乍街", "G/F, 46A Belcher's Street"),
+                                    loc_row("Daiso", "DAISO Japan Tai Po Shop", "", "Shop 1, Tai Po", lat=""),
+                                    loc_row("KOMEDA's Coffee", "KOMEDA'S Coffee AEON STYLE Kornhill"))
+        self.assertEqual(len(placed), 1)
+        w = placed[0]
+        self.assertEqual((w["c"], w["k"], w["b"]), ("supermarket", "supermarket", "Wellcome"))
+        self.assertEqual((w["en"], w["tc"]), ("Wellcome Belcher's Street", "惠康 卑路乍街"))
+        self.assertEqual([(u["c"], u["b"]) for u in unplaced], [("household", "Daiso")])  # cafe counter left out
+        snack, _ = self.loc(loc_row("759 Store", "759 Store Tai Po Store"), src="loc_759")
+        self.assertEqual((snack[0]["c"], snack[0]["k"]), ("supermarket", "snack"))
+
+    def test_listed_branch_absorbs_register_rows_and_unlisted_place_is_dropped(self):
+        listed, _ = self.loc(loc_row("Wellcome", "Tai Po", addr_en="Shop 1, G/F, Uptown Plaza, Tai Po"))
+        gov = item("igeocom", en="Wellcome", b="Wellcome", lat=north(22.3, 25), a="Shop 1, Uptown Plaza, Tai Po")
+        permit = item("fehd_permit", en="Wellcome", b="Wellcome", lat=north(22.3, 900), a="Shop 9, Fu Heng, Tai Po")
+        osm = item("osm", en="Wellcome", b="Wellcome", lat=north(22.3, 2000))
+        other = item("igeocom", en="PARKnSHOP", b="PARKnSHOP", lat=north(22.3, 5000))
+        kept, dropped, stale = P.finish(listed + [gov, permit, osm, other], ("igeocom",), {"Wellcome"})
+        brands = sorted(k["b"] for k in kept)
+        self.assertEqual(brands, ["PARKnSHOP", "Wellcome"])
+        w = next(k for k in kept if k["b"] == "Wellcome")
+        self.assertEqual(w["src"], "loc_wellcome")
+        self.assertEqual(w["_srcs"], {"loc_wellcome", "igeocom"})
+        self.assertEqual(w["lat"], gov["lat"])  # the register's position ranks before the list's own
+        self.assertEqual(stale["Wellcome"], 2)  # the permit-only and the OSM-only place
+        self.assertEqual(sum(dropped.values()), 0)
+
+    def test_every_listed_branch_stays_even_when_close(self):
+        a = loc_row("7-Eleven", addr_en="Shop A, 1 Nathan Road")
+        b = loc_row("7-Eleven", addr_en="Shop B, 5 Nathan Road", lat=str(north(22.3, 20)))
+        listed, _ = self.loc(a, b, src="loc_7eleven")
+        gov = item("igeocom", en="7-Eleven", b="7-Eleven", lat=north(22.3, 10))
+        kept, _d, stale = P.finish(listed + [gov], ("igeocom",), {"7-Eleven"})
+        self.assertEqual(len(kept), 2)
+        self.assertEqual(sum(stale.values()), 0)
+        self.assertEqual(sum("igeocom" in k["_srcs"] for k in kept), 1)
+
+    def test_place_with_a_listed_position_keeps_it_over_an_address_lookup(self):
+        listed, _ = self.loc(loc_row("Kai Bo", addr_en="G/F, 210 Aberdeen Main Road", how="als"), src="loc_kai_bo")
+        lic = item("fehd", en="Kai Bo", b="Kai Bo", lat=north(22.3, 30))
+        kept, _d, _s = P.finish(listed + [lic], ("fehd",), {"Kai Bo"})
+        self.assertEqual(kept[0]["lat"], lic["lat"])  # a licence's position ranks before a looked-up address
+
+    def test_register_rule_still_applies_to_chains_without_a_list(self):
+        many = [item("igeocom", b="PARKnSHOP", lon=114.0 + i * 0.01) for i in range(20)]
+        many.append(item("fehd_permit", b="PARKnSHOP", lat=22.45))
+        kept, dropped, stale = P.finish(many, ("igeocom",), {"Wellcome"})
+        self.assertEqual((len(kept), dropped["PARKnSHOP"], sum(stale.values())), (20, 1, 0))
+
+    def test_unplaced_branch_takes_position_of_same_brand_row_at_same_premises(self):
+        _, unplaced = self.loc(loc_row("759 Store", "Wan Tsui", addr_en="Shop No. 111, 1/F., Wan Tsui Shopping Centre, "
+                                       "Chai Wan", lat=""),
+                               loc_row("759 Store", "Lok Wah", addr_en="Shop No. 306, 3/F., Lok Wah Shopping Centre", lat=""),
+                               src="loc_759")
+        permit = item("fehd_permit", b="759 Store", lat=22.26, lon=114.24,
+                      a="SHOP 111, 1/F, WAN TSUI SHOPPING CENTRE, WAN TSUI ESTATE, CHAI WAN")
+        other_shop = item("osm", b="759 Store", lat=22.32, lon=114.22, a="Shop 101, Lok Wah Shopping Centre")
+        placed = P.place_by_brand(unplaced, [permit, other_shop])
+        self.assertEqual([p["en"] for p in placed], ["759 Store Wan Tsui"])
+        self.assertEqual((placed[0]["lat"], placed[0]["lon"]), (22.26, 114.24))
+        self.assertIsNone(unplaced[1]["lat"])  # another shop in the same centre is not the same branch
+
+
 def fehd_row(source, code, en, tc, addr_en, addr_tc="", lat="22.3", lon="114.17", lic="1"):
     return {"source": source, "type_code": code, "licence_no": lic, "name_en": en, "name_tc": tc,
             "address_en": addr_en, "address_tc": addr_tc, "lat": lat, "lon": lon}

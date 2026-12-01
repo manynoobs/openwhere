@@ -65,6 +65,7 @@ const CATEGORY_ZH: Record<string, string> = {
   convenience: "便利店",
   supermarket: "超級市場",
   pharmacy: "藥房及個人護理",
+  household: "家品及雜貨店",
   beauty: "髮型及美容",
   gym: "健身",
   hotel: "酒店",
@@ -100,6 +101,7 @@ const KIND_ZH: Record<string, string> = {
   "pharmacy.medicine_shop": "藥行",
   "pharmacy.health_beauty": "個人護理用品店",
   "pharmacy.chinese_medicine": "中藥店",
+  "household.household": "家品及日用雜貨店",
   "beauty.hair": "髮型屋",
   "beauty.beauty_salon": "美容院",
   "beauty.massage": "按摩",
@@ -157,6 +159,16 @@ const SOURCE_ZH: Record<string, string> = {
   csdi_cinemas: "戲院名單（文化體育及旅遊局）",
   csdi_clubs: "民政事務總署持牌會社",
   csdi_karaoke: "民政事務總署卡拉 OK 場所",
+  loc_7eleven: "7-Eleven 分店列表（7-eleven.com.hk）",
+  loc_circle_k: "OK便利店分店列表（circlek.hk）",
+  loc_wellcome: "惠康分店列表（wellcome.com.hk）",
+  loc_market_place: "Market Place 分店列表（marketplacehk.com）",
+  loc_best_mart: "優品360 分店列表（bestmart360.com）",
+  loc_759: "759阿信屋分店列表（759store.com）",
+  loc_aeon: "AEON 分店列表（aeonstores.com.hk）",
+  loc_yata: "一田分店列表（yata.hk）",
+  loc_ds: "大生生活超市分店列表（dsgroceries.com）",
+  loc_kai_bo: "佳寶食品超級市場分店列表（kaibo.com.hk）",
 };
 export const sourceLabel = (key: string, en: string) => (zh() ? SOURCE_ZH[key] ?? en : en);
 
