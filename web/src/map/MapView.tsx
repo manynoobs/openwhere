@@ -12,7 +12,7 @@ import { placeLayerIds, setPlaceCategory, themePlaces } from "./places";
 import type { Highlight, MapHandle, MapInsets, MapView as View, OverlayStyle, PointPick } from "./handle";
 import type { PlaceCollection, PlaceProps } from "../places";
 import { YEARS, type Filters, type HeatTile, type UnitProps } from "../types";
-import { useT } from "../i18n";
+import { useLang, useT } from "../i18n";
 
 maplibregl.addProtocol("pmtiles", new Protocol().tile);
 
@@ -48,11 +48,14 @@ const INK = (dark: boolean) => (dark ? "#f2f2f5" : "#1d1d1f");
 
 export function MapView(p: Props) {
   const t = useT();
+  const lang = useLang();
   const el = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MLMap | null>(null);
   const ready = useRef(false);
   const latest = useRef(p);
   latest.current = p;
+  const latestLang = useRef(lang);
+  latestLang.current = lang;
   const themed = useRef(p.dark);
   // the attribution's licence line follows the interface language
   useEffect(() => {
@@ -403,7 +406,7 @@ export function MapView(p: Props) {
       setHeatMode(map, s.heat, s.year);
       showUnitLayers(map, s.showUnits);
       const before = map.getLayer("unit-dot") ? "unit-dot" : undefined;
-      for (const c of s.places) setPlaceCategory(map, c.key, c.data, c.on, dark, before);
+      for (const c of s.places) setPlaceCategory(map, c.key, c.data, c.on, dark, before, latestLang.current);
       showHeat(map, s.heat);
       if (selected !== s.selectedId) {
         setState(selected, "selected", false);
@@ -437,7 +440,7 @@ export function MapView(p: Props) {
     };
     run();
     return () => window.clearTimeout(timer);
-  }, [p.year, p.heat, p.filters, p.selectedId, p.focusIds, p.places, p.showUnits, p.dark]);
+  }, [p.year, p.heat, p.filters, p.selectedId, p.focusIds, p.places, p.showUnits, p.dark, lang]);
 
   // one ring pulse on units whose count rose in the year just shown
   useEffect(() => {

@@ -1,5 +1,6 @@
 import type maplibregl from "maplibre-gl";
 import type { Map as MLMap } from "maplibre-gl";
+import type { Lang } from "../i18n";
 import { kindPath, kindsWithGlyphs, placeHue, placePath, type PlaceCollection } from "../places";
 
 // Places from the Explore chips: one source per category. Small quiet dots in the category's hue
@@ -45,6 +46,25 @@ function drawTile(key: string, pr: number, dark: boolean, path = placePath(key))
 
 const imageName = (key: string) => `plc-${key}`;
 
+const nonempty = (key: string, fallback: maplibregl.ExpressionSpecification | string): maplibregl.ExpressionSpecification => [
+  "case",
+  ["all", ["has", key], ["!=", ["get", key], ""]],
+  ["get", key],
+  fallback,
+];
+
+function placeName(lang: Lang): maplibregl.ExpressionSpecification {
+  const fields = lang === "zh" ? ["tc", "en", "b"] : ["b", "en"];
+  return fields.slice().reverse().reduce<maplibregl.ExpressionSpecification | string>(
+    (fallback, field) => nonempty(field, fallback),
+    "",
+  ) as maplibregl.ExpressionSpecification;
+}
+
+const placeText = (lang: Lang): maplibregl.ExpressionSpecification => [
+  "step", ["zoom"], "", 16.6, placeName(lang),
+];
+
 function registerImage(map: MLMap, key: string, dark: boolean) {
   const pr = Math.max(2, Math.ceil(window.devicePixelRatio || 1));
   const put = (name: string, img: ImageData) => {
@@ -62,7 +82,7 @@ const iconFor = (key: string): maplibregl.ExpressionSpecification | string =>
     : imageName(key);
 
 /** add (once) or show/hide one category's layers; `beforeId` keeps them under the shop pins */
-export function setPlaceCategory(map: MLMap, key: string, data: PlaceCollection | null, on: boolean, dark: boolean, beforeId?: string) {
+export function setPlaceCategory(map: MLMap, key: string, data: PlaceCollection | null, on: boolean, dark: boolean, beforeId: string | undefined, lang: Lang) {
   const src = `${PLACE_PREFIX}${key}`;
   const [dot, icon] = placeLayerIds(key);
   if (!map.getSource(src)) {
@@ -100,9 +120,7 @@ export function setPlaceCategory(map: MLMap, key: string, data: PlaceCollection 
           "icon-size": ["interpolate", ["linear"], ["zoom"], ICON_FROM, 0.8, 18, 1],
           "icon-allow-overlap": true,
           "icon-ignore-placement": true,
-          // map label glyphs are Latin only (offline glyph files), so names show in English where the source
-          // gives one, in both interface languages; the place card and hover give the Chinese name
-          "text-field": ["step", ["zoom"], "", 16.6, ["coalesce", ["get", "b"], ["get", "en"], ""]],
+          "text-field": placeText(lang),
           "text-font": ["Noto Sans Medium"], // i18n-ok glyph set name
           "text-size": 10.5,
           "text-offset": [0, 1.1],
@@ -121,6 +139,7 @@ export function setPlaceCategory(map: MLMap, key: string, data: PlaceCollection 
       beforeId,
     );
   }
+  if (map.getLayer(icon)) map.setLayoutProperty(icon, "text-field", placeText(lang));
   for (const id of [dot, icon]) if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", on ? "visible" : "none");
 }
 
