@@ -1,8 +1,19 @@
 # Chains product: where the work stands
 
-Updated 2026-12-01. Worktree `/Users/macbook/Desktop/openwhere/app-chains`, branch `chains-product` (from `origin/main` + `origin/hk-catering-scraper`). Nothing pushed. Specs: `docs/chains-spec.md`, `docs/chains-tools.md`.
+Updated 2026-12-01. Local branch `codex-night` starts at `979f627c` on `chains-leftovers`. The work is in `app-chains`. Specs are in `docs/chains-spec.md` and `docs/chains-tools.md`.
 
-## Built and committed
+## Current map and tools
+
+- The 13 Explore layers hold 34,463 places. Offline permit placement puts 8,137 of 9,167 records on the map. The methods account for 118 exact addresses, 3,579 address matches, 1,691 building matches (including 57 named places) and 2,749 cached Address Lookup Service matches. The remaining 1,030 have no position. The permit step adds 2,404 food-shop markers and omits 622 vending-only premises.
+- A chain's written premises can override a store-list pin more than 300 m away. Repeated rows for the same premises count once. Separate shop numbers, floors and buildings remain distinct. Park Circle shop 103, One Sky Mall G19, PolyU VA206 and Ping Shek G3 each appear once at their supported address. Wellcome's 283 store-list rows represent 282 premises. Two complete offline rebuilds in the documented order produced identical files.
+- Brands contains 1,772 restaurant brands and 69 current retail brands with 4,070 mapped branches. The retail index comes from the published convenience, supermarket, pharmacy and household layers. It gives sources and dates, districts and station areas. Brands can compare either type of network, and Site check and Shortlist can use either for My brand, including the CSV. Retail names and figures have no historical series.
+- At zoom 16.6 and above, place names follow the interface language live. Chinese uses the recorded Chinese name, then its English name or brand, with ideographs rendered on the device.
+- The map shell, five tools, Teams sheet and print pages load separately. The final Vite build reports 1,320.72 kB of initial JavaScript (384.03 kB gzip) and 98.98 kB of initial CSS (16.55 kB gzip). The initial script before tool splitting was 1,419.43 kB (414.16 kB gzip).
+- A station area or district can print its current figures beside Hong Kong's on one A4 page with a local map. It uses the existing Areas comparison entitlement. The Causeway Bay station area (English) and Central/Western district (Chinese) PDFs each contain one portrait A4 page.
+- When the Free shortlist is full it keeps existing entries, including ones saved on Teams. The limit controls adding a site. The 360 px layout keeps both mode labels and the Shortlist comparison actions in view. Escape returns keyboard focus from search, controls and sheets. Both comparison sheets keep Tab within the open dialog. Reduced motion was checked with live map and panel movement.
+- The production build and 149 pipeline tests passed. The nine screenshot groups were checked in Chinese and English, light and dark, at 1440×900 and 390×844 (296 screenshots). The 360×740 pass added 72 screenshots across the nine groups and follow-up checks on Home, controls and Shortlist. The browser runs recorded no page errors or outside requests.
+
+## Earlier builds
 - Data: `pipeline/derive.py` (1,772 brands, 96 station areas, 19 districts, 24-month feed) and `pipeline/places.py` (12 place categories, about 34,000 places), both with tests.
 - FEHD permits on the map (2026-11-30): `hk-catering-scraper/fehd.py permits` places 8,151 of 9,167 permits (118 by exact address as before, 3,536 by matching building and shop, 1,660 by building only, 2,837 by the government Address Lookup Service, kept only when the street, village or building agrees, score 60+, 70+ for a name alone, and in the permit's district); 1,016 stay unplaced. `places.py` adds 2,395 food shop markers from them (herbal tea 318, drinks and juice 175, cut fruit 195, sushi/sashimi/oyster/seafood 271, frozen confection 975, milk and other 461) and 131 supermarket/snack markers; 4,210 permits are add-ons to a premises already on the map (food licence, restaurant shopfront, food shop, convenience store, supermarket or pharmacy) and add none. 618 premises holding only vending-machine permits are not shown. (Counts as of that run; after the 30 Nov shopfronts and the 1 Dec permit pass below, permits give 2,420 food shop markers (herbal tea 321, drinks and juice 179, cut fruit 193, seafood 270, frozen confection 987, milk and other 470) and 624 vending-only premises are not shown.)
 - Store locators (2026-11-30): `hk-places-scraper/locators.py` collects ten chains' own store lists and `places.py` makes them decide those chains' branches (stale places dropped, positions from the best source). 7-Eleven 1,179 → 1,092 (148 places no longer listed dropped), Circle K 421 → 389, Wellcome 298 → 283, Best Mart 360 65 → 181, 759 Store 65 → 151 (165 listed, 14 not placed; 131 before the store-list name rule below), DS Groceries 40 → 82, Kai Bo 111 → 105 (107 listed), Market Place 45 → 42, AEON 18 → 12, YATA 22 → 19; Japan Home Centre, Daiso, Living PLAZA and Mono Mono moved to a new Household and variety stores layer (351). Tests in `pipeline/tests/test_places.py` (`Locators`).
@@ -15,27 +26,27 @@ Updated 2026-12-01. Worktree `/Users/macbook/Desktop/openwhere/app-chains`, bran
 - Tools: Site check (my brand, chains nearby, shops and services, rent nearby, print), Brands, Areas, New and gone (CSV), Shortlist (compare 2–5 sites, print, CSV).
 - One shared tool vocabulary (`web/src/tools/common.tsx`, `tools.css`); README, PRODUCT.md, DESIGN.md updated.
 - Plans: Free and Teams (`web/public/plans.json`, `web/src/plan.ts`), 13 Teams features, unlocked by an access code.
-- Languages: Traditional Chinese (Hong Kong) and English (`web/src/i18n/`, 716 keys, glossary in `DESIGN.md`); the build fails on hard-coded interface text.
-- Checked: `npm --prefix web run build` passes; 135 data tests pass in `.venv` (`pip install -r pipeline/requirements.txt`); with the system Python, `test_histories.py` cannot import `duckdb` and `test_extend.py` is skipped. Every tool was opened headless in Chromium in Chinese and English at 1440×900 and 390×844, light and dark, Free and Teams (296 screenshots, no page errors, no outside requests), and all 296 were read by reviewers; the defects found were fixed. The place card was opened on desktop in both languages and on a phone in English.
+- Languages at this stage: Traditional Chinese (Hong Kong) and English (`web/src/i18n/`, 716 keys at the time, glossary in `DESIGN.md`); the build fails on hard-coded interface text.
+- Earlier checks: `npm --prefix web run build` passed; 135 data tests passed in `.venv` (`pip install -r pipeline/requirements.txt`); with the system Python, `test_histories.py` cannot import `duckdb` and `test_extend.py` is skipped. Every tool was opened headless in Chromium in Chinese and English at 1440×900 and 390×844, light and dark, Free and Teams (296 screenshots, no page errors, no outside requests), and all 296 were read by reviewers; the defects found were fixed. The place card was opened on desktop in both languages and on a phone in English.
 
 ## Not in git (ignored data)
 - Scraper outputs collected 2026-11-30 in `hk-*-scraper/out/` (about 116 MB). `osm.py` and `igeocom.py` need `~/.local/bin/python3.12`.
 
 ## Known limits
-- PARKnSHOP (and Fusion, Taste, International), Watsons and Mannings block scripted requests to their store locators, so they still come from the registers (PARKnSHOP 173, Fusion 80, Watsons 162, Mannings 313 on the map); Japan Home Centre, Sasa, Okashi Land, U Select, Bonjour, Colourmix and HKTVmall shops have no reachable list.
-- 759 Store shows 151 of 165 listed branches and Kai Bo 105 of 107: for the other 14 and 2 the Address Lookup Service's answer names another building or street, scores under 60, or agrees on nothing written. Wellcome's own list (283) is below the "over 320" reported in the press in April 2026; not explained.
+- PARKnSHOP (and Fusion, Taste, International), Watsons and Mannings block scripted requests to their store locators, so they still come from the registers (PARKnSHOP 161, Fusion 74, Watsons 162 and Mannings 311 on the current map); Japan Home Centre, Sasa, Okashi Land, U Select, Bonjour, Colourmix and HKTVmall shops have no reachable list.
+- 759 Store shows 151 of 165 listed branches and Kai Bo 105 of 107: for the other 14 and 2 the Address Lookup Service's answer names another building or street, scores under 60, or agrees on nothing written. Wellcome's list has 283 rows and 282 mapped premises. Both figures are below the "over 320" reported in the press in April 2026; not explained.
 - Hair, beauty and private gyms come from OpenStreetMap only.
-- 7-Eleven's own list puts a few branches far from their building (Park Circle, Kam Tin, 3.4 km; One Sky Mall 1.8 km), and `places.py` keeps two 7-Eleven markers for PolyU room VA206 and for Ping Shek carpark shop G3, one of each far off; not fixed.
+- Of the 4,070 retail branches, 702 lack enough nearby agreement on their FEHD district and 750 have no eligible station exit within 800 m. Unknown districts remain visible as No data. Register-only totals describe the published records and may miss branches.
+- A written address or a named building can support a position without resolving an individual unit. The permit spot-check of 15 found five cases where the available records disagreed or did not identify the shop.
 - 41% of signs no longer listed have no cuisine; about 300 brands lack an English or a Chinese name; a few small brand groups mix unrelated shops.
 - Area rent counts overlapping lease sets separately; the fix belongs in `pipeline/rents.py`.
 - Printing the map picture is tested in Chromium only.
 - On a phone, a brand's network is only partly framed when it opens.
 - There is no sign-in or payment. The Teams access code is checked in the browser: a courtesy gate, not protection, since every data file is public.
-- The Chinese wording has not been read by a native Hong Kong reader. Labels drawn on the map stay English (the offline glyph files are Latin-only).
+- The Chinese wording has not been read by a native Hong Kong reader.
 
-## Next
-1. Push `chains-product` and open a pull request against `main` (needs the user's go-ahead; `main` has diverged locally in `app/`).
-2. Merge the uncommitted work sitting in `app/` (footfall model, for-rent listings, budget sheet).
-3. Accounts and payment behind the plans; store locators for the under-counted chains; Chinese map labels.
+## Owner decisions
+
+The owner decides whether to push `codex-night` or merge PR #2, and how to reconcile the separate `app/` checkout. Real accounts, payments and pricing, independent Hong Kong Chinese copy review, access to the three blocked store lists, and the 63 previously pending address lookups remain open. No lookup was sent during this work.
 
 Dev server: launch config `chains` in `/Users/macbook/Desktop/openwhere/.claude/launch.json` (port 5183).
