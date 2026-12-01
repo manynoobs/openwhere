@@ -146,7 +146,7 @@ export const zh: Record<Key, string> = {
   "about.lists": "食肆牌照名單：{from}至{to}",
   "about.rentSources": "；{since}起的舖位租約及{collected}收集的叫價租金來自中原工商舖；分區租金（{period}）來自差餉物業估價署",
   "about.openrice": "；人均消費及菜式來自 OpenRice。",
-  "about.osm": "© OpenStreetMap 貢獻者，以開放資料庫授權條款（ODbL）提供。底圖由 Protomaps 製作。",
+  "about.osm": "部分零售連鎖的分店取自該連鎖的官方分店列表，各地點的卡片均註明來源。© OpenStreetMap 貢獻者，以開放資料庫授權條款（ODbL）提供。底圖由 Protomaps 製作。",
 
   "home.statement": "2016 年至今香港每間持牌食肆，以及周邊的食物店、商店和服務設施。標記上的數字，是該舖位更換招牌的次數。",
   "home.try": "試試這些",

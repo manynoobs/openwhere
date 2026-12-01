@@ -147,7 +147,7 @@ export const en = {
   "about.lists": "Restaurant licence lists {from} to {to}",
   "about.rentSources": "; shop leases since {since} and asking rents collected {collected} from Centaline Commercial; area rents ({period}) from the Rating and Valuation Department",
   "about.openrice": "; price per person and cuisine from OpenRice.",
-  "about.osm": "© OpenStreetMap contributors, available under the Open Database Licence. Basemap by Protomaps.",
+  "about.osm": "Branches of some retail chains come from the chains’ own store lists; each place’s card names its source. © OpenStreetMap contributors, available under the Open Database Licence. Basemap by Protomaps.",
 
   "home.statement": "Every licensed restaurant in Hong Kong since 2016, and the food shops, stores and services around them. The number on a pin counts how often that shop’s sign changed.",
   "home.try": "Try",
