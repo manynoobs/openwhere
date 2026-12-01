@@ -185,11 +185,14 @@ def relation(a, b):
     return "building"
 
 
+def text_key(text):
+    return re.sub(r"[\s,.，。、]", "", (text or "").upper())
+
+
 def same_text(a, b):
     """Same written address once spaces and punctuation are ignored."""
-    def k(x):
-        return re.sub(r"[\s,.，。、]", "", (x or "").upper())
-    return bool(k(a)) and k(a) == k(b)
+    key = text_key(a)
+    return bool(key) and key == text_key(b)
 
 
 def query_text(en):

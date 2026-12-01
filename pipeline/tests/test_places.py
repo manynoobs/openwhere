@@ -167,6 +167,84 @@ class Locators(unittest.TestCase):
         placed, unplaced = P.locator_rows(list(rows), src)
         return placed, unplaced
 
+    def test_same_premises_register_overrides_remote_locator(self):
+        address = "Shop 103, G/F, Example Plaza, 18 Example Road"
+        listed, _ = self.loc(loc_row("7-Eleven", addr_en=address), src="loc_7eleven")
+        gov = item("igeocom", b="7-Eleven", lat=north(22.3, 3400), a=address)
+        kept, _, _ = P.finish(listed + [gov], ("igeocom",), {"7-Eleven"})
+        self.assertEqual(len(kept), 1)
+        self.assertEqual(kept[0]["lat"], gov["lat"])
+
+    def test_remote_locator_defers_to_same_address_licence(self):
+        address = "Shop 103, G/F, Example Plaza, 18 Example Road"
+        for distance in (100, 3400):
+            with self.subTest(distance=distance):
+                listed, _ = self.loc(loc_row("7-Eleven", addr_en=address), src="loc_7eleven")
+                licence = item("fehd", b="7-Eleven", lat=north(22.3, distance), a=address)
+                kept, _, _ = P.finish(listed + [licence], (), {"7-Eleven"})
+                self.assertEqual(len(kept), 1)
+                self.assertEqual(kept[0]["lat"], licence["lat"] if distance > 300 else listed[0]["lat"])
+
+    def test_same_address_beats_nearby_unrelated_locator(self):
+        address = "Room VA206, 2/F, Example University Building"
+        listed, _ = self.loc(loc_row("7-Eleven", addr_en=address),
+                            loc_row("7-Eleven", addr_en="Kiosk 9, Other Station", lat=str(north(22.3, 4000))),
+                            src="loc_7eleven")
+        gov = item("igeocom", b="7-Eleven", a=address)
+        wrong = item("drugoffice", b="7-Eleven", a=address, lat=north(22.3, 4000))
+        kept, _, _ = P.finish(listed + [gov, wrong], ("igeocom",), {"7-Eleven"})
+        self.assertEqual(len(kept), 2)
+        branch = next(p for p in kept if p["a"] == address)
+        kiosk = next(p for p in kept if p["a"] != address)
+        self.assertEqual(branch["_srcs"], {"loc_7eleven", "igeocom", "drugoffice"})
+        self.assertEqual(kiosk["_srcs"], {"loc_7eleven"})
+        self.assertEqual(branch["lat"], gov["lat"])
+        self.assertEqual(kiosk["_addrs"], [(kiosk["a"], kiosk["lat"], kiosk["lon"])])
+
+    def test_repeated_listed_premises_is_one_branch(self):
+        listed, _ = self.loc(loc_row("7-Eleven", addr_en="Shop 3, G/F, Example Plaza"),
+                            loc_row("7-Eleven", addr_en="Shop No. 3, Ground Floor, Example Plaza",
+                                    lat=str(north(22.3, 4000))), src="loc_7eleven")
+        kept, _, _ = P.finish(listed, (), {"7-Eleven"})
+        self.assertEqual(len(kept), 1)
+
+    def test_shared_mall_or_generic_building_name_does_not_merge_distinct_sites(self):
+        pairs = [
+            ("Shop 3, Example Plaza, Phase 1, 10 Example Road", "Shop 3, Example Plaza, Phase 2, 20 Example Road"),
+            ("Shop 1, Carpark Building, East Court", "Shop 1, Carpark Building, West Court"),
+        ]
+        for a, b in pairs:
+            with self.subTest(a=a, b=b):
+                listed, _ = self.loc(loc_row("Wellcome", addr_en=a), loc_row("Wellcome", addr_en=b))
+                kept, _, _ = P.finish(listed, (), {"Wellcome"})
+                self.assertEqual(len(kept), 2)
+
+    def test_exact_unparsed_premises_prefers_address_position_for_large_disagreement(self):
+        address = "Kiosk XYZ-11 at the Campus"
+        own = loc_row("Wellcome", addr_en=address)
+        resolved = loc_row("Wellcome", addr_en=address, how="als", lat=str(north(22.3, 1600)))
+        for rows in ((own, resolved), (resolved, own)):
+            with self.subTest(rows=rows):
+                listed, _ = self.loc(*rows)
+                kept, _, _ = P.finish(listed, (), {"Wellcome"})
+                self.assertEqual(len(kept), 1)
+                self.assertAlmostEqual(kept[0]["lat"], float(resolved["lat"]))
+
+    def test_nearby_distinct_shops_and_floors_stay_separate(self):
+        for other in ("Shop 1116, 1/F, Example Mall, 8 Example Road",
+                      "Shop G19, 1/F, Example Mall, 8 Example Road",
+                      "Shop G19, G/F, Other Mall, 10 Other Road"):
+            with self.subTest(other=other):
+                listed, _ = self.loc(loc_row("7-Eleven", addr_en="Shop G19, G/F, Example Mall, 8 Example Road"),
+                                    loc_row("7-Eleven", addr_en=other, lat=str(north(22.3, 20))), src="loc_7eleven")
+                gov = item("igeocom", b="7-Eleven", a=other, lat=north(22.3, 1))
+                kept, _, _ = P.finish(listed + [gov], (), {"7-Eleven"})
+                self.assertEqual(len(kept), 2)
+                matching = next(p for p in kept if p["a"] == other)
+                self.assertIn("igeocom", matching["_srcs"])
+                # Both matching passes must refuse a near row naming a different unit.
+                self.assertEqual(len(P.merge_loose(P.dedupe([listed[0], gov]))), 2)
+
     def test_rows_take_brand_category_and_names(self):
         placed, unplaced = self.loc(loc_row("Wellcome", "Belcher's Street", "卑路乍街", "G/F, 46A Belcher's Street"),
                                     loc_row("Daiso", "DAISO Japan Tai Po Shop", "", "Shop 1, Tai Po", lat=""),
@@ -405,6 +483,17 @@ class PermitNamedPlaces(unittest.TestCase):
 
     def permit(self, address, district="Yau Tsim"):
         return {"district": district}, H.parse(address)
+
+    def test_hostel_lobby_needs_matching_name_and_street_number(self):
+        named = self.fehd.named_places({"lodging": [{"en": "Harbour Hostel", "a": "8 Sample Road",
+                                                     "lat": 22.2984, "lon": 114.1681}]})
+        for name, street, matches in (("Harbour Hostel", "8", True), ("Harbour Hostel", "18", False),
+                                      ("Hill Hostel", "8", False)):
+            address = f"G/F, {name} Lobby, {street} Sample Road"
+            r, parsed = self.permit(address)
+            r["address_en"] = address
+            got = self.fehd.match_named_place(r, parsed, named, self.counts())
+            self.assertEqual(bool(got), matches)
 
     def test_named_centre_gives_its_position(self):
         import tempfile

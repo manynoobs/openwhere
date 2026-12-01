@@ -483,6 +483,13 @@ def named_places(cats):
             if len(k) < 10 or k in GENERIC_PLACE_KEYS:
                 continue
             out.setdefault(k, []).append((p["lat"], p["lon"], p.get("en") or "", layer))
+    # A hotel lobby can share a street address with a mall next door. Match
+    # accommodation only under its full name *and* its numbered street.
+    for p in cats.get("lodging", ()):
+        name = hkaddress._norm(p["en"])
+        for street in hkaddress.parse(p["a"])["keys"]:
+            if street.startswith("s:") and name:
+                out.setdefault(("lodging", name, street), []).append((p["lat"], p["lon"], p["en"], "lodging"))
     return out
 
 
@@ -507,8 +514,15 @@ class DistrictCounts:
 
 def match_named_place(r, parsed, named, counts, spread=150, min_licences=3):
     """(lat, lon, "building_match", place) for a permit whose written building is a shopping
-    centre or market of the map's own layers, else None."""
-    keys = [k for k in parsed["keys"] if k in named]
+    centre, market or named hotel at the same numbered street address, else None."""
+    keys = sorted(k for k in parsed["keys"] if k in named)
+    for _, segment, _ in hkaddress.segments(r.get("address_en", "")):
+        name = segment.removesuffix(" LOBBY")
+        if re.search(r" .*(?:HOTEL|HOSTEL|GUEST ?HOUSE)$", name):
+            for street in sorted(k for k in parsed["keys"] if k.startswith("s:")):
+                key = ("lodging", name, street)
+                if key in named:
+                    keys.append(key)
     if not keys:
         return None
     cands = [c for k in keys for c in named[k]]
