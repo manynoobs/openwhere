@@ -538,7 +538,7 @@ export const en = {
   "shortlist.selected": "{n} selected to compare.",
   "shortlist.compare": "Compare",
   "shortlist.moreTitle": "More than {n} sites",
-  "shortlist.moreSays": "The free shortlist keeps {n} sites. Teams keeps every candidate site you are weighing.",
+  "shortlist.moreSays": "Your saved sites stay on this device. With {n} or more on the list, use Teams to add another.",
   "shortlist.selectTitle": "Select to compare",
   "shortlist.maxTitle": "Up to five sites can be compared",
   "shortlist.compareAria": "Compare {label}",

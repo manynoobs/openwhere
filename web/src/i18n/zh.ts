@@ -537,7 +537,7 @@ export const zh: Record<Key, string> = {
   "shortlist.selected": "已選擇 {n} 個地點來比較。",
   "shortlist.compare": "比較",
   "shortlist.moreTitle": "超過 {n} 個地點",
-  "shortlist.moreSays": "免費版候選名單可儲存 {n} 個地點。團隊版可儲存所有正在考慮的候選地點。",
+  "shortlist.moreSays": "已儲存的地點會保留在此裝置。名單有 {n} 個或以上地點時，可用團隊版再加地點。",
   "shortlist.selectTitle": "選擇以比較",
   "shortlist.maxTitle": "最多可比較五個地點",
   "shortlist.compareAria": "比較{label}",
