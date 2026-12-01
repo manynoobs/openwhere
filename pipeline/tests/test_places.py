@@ -318,6 +318,65 @@ class AddressLookupCheck(unittest.TestCase):
         self.assertIsNone(self.fehd.als_check({"SuggestedAddress": []}, H.parse("1 X ROAD"), ""))
 
 
+class LocatorNameRule(unittest.TestCase):
+    """Store lists only: a building or estate name alone is kept from a score of 60, in the branch's
+    district and within 300 m of a mapped feature carrying that name where one exists; FEHD permits
+    keep needing 70 for a name alone."""
+
+    @classmethod
+    def setUpClass(cls):
+        sys.path.insert(0, SCRAPER)
+        sys.path.insert(0, os.path.join(os.path.dirname(SCRAPER), "hk-places-scraper"))
+        import fehd  # noqa: E402
+        import locators  # noqa: E402
+        cls.fehd, cls.loc = fehd, locators
+
+    def check(self, score, building="WAN TSUI SHOPPING CENTRE", chi_building="環翠商場", lat="22.26288", lon="114.23825"):
+        body = AddressLookupCheck.answer("WAH HA STREET", "1", building=building, score=score, lat=lat, lon=lon)
+        body["SuggestedAddress"][0]["Address"]["PremisesAddress"]["ChiPremisesAddress"]["BuildingName"] = chi_building
+        parsed = H.parse("Shop No. 111, 1/F., Wan Tsui Shopping Centre, Chai Wan", "柴灣環翠商場1樓111號舖")
+        return self.fehd.als_check(body, parsed, "柴灣環翠商場1樓111號舖", "Shop No. 111, 1/F., Wan Tsui Shopping Centre")
+
+    def feats(self, lat=22.2627, lon=114.2387, name="Wan Tsui Shopping Centre", tc="環翠商場"):
+        return [({self.loc.name_key(name, H._norm), self.loc.name_key(tc, H._norm)}, lat, lon)]
+
+    def test_names_that_agreed_are_reported(self):
+        res = self.check(63.29)
+        self.assertEqual(set(res["agree"]), {"name", "name_tc"})
+        self.assertEqual(res["names"], ["WANTSUISHOPPINGCENTRE", "環翠商場"])
+
+    def test_permits_still_need_70_for_a_name_alone(self):
+        self.assertFalse(self.fehd.als_accept(self.check(63.29)))
+        self.assertTrue(self.fehd.als_accept(self.check(70.0)))
+
+    def test_store_list_name_from_60_near_the_named_centre(self):
+        near = lambda lat, lon: True  # noqa: E731
+        self.assertTrue(self.loc.name_accept(self.check(63.29), near, self.feats()))
+        self.assertTrue(self.loc.name_accept(self.check(60.0), near, self.feats()))
+        self.assertFalse(self.loc.name_accept(self.check(59.9), near, self.feats()))
+
+    def test_store_list_name_needs_the_district(self):
+        self.assertFalse(self.loc.name_accept(self.check(63.29), lambda lat, lon: False, self.feats()))
+
+    def test_store_list_name_needs_the_named_centre_within_300_m(self):
+        near = lambda lat, lon: True  # noqa: E731
+        far = self.feats(lat=22.2627 + 0.004)  # about 450 m north
+        self.assertFalse(self.loc.name_accept(self.check(63.29), near, far))
+        # a feature of another name far away does not count against it; no named feature at all is enough
+        self.assertTrue(self.loc.name_accept(self.check(63.29), near, self.feats(lat=22.4, name="Fu Shin Shopping Centre",
+                                                                                   tc="富善商場")))
+
+    def test_store_list_rule_needs_name_only_agreement_and_features(self):
+        near = lambda lat, lon: True  # noqa: E731
+        res = self.check(63.29, building="SOMEWHERE ELSE", chi_building="別處")
+        self.assertFalse(self.loc.name_accept(res, near, self.feats()))  # nothing agreed
+        self.assertFalse(self.loc.name_accept(self.check(63.29), near, None))  # feature files missing: not used
+
+    def test_generic_names_do_not_count(self):
+        res = {"lat": 22.3, "lon": 114.2, "score": 65.0, "agree": ["name_tc"], "names": ["購物中心"]}
+        self.assertFalse(self.loc.name_accept(res, lambda lat, lon: True, []))
+
+
 class Permits(unittest.TestCase):
     def test_permit_kinds(self):
         self.assertEqual(P.food_kind({"IT", "IG"}), "herbal_tea")

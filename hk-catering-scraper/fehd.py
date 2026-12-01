@@ -375,10 +375,11 @@ class Districts:
         return any((gy + dy, gx + dx) in cells for dy in range(-reach, reach + 1) for dx in range(-reach, reach + 1))
 
 
-def reference_points(rows):
+def reference_points(rows, skip_src=()):
     """Placed things whose written address a permit can be matched to: FEHD licences with a
     published position, restaurant shopfronts (units.geojson) and the convenience stores,
-    supermarkets and pharmacies of the map's place layers (government registers, not FEHD)."""
+    supermarkets and pharmacies of the map's place layers (government registers, not FEHD).
+    Place-layer points whose source starts with one of `skip_src` are left out."""
     refs = []
     for r in rows:
         if r["placed_by"] == "licence":
@@ -397,7 +398,7 @@ def reference_points(rows):
             continue
         for f in json.loads(path.read_text())["features"]:
             p = f["properties"]
-            if p.get("src") == "fehd" or not p.get("a"):
+            if p.get("src") == "fehd" or not p.get("a") or skip_src and (p.get("src") or "").startswith(tuple(skip_src)):
                 continue
             lon, lat = f["geometry"]["coordinates"][:2]
             refs.append({"lat": lat, "lon": lon, "en": p["a"], "tc": "", "from": cat,
@@ -507,16 +508,19 @@ def als_check(body, parsed, tc, en=""):
             if len(name) >= 2 and n and re.search(pat.format(n=n, name=re.escape(hkaddress._norm(name) if st is es else name)), text):
                 agree.append("number_by_name")
                 break
+    names = []  # the building or estate names that agreed, as written (English as a key)
     for nm in (eng.get("BuildingName"), (eng.get("EngEstate") or {}).get("EstateName")):
         k = re.sub(r"[^A-Z0-9]", "", hkaddress._norm(nm or ""))
         if len(k) >= 8 and ("n:" + k) in parsed["keys"]:
             agree.append("name")
+            names.append(k)
     for nm in (chi.get("BuildingName"), (chi.get("ChiEstate") or {}).get("EstateName")):
         if nm and len(nm) >= 3 and nm in tcs:
             agree.append("name_tc")
+            names.append(nm)
     returned = " ".join(x for x in (eng.get("BuildingName", ""), (eng.get("EngEstate") or {}).get("EstateName", ""),
                                     es.get("BuildingNoFrom", ""), es.get("StreetName", "")) if x)
-    return {"lat": lat, "lon": lon, "score": score, "returned": returned, "agree": agree}
+    return {"lat": lat, "lon": lon, "score": score, "returned": returned, "agree": agree, "names": names}
 
 
 def als_accept(res):

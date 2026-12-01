@@ -4,6 +4,7 @@
     python locators.py seven_eleven aeon     # only these
     python locators.py --list                # the chains and where their lists come from
     python locators.py --no-lookup           # place addresses from cached lookups only
+    python locators.py --replace             # place the unplaced rows of the lists in out/ again, no requests
 
 Government registers list a chain's shop only when the shop holds a licence of the right
 kind, so chains that need none (snack shops, household stores) are missing from them and
@@ -34,7 +35,12 @@ already placed (`address_match` when the building and the shop number agree,
 Service (`als`), keeping an answer only when the street and number, village or building it
 returns is the one written, its score is 60 or more (70 for a building name alone) and the
 point lies in the branch's district. Lookups share fehd.py's cache (data/als_cache.json
-there). A branch that cannot be placed this way keeps blank lat/lon and placed_by.
+there). For these store lists only (never for FEHD permits), a building or estate name alone
+is also kept from a score of 60 (`als_name`), because the chain's own list already says the
+shop is in that named centre: the point must lie in the branch's district, and where a mapped
+feature carries the agreed name (iGeoCom, the Housing Authority's shopping centres or
+OpenStreetMap, from out/), the point must lie within 300 m of one of them. A branch that
+cannot be placed this way keeps blank lat/lon and placed_by.
 
 Every answer is kept in data/locators/<date>/, so a stopped run resumes on the same day
 without asking again. One request at a time, 1.5 seconds apart.
@@ -47,6 +53,7 @@ import gzip
 import html
 import http.cookiejar
 import json
+import math
 import re
 import sys
 import time
@@ -511,8 +518,67 @@ CHAINS = {
 
 # --------------------------------------------------------------------------- placing addresses
 
+NAME_SCORE = 60  # a building or estate name alone, for store lists only (fehd.ALS_MIN_SCORE_NAME is 70)
+NAME_RADIUS = 300  # metres from a mapped feature carrying the agreed name
+GENERIC_NAMES = {"SHOPPINGCENTRE", "SHOPPINGCENTER", "COMMERCIALCENTRE", "SHOPPINGARCADE", "SHOPPINGMALL",
+                 "購物中心", "商場", "商塲", "商業中心", "停車場"}
+
+
+def metres(lat1, lon1, lat2, lon2):
+    dy = (lat1 - lat2) * 111320
+    dx = (lon1 - lon2) * 111320 * math.cos(math.radians((lat1 + lat2) / 2))
+    return math.hypot(dx, dy)
+
+
+def name_key(s, norm):
+    """English names as fehd.als_check keys them (letters and digits of hkaddress._norm), Chinese as written."""
+    s = s or ""
+    if re.search(r"[\u4e00-\u9fff]", s):
+        return re.sub(r"\s+", "", s)
+    return re.sub(r"[^A-Z0-9]", "", norm(s))
+
+
+def read_features(norm, out=OUT):
+    """Named mapped features (name keys, lat, lon) from the other collectors' files in out/, or
+    None when none of them is there (then the name-only rule is not used at all)."""
+    feats, seen = [], False
+    for fname, cols, lat, lon in (("igeocom_places.csv", ("name_en", "name_zh"), "lat", "lon"),
+                                  ("csdi_ha_shopping_centres.csv", ("estate_name_en", "estate_name_tc"), "lat", "lon"),
+                                  ("osm_places.csv", ("name", "name_en", "name_zh"), "lat", "lon")):
+        path = out / fname
+        if not path.exists():
+            continue
+        seen = True
+        with open(path, encoding="utf-8-sig", newline="") as f:
+            for r in csv.DictReader(f):
+                try:
+                    la, lo = float(r[lat]), float(r[lon])
+                except (TypeError, ValueError):
+                    continue
+                keys = {name_key(r.get(c), norm) for c in cols} - {""}
+                if keys:
+                    feats.append((keys, la, lo))
+    return feats if seen else None
+
+
+def name_accept(res, near, features):
+    """The store-list rule for an answer that agrees on a building or estate name alone with a
+    score of NAME_SCORE..69: in the branch's district (`near`), and within NAME_RADIUS of a mapped
+    feature whose name contains an agreed name wherever such a feature exists."""
+    if features is None or not res or not res["agree"] or not set(res["agree"]) <= {"name", "name_tc"}:
+        return False
+    if not NAME_SCORE <= res["score"] or not near(res["lat"], res["lon"]):
+        return False
+    names = [n for n in res.get("names", ()) if n not in GENERIC_NAMES]
+    if not names:
+        return False
+    named = [(la, lo) for keys, la, lo in features if any(n in k for n in names for k in keys)]
+    return not named or any(metres(res["lat"], res["lon"], la, lo) <= NAME_RADIUS for la, lo in named)
+
+
 class Placer:
-    """Places a written address the way fehd.py places FEHD permits, sharing its lookups."""
+    """Places a written address the way fehd.py places FEHD permits, sharing its lookups; a
+    building or estate name alone is accepted from a lower score for store lists (name_accept)."""
 
     def __init__(self, no_lookup):
         sys.path.insert(0, str(CATERING))
@@ -525,13 +591,15 @@ class Placer:
         with open(path, encoding="utf-8-sig", newline="") as f:
             rows = list(csv.DictReader(f))
         self.districts = fehd.Districts(rows)
-        self.refs = fehd.reference_points(rows)
+        # not the map's own store-list places: a branch must not be placed by its own earlier position
+        self.refs = fehd.reference_points(rows, skip_src=("loc_",))
         self.by_key = {}
         for i, ref in enumerate(self.refs):
             for k in ref["parsed"]["keys"]:
                 self.by_key.setdefault(k, []).append(i)
         self.cache = json.loads(fehd.ALS_CACHE.read_text()) if fehd.ALS_CACHE.exists() else {}
         self.state = {"asked": 0, "fails": 0}
+        self.features = read_features(fehd.hkaddress._norm)
 
     def near(self, districts, lat, lon):
         return not districts or any(self.districts.near(d, lat, lon) for d in districts)
@@ -548,6 +616,7 @@ class Placer:
         m = f.match_address(probe, parsed, self.refs, self.by_key, Within)
         if m:
             return m[0], m[1], m[2]
+        answers = []
         for q in (hka.query_text(r["address_en"]) if r["address_en"] else "",
                   re.sub(r"\s+", "", r["address_tc"])):
             if not q or self.no_lookup and q not in self.cache:
@@ -555,6 +624,10 @@ class Placer:
             res = f.als_check(f.als_lookup(q, self.cache, self.state), parsed, tc or r["address_tc"], r["address_en"])
             if res and f.als_accept(res) and self.near(districts, res["lat"], res["lon"]):
                 return res["lat"], res["lon"], "als"
+            answers.append(res)
+        for res in answers:  # store lists only: a name alone from a lower score, checked against mapped features
+            if name_accept(res, lambda lat, lon: self.near(districts, lat, lon), self.features):
+                return res["lat"], res["lon"], "als_name"
         return None
 
     def save(self):
@@ -563,11 +636,37 @@ class Placer:
 
 # --------------------------------------------------------------------------- main
 
+def replace(chains):
+    """Place again the rows of out/locator_<chain>.csv that have no position, from cached lookups."""
+    placer = Placer(True)
+    for name in chains:
+        path = OUT / f"locator_{name}.csv"
+        if not path.exists():
+            continue
+        with open(path, encoding="utf-8-sig", newline="") as f:
+            rows = list(csv.DictReader(f))
+        before = Counter(r["placed_by"] or "not placed" for r in rows)
+        for r in rows:
+            if not r["placed_by"]:
+                got = placer.place(r)
+                if got:
+                    r["lat"], r["lon"], r["placed_by"] = round(got[0], 6), round(got[1], 6), got[2]
+        with open(path, "w", newline="", encoding="utf-8-sig") as f:
+            w = csv.DictWriter(f, fieldnames=COLS)
+            w.writeheader()
+            w.writerows(rows)
+        after = Counter(r["placed_by"] or "not placed" for r in rows)
+        if after != before:
+            print(f"{name}: {len(rows)} branches; positions: {', '.join('%s %d' % kv for kv in after.most_common())}")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("chains", nargs="*", help="chains to collect (default: all)")
     ap.add_argument("--list", action="store_true", help="list the chains")
     ap.add_argument("--no-lookup", action="store_true", help="use cached address lookups only")
+    ap.add_argument("--replace", action="store_true",
+                    help="place the unplaced rows of the lists already in out/ again (cached lookups only, no requests)")
     args = ap.parse_args()
     if args.list:
         doc = __doc__.split("\n\n")[3]
@@ -576,6 +675,8 @@ def main():
     unknown = set(args.chains) - set(CHAINS)
     if unknown:
         raise SystemExit(f"unknown chain(s): {', '.join(sorted(unknown))}; see --list")
+    if args.replace:
+        return replace(args.chains or list(CHAINS))
     today = date.today().isoformat()
     fx = Fetcher(today)
     placer = None
