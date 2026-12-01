@@ -133,6 +133,11 @@ def segments(en):
                 out.append(("name", rest, floors))
             else:
                 out.append(("other", rest, floors))
+    # "G19, Ground Floor, One Sky Mall": a leading unit code before a floor
+    # identifies the shop. A street number before a street still belongs to it.
+    if (len(out) >= 2 and out[0][0] == "numbers" and out[1][0] == "floor"
+            and re.fullmatch(r"[A-Z]{1,3}\d+[A-Z]?", out[0][1])):
+        out[0] = ("shop", out[0][1], out[0][2])
     return out
 
 

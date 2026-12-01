@@ -264,6 +264,13 @@ class Addresses(unittest.TestCase):
         p = H.parse("Shop Nos. A2, A3 & A4, G/F, Yun Kai Building, Nos. 466-472 Nathan Road")
         self.assertEqual(p["shops"], {"A2", "A3", "A4"})
 
+    def test_bare_shop_code_before_floor_is_not_the_whole_ground_floor(self):
+        shop = H.parse("G19, Ground Floor, One Sky Mall, 8 Tin Sau Road")
+        lobby = H.parse("G/F, Sky One Hostel Lobby, 8 Tin Sau Road")
+        self.assertEqual(shop["shops"], {"G19"})
+        self.assertEqual(H.relation(shop, lobby), "building")
+        self.assertEqual(H.relation(shop, H.parse("Shop G19, G/F, 8 Tin Sau Road")), "premises")
+
     def test_chinese_street_number(self):
         a = H.parse("", "新界元朗鳳翔路 69 號 建輝大廈地下18號舖位")
         b = H.parse("", "元朗鳳翔路69號地下")
