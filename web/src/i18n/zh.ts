@@ -563,16 +563,31 @@ export const zh: Record<Key, string> = {
   "sheet.later": "顯示後面的地點",
   "sheet.hint": "在選址查看中設定你的品牌，即可在表中加入自己的分店。",
 
-  "brands.summary": "連鎖品牌現時在哪裏有分店，哪些分店首次列出或不再列出",
+  "brands.mappedBranches": "間分店已標在地圖上",
+
+  "brands.noRetailHistory": "這個品牌沒有歷年分店紀錄。",
+
+  "brands.sourceRegister": "只計政府名冊及地理資料所載的分店，部分分店可能未有收錄。",
+
+  "brands.sourceMapped": "只計地圖資料所載的分店，部分分店可能未有收錄。",
+  "brands.sourceDate": "{source}，{date}",
+
+  "brands.retailHow": "地區按附近食肆的地址推算。車站一帶按 800 米內最近的港鐵站出口劃分。",
+
+  "brands.retailRowAria": "{name}，地圖上有 {n} 間分店",
+  "brands.retailBrands": "零售品牌",
+
+  "brands.summary": "查看食肆及零售品牌的分店，比較分店分佈。",
   "brands.missing": "品牌資料尚未建立。",
   "brands.searchPlaceholder": "品牌名稱（中文或英文）",
   "brands.searchLabel": "搜尋品牌",
   "brands.unknown": "現有資料中沒有「{k}」這個品牌。",
-  "brands.mostBranches": "現時在列分店最多",
+
+  "brands.mostBranches": "食肆品牌",
   "brands.startNote": "2016 年至今有 {min} 間或以上分店的品牌共 {n} 個，按牌照上的名稱歸類。",
   "brands.smallGroup": "分店較少的品牌，可能只是同名而互不相關的店舖。",
   "brands.results": "品牌",
-  "brands.noMatch": "找不到這個名稱的品牌。這裏只收錄有三間或以上分店的品牌。",
+  "brands.noMatch": "現有記錄中找不到這個名稱的品牌。",
   "brands.rowAria": "{name}，現時在列分店 {n} 間",
   "brands.now": "現時",
   "brands.district": "地區 {code}",

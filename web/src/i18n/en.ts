@@ -564,16 +564,29 @@ export const en = {
   "sheet.later": "Show later sites",
   "sheet.hint": "Set your brand in Site check to add your own branches to this table.",
 
-  "brands.summary": "Where a chain is listed, and where it was first listed or stopped being listed",
+  "brands.mappedBranches": "branches on the map now",
+  "brands.noRetailHistory": "No history is available for these branch records.",
+
+  "brands.sourceRegister": "Register records only. Some branches may be missing.",
+
+  "brands.sourceMapped": "Mapped records only. Some branches may be missing.",
+  "brands.sourceDate": "{source}, {date}",
+
+  "brands.retailHow": "Districts are inferred from nearby restaurant addresses. A station area uses the nearest MTR exit within 800 m.",
+  "brands.retailRowAria": "{name}, {n} {n|branch|branches} on the map now",
+  "brands.retailBrands": "Retail brands",
+
+  "brands.summary": "Find restaurant and retail branches, and compare their locations.",
   "brands.missing": "Brand data has not been built yet.",
   "brands.searchPlaceholder": "Brand name, English or Chinese",
   "brands.searchLabel": "Find a brand",
   "brands.unknown": "No brand “{k}” in the current data.",
-  "brands.mostBranches": "Most branches listed now",
+
+  "brands.mostBranches": "Restaurant brands",
   "brands.startNote": "{n} brands with {min} or more branches since 2016, grouped by the name on the licence.",
   "brands.smallGroup": "Small groups can be unrelated shops sharing a name.",
   "brands.results": "Brands",
-  "brands.noMatch": "No brand by that name. Brands here have three or more branches.",
+  "brands.noMatch": "No brand by that name in the current records.",
   "brands.rowAria": "{name}, {n} {n|branch|branches} listed now",
   "brands.now": "now",
   "brands.district": "District {code}",

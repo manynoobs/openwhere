@@ -5,7 +5,7 @@ import { fmt as f, getLang } from "../../i18n";
 // works out from them. Nothing here touches React.
 
 export type { AreaStats, AreasFile, Brand, BranchRow, BrandsFile, District, Station } from "../files";
-import type { Brand, BranchRow } from "../files";
+import type { Brand, BranchRow, CurrentBrand } from "../files";
 export { brandName } from "../files";
 
 export type Unit = UnitProps;
@@ -25,11 +25,11 @@ export function addMonths(ym: string, n: number) {
 
 // ---- search ---------------------------------------------------------------------------------------
 
-export interface SearchIndex {
-  brands: Brand[];
+export interface SearchIndex<B extends CurrentBrand = Brand> {
+  brands: B[];
   keys: string[][]; // normalised en, tc, key per brand
 }
-export const buildIndex = (brands: Brand[]): SearchIndex => ({
+export const buildIndex = <B extends CurrentBrand>(brands: B[]): SearchIndex<B> => ({
   brands,
   keys: brands.map((b) => [normName(b.en), normName(b.tc), normName(b.k)].filter(Boolean)),
 });
@@ -38,11 +38,11 @@ export const buildIndex = (brands: Brand[]): SearchIndex => ({
  * Brands whose English or Chinese name contains the query, ignoring case, spaces and punctuation.
  * Names that start with it come first; within each, the file's order (most branches now first).
  */
-export function searchBrands(ix: SearchIndex, q: string, exclude?: string): Brand[] {
+export function searchBrands<B extends CurrentBrand>(ix: SearchIndex<B>, q: string, exclude?: string): B[] {
   const n = normName(q.trim());
   if (!n) return [];
-  const starts: Brand[] = [];
-  const contains: Brand[] = [];
+  const starts: B[] = [];
+  const contains: B[] = [];
   ix.brands.forEach((b, i) => {
     if (b.k === exclude) return;
     const ks = ix.keys[i];

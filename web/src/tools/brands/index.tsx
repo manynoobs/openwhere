@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
-import { DataNote, Empty, Group, Note, useToolData } from "../common";
+import { DataNote, Empty, Group, Note, ShowMore, useToolData } from "../common";
 import type { ToolDef, ToolProps } from "../types";
+import type { CurrentBrand, RetailBrandsFile } from "../files";
 import { BrandView } from "./BrandView";
 import { buildIndex, type AreasFile, type BrandsFile } from "./model";
 import { BrandRow, BrandSearch } from "./Picker";
@@ -13,11 +14,14 @@ import "./brands.css";
 function Brands({ ctx }: ToolProps) {
   const t = useT();
   const state = useToolData<BrandsFile>(ctx, "brands.json");
+  const retailState = useToolData<RetailBrandsFile>(ctx, "retail_brands.json");
+  const retail = retailState.status === "ready" ? retailState.data : null;
   const areas = useToolData<AreasFile>(ctx, "areas.json");
   const [query, setQuery] = useState("");
   const data = state.status === "ready" ? state.data : null;
-  const ix = useMemo(() => (data ? buildIndex(data.brands) : null), [data]);
-  const byKey = useMemo(() => new Map((data?.brands ?? []).map((b) => [b.k, b])), [data]);
+  const brands = useMemo<CurrentBrand[]>(() => [...(data?.brands ?? []), ...(retail?.brands ?? [])], [data, retail]);
+  const ix = useMemo(() => buildIndex(brands), [brands]);
+  const byKey = useMemo(() => new Map(brands.map((b) => [b.k, b])), [brands]);
   const brand = ctx.params.brand ? byKey.get(ctx.params.brand) : undefined;
 
   // nothing chosen: the map shows every shop as usual
@@ -30,7 +34,7 @@ function Brands({ ctx }: ToolProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [brand]);
 
-  if (!data || !ix) return <DataNote state={state} missing={t("brands.missing")} />;
+  if (!data && !retail) return <DataNote state={retailState.status === "loading" ? retailState : state} missing={t("brands.missing")} />;
 
   const open = (k: string) => {
     setQuery("");
@@ -49,20 +53,33 @@ function Brands({ ctx }: ToolProps) {
         label={t("brands.searchLabel")}
       />
       {query.trim() ? null : brand ? (
-        <BrandView key={brand.k} ctx={ctx} file={data} brand={brand} byKey={byKey} ix={ix} areas={areas.status === "ready" ? areas.data : null} />
+        <BrandView key={brand.k} ctx={ctx} retail={retail} file={data ?? { generated: "", min_branches: 3, hold_months: 3, brands: [] }} brand={brand} byKey={byKey} ix={ix} areas={areas.status === "ready" ? areas.data : null} />
       ) : ctx.params.brand ? (
-        <Empty>{t("brands.unknown", { k: ctx.params.brand })}</Empty>
+        <>{(ctx.params.brand.startsWith("retail:") ? retailState : state).status === "loading" ? <Empty>{t("common.loading")}</Empty> : <Empty>{t("brands.unknown", { k: ctx.params.brand })}</Empty>}</>
       ) : (
-        <Start file={data} onPick={open} />
+        <Start file={data} retail={retail} onPick={open} />
       )}
     </div>
   );
 }
 
-function Start({ file, onPick }: { file: BrandsFile; onPick: (k: string) => void }) {
+function Start({ file, retail, onPick }: { file: BrandsFile | null; retail: RetailBrandsFile | null; onPick: (k: string) => void }) {
   const t = useT();
+  const [allRetail, setAllRetail] = useState(false);
+  const first = 5;
   return (
-    <Group title={t("brands.mostBranches")} className="br-start">
+    <>
+      {retail && (
+        <Group title={t("brands.retailBrands")} className="br-start">
+          <ul className="t-rows">
+            {(allRetail ? retail.brands : retail.brands.slice(0, first)).map((b) => (
+              <li key={b.k}><BrandRow b={b} onPick={() => onPick(b.k)} /></li>
+            ))}
+          </ul>
+          <ShowMore total={retail.brands.length} shown={first} all={allRetail} onToggle={() => setAllRetail(!allRetail)} />
+        </Group>
+      )}
+    {file && <Group title={t("brands.mostBranches")} className="br-start">
       <ul className="t-rows">
         {file.brands.slice(0, 12).map((b) => (
           <li key={b.k}>
@@ -73,7 +90,8 @@ function Start({ file, onPick }: { file: BrandsFile; onPick: (k: string) => void
       <Note>
         {t("brands.startNote", { n: file.brands.length, min: file.min_branches })} {t("brands.smallGroup")}
       </Note>
-    </Group>
+    </Group>}
+    </>
   );
 }
 
