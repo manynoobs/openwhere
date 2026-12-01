@@ -1,0 +1,13 @@
+/* New and gone: the filter row and the two marker styles. Everything else comes from tools.css. */
+
+.fd-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 4px; }
+.fd-toggle { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink); cursor: pointer; margin-left: auto; }
+
+.fd-list .t-row { align-items: flex-start; }
+.fd-mark { flex: none; width: 10px; height: 10px; border-radius: 50%; margin-top: 4px; }
+.fd-mark.n { background: var(--ink); opacity: 0.72; }
+.fd-mark.g { box-shadow: inset 0 0 0 1.5px var(--ink-2); }
+
+.fd-export { align-items: center; }
+.fd-export .t-note { margin: 0; }
+.fd-filters + .t-locked { margin-top: 12px; }

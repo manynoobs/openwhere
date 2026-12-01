@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "contact": "Set contact in plans.json",
+  "codes": [
+    "e74534d3c5c9759c99a87be8b704bf7250f75f6fb7cdf653ec44b20a6666f9e3"
+  ],
+  "free_shortlist_sites": 3,
+  "features": {
+    "site.mybrand": "teams",
+    "site.chains": "teams",
+    "site.places": "teams",
+    "site.rent": "teams",
+    "site.print": "teams",
+    "brands.notin": "teams",
+    "brands.compare": "teams",
+    "areas.sort": "teams",
+    "areas.vshk": "teams",
+    "feed.filters": "teams",
+    "feed.csv": "teams",
+    "shortlist.more": "teams",
+    "shortlist.compare": "teams"
+  }
+}

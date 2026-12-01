@@ -1,0 +1,168 @@
+/* The shared tool vocabulary. Every tool builds its sidebar from these pieces so the five tools read
+   as one product: one heading style, one headline figure, one row, one disclosure, one note.
+   Tool stylesheets add only what is genuinely theirs (a table, a chart key, a comparison hue).
+   Spacing runs on the DESIGN.md steps: 4 / 8 / 12 / 16 / 24. */
+
+/* a tool's body: the first element sits 12px under the title bar */
+.tool-body > :first-child { margin-top: 0; }
+
+/* ---- the thing a tool is showing: a brand, an area ----------------------------------------------- */
+.t-title { padding: 12px 0 0; }
+.t-title h3 { margin: 0; font-size: 21px; font-weight: 600; line-height: 1.25; letter-spacing: -0.015em; }
+.t-title h3 span { font-weight: 500; color: var(--ink-2); margin-left: 4px; }
+.t-title p { margin: 2px 0 0; font-size: 13px; color: var(--ink-2); }
+.t-title p + p { font-size: 12.5px; color: var(--ink-3); }
+
+/* sub-navigation inside a tool ("All station areas") */
+.t-up { display: inline-flex; align-items: center; gap: 2px; margin: 0 0 2px -2px; font-size: 13px; text-decoration: none; color: var(--ink-2); }
+.t-up:hover { color: var(--ink); }
+
+/* ---- the headline figure: one big number and what it counts --------------------------------------- */
+.t-figure { display: flex; align-items: center; gap: 12px; margin: 16px 0 0; line-height: 1.3; }
+.t-big { font-size: 34px; font-weight: 600; letter-spacing: -0.02em; line-height: 1; min-width: 0; }
+.t-fig-tx { font-size: 15px; font-weight: 600; line-height: 1.25; min-width: 0; }
+.t-fig-tx small { display: block; font-size: 12.5px; font-weight: 450; color: var(--ink-3); margin-top: 2px; }
+.t-figure + .t-note { margin-top: 8px; }
+
+/* ---- groups ------------------------------------------------------------------------------------------ */
+.t-group { margin-top: 16px; padding-top: 12px; border-top: 0.5px solid var(--line); }
+.t-h { margin: 0 0 8px; font-size: 13px; font-weight: 600; color: var(--ink-3); line-height: 1.3; }
+.t-sub { margin: 16px 0 4px; font-size: 12.5px; font-weight: 600; color: var(--ink-2); }
+
+/* a note under a figure or a chart: what it counts */
+.t-note { margin: 8px 0 0; font-size: 12px; color: var(--ink-3); line-height: 1.45; text-wrap: pretty; }
+/* the calm line for nothing to show, or "No data" in a sentence */
+.t-empty { margin: 4px 0 0; font-size: 13px; color: var(--ink-2); line-height: 1.4; }
+.nodata { color: var(--ink-3); font-weight: 450; }
+
+/* ---- rows: every list item in every tool ----------------------------------------------------------- */
+.t-rows { list-style: none; margin: 4px -8px 0; padding: 0; }
+.t-rows > li { content-visibility: auto; contain-intrinsic-size: auto 44px; }
+.t-row {
+  position: relative; width: 100%; min-height: 44px; display: flex; align-items: center; gap: 10px; text-align: left;
+  border: 0; background: transparent; padding: 7px 8px; border-radius: 9px; color: var(--ink); font-size: 14px; line-height: 1.3;
+}
+button.t-row:hover, .t-row[aria-selected="true"], .t-row[aria-current="true"], .t-row[aria-pressed="true"] { background: var(--fill); }
+button.t-row:active:not(:disabled) { scale: 0.985; background: var(--fill-2); transition-duration: 0ms; }
+.t-rows > li + li > .t-row::before { content: ""; position: absolute; left: 8px; right: 8px; top: 0; border-top: 0.5px solid var(--line); }
+.t-rows > li:hover > .t-row::before, .t-rows > li:hover + li > .t-row::before,
+.t-rows > li:has(> .t-row[aria-selected="true"], > .t-row[aria-current="true"], > .t-row[aria-pressed="true"]) > .t-row::before,
+.t-rows > li:has(> .t-row[aria-selected="true"], > .t-row[aria-current="true"], > .t-row[aria-pressed="true"]) + li > .t-row::before { border-color: transparent; }
+.t-row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.t-row-main > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.t-row-main > b { font-weight: 500; }
+.t-row-main > small { font-size: 12.5px; color: var(--ink-2); }
+.t-row-main > .t-row-meta { font-size: 12px; color: var(--ink-3); }
+.t-row-main > .none { color: var(--ink-3); font-weight: 450; }
+.t-row-end { flex: none; font-size: 13.5px; font-weight: 500; color: var(--ink-2); display: flex; align-items: baseline; gap: 4px; }
+.t-row-end small { font-size: 12px; font-weight: 400; color: var(--ink-3); }
+.t-order { margin: 8px 0 0; font-size: 12px; color: var(--ink-3); }
+
+/* "Show all 156" and "Show fewer" */
+.t-more { display: inline-block; margin-top: 8px; font-size: 13px; }
+
+/* ---- facts: label on the left, figure on the right -------------------------------------------------- */
+.t-facts { margin: 0; display: grid; }
+.t-facts > div { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 7px 0; font-size: 13px; }
+.t-facts > div + div { border-top: 0.5px solid var(--line); }
+.t-facts dt { color: var(--ink-2); min-width: 0; flex: 1 1 auto; }
+/* the figure keeps its width (a long label wraps instead), up to most of the row for a worded value */
+.t-facts dd { margin: 0; font-weight: 600; text-align: right; flex: 0 0 auto; max-width: 62%; }
+.t-facts dd small { display: block; font-weight: 400; font-size: 12px; color: var(--ink-3); }
+.t-facts dd .linkbtn { font-weight: 600; }
+
+/* ---- disclosure: secondary detail, "How this is counted" -------------------------------------------- */
+.t-disc { margin-top: 16px; border-top: 0.5px solid var(--line); }
+.t-disc + .t-disc { margin-top: 0; }
+.t-disc > summary {
+  list-style: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; cursor: pointer;
+  min-height: 44px; padding: 10px 0; font-size: 14px; font-weight: 600; color: var(--ink); border-radius: 8px;
+}
+.t-disc > summary::-webkit-details-marker { display: none; }
+.t-disc > summary:active { scale: 0.985; }
+.t-disc > summary small { font-weight: 450; color: var(--ink-3); font-size: 12.5px; margin-left: auto; }
+.t-disc > summary svg { flex: none; color: var(--ink-3); transition: transform 200ms var(--ease); }
+.t-disc[open] > summary svg { transform: rotate(90deg); }
+.t-disc-body { padding: 0 0 16px; }
+.t-disc-body > :first-child { margin-top: 0; }
+.t-how { margin: 0; padding: 0 0 0 16px; display: grid; gap: 6px; font-size: 12.5px; line-height: 1.45; color: var(--ink-2); }
+.t-group > .t-disc:first-of-type { margin-top: 8px; }
+
+/* ---- controls -------------------------------------------------------------------------------------- */
+/* a search or filter field inside a tool: the same field as the sidebar search, a step smaller */
+.t-search { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px; border-radius: 10px; background: var(--fill); color: var(--ink-3); }
+.t-search:focus-within { box-shadow: 0 0 0 3px var(--focus); }
+.t-search input { flex: 1; min-width: 0; border: 0; background: transparent; outline: none; font: inherit; font-size: 15px; color: var(--ink); }
+.t-search input::placeholder { color: var(--ink-3); }
+.t-search input::-webkit-search-cancel-button { display: none; }
+.t-search.compact { height: 36px; }
+.t-search.compact input { font-size: 14px; }
+.t-search .clear {
+  flex: none; width: 18px; height: 18px; border-radius: 50%; border: 0; padding: 0; display: grid; place-items: center;
+  background: var(--ink-3); color: var(--glass-solid);
+}
+
+/* a labelled control row: "Restaurants listed now, at least [50 100 200 400]" */
+.t-ctl { display: grid; gap: 6px; margin: 12px 0 0; font-size: 12.5px; color: var(--ink-2); }
+
+/* segmented control counts: "Listed now 105" */
+.fseg .num { color: var(--ink-3); font-weight: 450; margin-left: 4px; }
+.fseg button[aria-pressed="true"] .num { color: var(--ink-2); }
+.t-seg { margin: 0 0 4px; }
+.t-seg button { white-space: nowrap; }
+
+/* pickers: a native select only as wide as its chosen option (Pick in common.tsx); the platform's own
+   list opens on click or tap. Two looks: inline in a sentence ("Showing [restaurants listed now]"),
+   and a chip in a filter row ("[All Hong Kong]"). */
+.pick { position: relative; display: inline-flex; align-items: center; max-width: 100%; vertical-align: baseline; transition: scale 200ms var(--ease), background-color 200ms var(--ease); }
+.pick select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 16px; appearance: none; border: 0; }
+.pick:focus-within { outline: 3px solid var(--focus); outline-offset: 1px; border-radius: 8px; }
+.pick:active { scale: 0.97; transition-duration: 0ms; }
+.pick-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pick::after {
+  content: ""; width: 9px; height: 9px; margin-left: 4px; flex: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 20 20' fill='none' stroke='%2375757d' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='M5 8l5 5 5-5'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.pick.inline .pick-text { font-weight: 500; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line-strong); }
+.pick.inline:hover .pick-text { text-decoration-color: var(--ink-3); }
+.pick.chip { height: 32px; padding: 0 10px 0 12px; border: 0.5px solid var(--line-strong); border-radius: 16px; font-size: 13px; font-weight: 500; color: var(--ink); }
+.pick.chip:hover { background-color: var(--fill); }
+.pick.chip.on { background: var(--fill); border-color: transparent; }
+
+/* secondary actions at the end of a group */
+.t-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.t-actions .btn { height: 32px; padding: 0 12px; font-size: 13px; font-weight: 500; }
+
+/* ---- a feature outside the visitor's plan (Locked in common.tsx) ----------------------------------------
+   The heading stays where the feature would be, with one sentence on what it answers and a quiet
+   "Teams" label. Same rhythm as a disclosure row; no fake figures, no colour. */
+.t-locked { margin-top: 16px; border-top: 0.5px solid var(--line); }
+.t-disc + .t-locked, .t-locked + .t-locked, .t-locked + .t-disc { margin-top: 0; }
+.t-locked-row {
+  width: 100%; min-height: 44px; display: flex; align-items: flex-start; gap: 12px; text-align: left;
+  border: 0; background: transparent; padding: 11px 0 12px; color: var(--ink); border-radius: 8px;
+  transition: scale 200ms var(--ease);
+}
+.t-locked-row:active { scale: 0.985; transition-duration: 0ms; }
+.t-locked-tx { flex: 1; min-width: 0; display: grid; gap: 3px; }
+.t-locked-tx b { font-size: 14px; font-weight: 600; line-height: 1.3; }
+.t-locked-tx small { font-size: 12.5px; color: var(--ink-3); line-height: 1.4; text-wrap: pretty; }
+.t-teams {
+  flex: none; display: inline-flex; align-items: center; gap: 4px; margin-top: 1px;
+  font-size: 12.5px; font-weight: 500; color: var(--ink-3); line-height: 1.3; transition: color 200ms var(--ease);
+}
+.t-teams svg { margin-top: -1px; }
+.t-locked-row:hover .t-teams, button:hover > .t-teams { color: var(--ink-2); }
+
+/* a view that replaces another inside a tool cross-fades in (see useEnter) */
+@media (prefers-reduced-motion: reduce) {
+  .t-disc > summary svg, .t-locked-row, .t-teams { transition: none; }
+}
+@media (prefers-contrast: more) {
+  .t-rows > li + li > .t-row::before, .t-group, .t-disc, .t-facts > div + div { border-color: var(--line-strong); }
+  .t-note, .t-row-main > .t-row-meta, .t-h, .t-locked-tx small, .t-teams { color: var(--ink-2); }
+  .t-locked { border-color: var(--line-strong); }
+}
+
+/* read by screen readers, not shown */
+.sr { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }

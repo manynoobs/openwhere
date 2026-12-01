@@ -1,6 +1,6 @@
 ---
 name: OpenWhere
-description: Ten years of Hong Kong restaurant licence records on one calm map, one readable change count per shopfront.
+description: Ten years of Hong Kong shop licence records on one calm map, one readable change count per shopfront, and five tools that speak one vocabulary.
 colors:
   change-0: "#3FBF6F"
   change-0-ink: "#06331A"
@@ -175,7 +175,7 @@ The map is the screen. A soft, warm-grey basemap fills the viewport edge to edge
 
 Density is map-app density: compact controls in the corners, a 14px body, one floating panel that slides in beside the live map rather than replacing it. Chrome is neutral ink on frosted white (or frosted graphite in dark mode); controls never borrow the ramp, so colour always means change frequency and nothing else. Motion is smooth and physical, a single long-tail ease used everywhere, with the map itself doing the largest moves (fly-to, heat cross-fade).
 
-The build diverges from the direction contract in two small, deliberate places: the glass is 84% opaque rather than about 80%, and the top-left search is a 372px card holding the title line and a search field rather than a bare 380px pill. The build is the record.
+The build diverges from the direction contract in one small, deliberate place: the glass is 84% opaque rather than about 80%. The build is the record.
 
 **Key Characteristics:**
 - Full-bleed vector basemap (Protomaps extract of OpenStreetMap, served offline from a local PMTiles file), tuned pale so the ramp is the only saturated thing on screen.
@@ -183,7 +183,7 @@ The build diverges from the direction contract in two small, deliberate places: 
 - System type only (SF Pro / PingFang HK); Chinese and English set side by side.
 - One five-step change ramp shared by canvas pins, map dots, pin marks in the interface and the legend; the heat images use a separate grey-to-red ramp.
 - Digits always carry the count; colour is never the only cue.
-- Light and dark schemes follow the operating system.
+- Light, dark or Match system, chosen in the top-right appearance menu and kept in the browser; the basemap switches with it.
 
 ## Colors
 
@@ -230,7 +230,7 @@ The basemap ground, a Protomaps "light" flavour retuned toward Apple Maps.
 **Body Font:** system UI stack (-apple-system / SF Pro Text, Helvetica Neue, PingFang HK, Noto Sans HK, Microsoft JhengHei)
 **Map Label Font:** Noto Sans glyph sets bundled with the basemap (Regular, Medium, Italic), because map labels need offline glyph files.
 
-**Character:** Native and unadorned. Hierarchy comes from size steps of 1 to 4px and from weight (400, 450, 500, 600), never from a second family, uppercase, or tracking.
+**Character:** Native and unadorned. Chinese text sets with zero tracking (see Interface language). Hierarchy comes from size steps of 1 to 4px and from weight (400, 450, 500, 600), never from a second family, uppercase, or tracking.
 
 ### Hierarchy
 - **Figure** (600, 22px, tabular): the large change chip at the top of the unit panel; the single biggest number in the interface.
@@ -250,13 +250,18 @@ The basemap ground, a Protomaps "light" flavour retuned toward Apple Maps.
 
 ## Layout
 
-One full-bleed map with floating corners, on a 12px outer gutter (plus safe-area insets). Top-left: the title and search card (372px). Top-right: the Shops | Shop lifespan segmented control, the Filters button and the About button, 8px apart. Bottom-left: the compact legend (up to 332px). Bottom-centre: the year bar (up to 560px), hidden in Shop lifespan mode. Bottom-right: the Compare button. The unit panel docks to the right edge, 400px wide and full height minus gutters.
+One full-bleed map with floating glass, on a 12px outer gutter (plus safe-area insets).
 
-When the panel opens, the map stays live and everything on the right yields: top-right controls, the Compare button and the attribution slide left by the panel width plus 24px, and the year bar re-centres into the remaining space. Fly-to pads the map by 420px on the right so the selected unit lands clear of the panel.
+- **Sidebar** (left, 360px, full height): logo and search on top, then exactly one view: **Home** (a two-line statement of what the map shows, example shops and a brand, *Explore* chips that switch map layers, each with its count, *Tools* as rows of icon, title and one line) or **one tool** under a title bar with a back chevron. Search results replace the view while they show. Tools live in `web/src/tools/<id>/` and are listed in `tools/index.ts`.
+- **Map controls** (top right, 8px apart): Shops | Shop lifespan, Filters, appearance (Light, Dark, Match system), About. Nothing else.
+- **Map foot** (bottom, between sidebar and right edge): the compact legend, the year bar (up to 560px, centred, hidden in Shop lifespan mode) and the Compare button.
+- **Detail panel** (right, 400px): one shopfront or one place. One thing opens at a time.
+
+When the panel opens, the map stays live and everything on the right yields: top-right controls, the map foot and the attribution move left by the panel width plus 24px. The attribution is a small glass label on the bottom strip, kept to the open part of the map (it wraps there); the map foot and the compare sheet stand on it, whatever its height. Below 1240px the legend steps aside and the controls stack; below 1080px the map foot hides while the panel is open. Fly-to and fit pad the map by the sidebar and panel so targets land in the open part.
 
 Spacing runs on 4 / 8 / 12 / 16 / 24px. Panels pad at 16px, popovers at 16px, cards at 12px; gaps inside controls are 8px.
 
-At 720px and below (phone), the top-right controls drop into a full-width row under the search card, the legend key line hides, the year bar sits at the bottom edge, and the unit panel becomes a bottom sheet 62% of the viewport tall. The compare sheet always rises from the bottom, spanning the width between gutters.
+At 720px and below (phone), the sidebar becomes a bottom sheet with three detents (peek shows the search field, half, full, leaving the control row visible); the control row runs across the top with icon-only buttons, the legend sits under it as one compact row, and the year bar rides above the sheet's lowest stop. The detail panel is a second sheet over it, 62% tall, draggable to 90% or flicked down to close. The compare sheet always rises from the bottom, spanning the width between gutters. Filters and About open across the whole control row and down to the sheets, which step to their lowest rest on the spring while one is open and return to where they were when it closes (unless the person grabbed a sheet to close it); the panel scrolls inside itself, and the legend and year bar step out of its way. A sheet still moving can be caught anywhere on it.
 
 **The Map Stays Live Rule.** Nothing covers the map edge to edge except the compare sheet the user explicitly opens. Detail opens beside the map, and the controls move out of its way rather than under it.
 
@@ -313,11 +318,14 @@ Drawn on canvas in the system font at 2× or higher and registered as map images
 ### Shop Lifespan Wash (signature)
 One RGBA image generated by the data pipeline: the distance-weighted share of new shops still listed three years after opening, red (short-lived) through orange, yellow and lime to green (lasting), the pin colours read as stability. Colour fades toward white as the estimate rests on fewer shops (15 down to 3), so paleness means "less data", and nothing is drawn more than about 45 m from a shop. It sits under the basemap labels. Switching to Shop lifespan cross-fades it in over 450ms while pins fade to small dots; the legend shows the gradient with its percentage ends and "Paler colour = fewer shops to go on".
 
-### Places
-OpenStreetMap places that draw people (MTR exits, stations, hotels, schools, malls and markets, landmarks, hospitals) as 22px white tiles (6px radius, soft shadow) with ink line icons in the interface icon grammar, so they never compete with the coloured pins. Off by default behind the Places button; names appear under them from zoom 16.6; MTR exits only from zoom 16.
+### Places (Explore chips)
+One chip per category from `places/index.json` (falling back to the kinds in `facilities.geojson`), each with its count in Mist Ink: Restaurants, Food shops, Convenience stores, Supermarkets and Pharmacies first, the rest behind "N more"; a chip loads its category file the first time it is switched on. Food shops draw each kind with its own glyph (bakery, siu mei, frozen confection, fresh provisions, food factory, canteen) in the one category hue. Each category has one quiet hue kept clear of the green-to-red ramp (blues, violets, magentas, cyan, taupe, slate), shown as the chip's dot: small dots at district zoom, an 18px hue disc with a white glyph from zoom 15.6, English names from 16.6, all under the shop pins. A click opens the place card (names in Chinese and English, kind, brand, address, restaurants within 100 m, source and date, Check this spot).
 
 ### Site Check
-A 372px glass card under the search card. Cuisine select and a 50–500 m radius slider, then one large tabular count with a one-line benchmark against the district's typical spot, the nearest four competitors as pin-mark rows with distances (a text button shows them all), a hairline-ruled list of area facts, and place counts with their icons. On the map: a dashed ink circle with a faint fill and an ink centre dot; same-cuisine competitors always show their pin on top, other shops inside the circle fade to 45% and shops outside to 15%.
+The first tool in the sidebar (`tools/site/`). Cuisine select and a 50–500 m radius slider, then the headline figure (shops listed now in the radius) with one note giving the count around a typical restaurant in the district, Save and Print, then three groups: *Nearest* (four pin-mark rows, "Show all"), *Around this spot* (facts) and *My brand*; Chains nearby, Shops and services, Rent nearby (its median in the summary) and prices sit behind disclosures. On the map: a dashed ink circle with a faint fill and an ink centre dot; same-cuisine competitors always show their pin on top, other shops inside the circle fade to 45% and shops outside to 15%.
+
+### Teams Sheet
+Opened from a locked feature, or from Home's last row ("OpenWhere for teams ›", or "Teams · unlocked on this device" with Lock). A 440px solid glass card centred over a dimmed map (a bottom sheet edge to edge on a phone) that rises 56px on the house spring while it fades in, and leaves the same way; Escape, the close button and the scrim close it, focus moves to its title, stays inside and returns to what opened it. Under reduced motion it cross-fades. Top to bottom: title, one sentence on who Teams is for, "What Teams adds" as the questions it answers grouped by tool (the one the visitor came from on Tint Fill), then a footer that stays in view: "Enter access code" (a 40px Tint Fill field and an ink Unlock button; a wrong code gets one plain sentence under the field, no shake), and "Ask for access" with the contact from plans.json once one is set. Unlocked, the footer reads "Teams is unlocked on this device." with Done and Lock. No prices.
 
 ### Logo
 A map pin (where) whose head holds a shop awning (open): ink pin, white shopfront, green awning in the step-0 green, wordmark "Open" bold and "Where" regular in the system face. Files in docs/brand.
@@ -334,10 +342,139 @@ A map pin (where) whose head holds a shop awning (open): ink pin, white shopfron
 - **Year slider:** the native range input in Slate Ink, with tabular year ticks every second year beneath.
 
 ### Shop Card
-The 400px glass panel slides in from the right as the map flies to the shop and its pin lifts, as one motion. Built for low density, in this order: the shop listed now as a 21px headline, its cuisine (OpenRice tags, or the name-based guess marked as such), the address in English and Chinese in Mist Ink; then a hairline and a two-column fact list (12px Mist Ink labels over 16px semibold values): price per person (OpenRice band or "No data"), store changes with a 16px pin mark, how long this shop has been here, nearest MTR exit with the exit name small beneath, and a full-width kitchen line from the licence type. Actions: Check this spot (ink) and Pin to compare. Body: past shops as one line each (years column, sign name, English name small beneath, an occasional "after N months with no licence"), and the licence records, notes and source behind a disclosure.
+The 400px glass panel slides in from the right as the map flies to the shop and its pin lifts, as one motion. Its first screen is what a future occupier needs, in this order: the shop listed now as a 21px headline; one line of cuisine (OpenRice, or the name-based guess marked as such) and price per person; for a chain, "Part of 〈brand〉 · 105 branches ›", which opens Brands; the address in English and Chinese in Mist Ink; then a hairline and a two-column fact list (12px Mist Ink labels over 16px semibold values): store changes with a 16px pin mark, how long this shop has been here, nearest MTR exit with the exit name small beneath, its station area (a link that opens Areas), and a full-width "Licences on record" line (full kitchen or light refreshment, and "Liquor licence on record, FEHD list of 〈date〉" where the unit is on it). Actions: Check this spot (ink), Save (to the shortlist) and Pin (to compare histories). Body: rent nearby, past shops one line each, and the licence records behind a disclosure.
+
+The place card follows the same frame: kind with its category dot, names, address, brand with "1,179 7-Eleven stores on the map" and a Show all button that draws them in the category hue, restaurants within 100 m, Check this spot, source and date.
 
 ### Compare Sheet
 A bottom sheet rising over 320ms, up to 1120px wide, holding up to three pinned units as lanes on one 2016–2026 axis: a 248px identity column (pin mark, street line, floor and area), a 14px track with separated rounded bands per sign (the current one in ink), ramp-coloured dots at each store change, dashed gaps with no licence, sign names on two staggered lines under the track, one line of facts about the history, and a second about the site (price per person, MTR distance, local 3-year survival, same-cuisine shops within 200 m). Empty slots show a dashed pin with an invitation to pin another.
+
+## Tool Vocabulary
+
+The five tools are built from one set of pieces (`web/src/tools/common.tsx`, styled in `web/src/tools/tools.css`). A tool's own stylesheet holds only what is genuinely its own: the Areas table, the Brands comparison hues and branch table, the Site check place rows, the New and gone markers, the Compare sheet. If two tools mean the same thing, they use the same piece.
+
+- **Title** (`Title`): what the tool is showing. 21px semibold, Chinese first with English beside or under it in Slate Ink; up to two quiet lines (cuisine group, "Station area · Wan Chai").
+- **Sub-navigation** (`.t-up`): "‹ All station areas", 13px Slate Ink, above the title. The title bar's back chevron always returns to Home.
+- **Headline figure** (`Figure`): one 34px semibold tabular number, a 15px semibold label beside it and one 12.5px Mist Ink line under the label. Every tool opens with exactly one.
+- **Group** (`Group`): a hairline above, a 13px semibold Mist Ink heading, 16px above and 12px inside. A tool's first screen (1440×900, or the phone's half sheet) is the headline and at most three groups.
+- **Disclosure** (`Disclosure`, `HowCounted`): a full-width 44px row, 14px semibold Graphite Ink label, an optional Mist Ink figure on the right (the rent median, a count), a chevron that turns 90° on open. Everything past the first three groups sits behind one. Every tool ends with exactly one "How this is counted", a bulleted list of sources, dates and definitions; nothing it says is repeated above it.
+- **Row** (`.t-rows` / `.t-row`): every list item in every tool. Full-width button, at least 44px tall, 8px padding, 9px corners, hairline separators inset 8px that disappear around a hovered or current row, Tint Fill on hover and for the open item. Main text 14px weight 500 (`b`), a second line 12.5px Slate Ink (`small`), a meta line 12px Mist Ink (`.t-row-meta`), a figure on the right (`.t-row-end`). Presses to 0.985 with Tint Fill Strong on pointer-down.
+- **Share bars** (`ShareBars`): a row with label, figure and a 3px ink bar at 55% under it, for "where it is", cuisine mix and chains here.
+- **Facts** (`.t-facts`): label left in Slate Ink, figure right in semibold, hairline between; a second line under the figure in Mist Ink.
+- **Show more** (`ShowMore`): "Show all 156" and "Show fewer", an underlined 13px text button under the list. No other wording.
+- **Note** (`Note`): 12px Mist Ink, 1.45 leading, under the figure or chart it explains. One note per figure at most; definitions go to "How this is counted".
+- **Empty** (`Empty`): 13px Slate Ink sentence for nothing to show ("No branch listed now here."). An unknown value inside a sentence or table is "No data" in Mist Ink (`NoData`), never zero or a dash.
+- **Segmented control** (`.fseg.t-seg`): the Filters popover's segmented control; counts sit after the label in Mist Ink without brackets ("Listed now 105").
+- **Pickers** (`Pick`): a native select only as wide as its value. `inline` inside a sentence ("Showing [restaurants listed now] and [first listed, 12 months]"), `chip` in a filter row (32px, hairline, Tint Fill when not the default). Brand pickers are one component everywhere (`BrandSearch`): a search field with a keyboard-navigable list.
+- **Search field** (`SearchField`, `.t-search`): the sidebar search's look, 40px (36px compact), Escape clears.
+- **Actions** (`.t-actions`): 32px secondary buttons in a wrapping row at the end of what they act on.
+- **Locked** (`Locked`, `TeamsMark`): a feature outside the visitor's plan. It stands where the feature would be, in the disclosure row's rhythm: hairline above, the feature's heading (14px semibold Graphite Ink), one 12.5px Mist Ink sentence saying what it answers, and on the right a quiet "Teams" label (12.5px weight 500, Mist Ink) with an 12px lock glyph. A tap opens the Teams sheet with that question marked. No blurred or invented figures, no colour, no "upgrade" wording. Inside a button (Print, Save when the free shortlist is full) a 16px lock stands where the button's icon would be, and the button opens the Teams sheet; a locked sort header in Areas carries a 10px lock. When the plan includes the feature, the real one shows in its place.
+- **Charts** (`charts.tsx`): ink only, first listed solid above the axis, no longer listed hollow below it. With many columns the chosen one is read out in a fixed line above the chart and the ticks beside it step aside. Net change for the last three years is a small table (`NetTable`) with Hong Kong's row in Mist Ink.
+
+### Tools and the map
+A tool's highlighted shops are drawn whatever Filters and the Restaurants chip say; Filters keep applying to the other shops, and while a tool draws its own set the Filters popover says so in one line at the top. The year bar and legend stay. Opening a shop never changes a filter: the open shop is always drawn, lifted above the rest. On a phone, fitting the map to a tool's set pads for the sheet's height, including the detent it is moving to.
+
+### Wording
+"Listed", "first listed", "no longer listed", "sign", "branch", "No data". Never closed, failed, vacant, operator, tenant, best, score or a verdict such as "more than usual"; comparisons name what they compare with ("24% across Hong Kong", "around a typical restaurant in Yau Tsim: 131").
+
+## Interface language
+
+The interface speaks Traditional Chinese (Hong Kong) or English. Chinese is chosen when any of the browser's languages is `zh*`, English otherwise; the "中 | EN" segmented control in the top-right group, beside Appearance, switches it and the choice is kept in this browser. Links stay language-neutral. `<html lang>` is `zh-Hant-HK` or `en`, and the page title and description follow. Every interface string lives in `web/src/i18n/en.ts` and `zh.ts` (same keys, checked by TypeScript); names that come from the data (categories, kinds, districts, stations, sources) have their Chinese in `web/src/i18n/labels.ts`. `web/scripts/check-i18n.mjs`, run by the build, fails on interface text written into a component.
+
+**Register.** Hong Kong written Chinese (書面語) in Traditional characters, the register of a well-edited Hong Kong app: short, plain, no Cantonese particles (嘅、咗、喺), no Mainland terms (门店、信息、数据), no translationese. Full-width punctuation (，。：；「」（）) and half-width figures; a space between Chinese and Latin letters or figures ("105 間分店", "120 米", "2016 年至今"), none inside a date ("2026年11月", "2026年11月24日"). Shop names and addresses are records and are never translated; when the interface is Chinese they show Chinese first.
+
+**The record-only rules hold in Chinese.** A sign is 在列, 首次列出 or 不再列出. Never 結業, 倒閉, 執笠, 空置, 經營者, 租客; never 評分, 推薦, 最佳, 預測. Unknown is 沒有資料.
+
+### Glossary
+
+One term per concept, used everywhere without exception.
+
+| English | 中文 |
+| --- | --- |
+| OpenWhere | OpenWhere (not translated) |
+| listed / listed now | 在列 / 現時在列 |
+| first listed | 首次列出 |
+| last listed | 最後列出 |
+| no longer listed | 不再列出 |
+| no licence listed now | 現時沒有牌照在列 |
+| sign | 招牌 |
+| sign history | 招牌紀錄 |
+| store change(s) | 更換招牌 ("3 store changes" 更換招牌 3 次) |
+| Store changes since 2016 | 2016 年至今更換招牌次數 |
+| shopfront (a unit on the map) | 舖位 |
+| shop (a business under a sign) | 店舖 |
+| restaurant | 食肆 |
+| restaurants listed now | 現時在列食肆 |
+| street level / upstairs / all floors | 地舖 / 樓上 / 所有樓層 |
+| licence / licence list / licence records | 牌照 / 牌照名單 / 牌照紀錄 |
+| general restaurant / light refreshment / marine restaurant | 普通食肆 / 小食食肆 / 水上食肆 |
+| provisional licence | 暫准牌照 |
+| liquor licence | 酒牌 |
+| outside seating | 露天座位 |
+| brand | 品牌 |
+| chain | 連鎖品牌 |
+| branch | 分店 |
+| chain share | 連鎖佔比 |
+| cuisine | 菜式 |
+| price per person | 人均消費 |
+| district | 地區 |
+| station area | 車站一帶 (旺角站一帶) |
+| across Hong Kong (a comparison) | 全港 ("24% across Hong Kong" 全港為 24%) |
+| nearest MTR exit | 最近港鐵站出口 |
+| rent | 租金 |
+| median | 中位數 |
+| lease (recorded) | 租約 ("from 7 leases" 根據 7 宗租約) |
+| asking rent | 叫價租金 |
+| per sq ft / sq ft | 每呎 / 平方呎 |
+| no longer listed within three years | 三年內不再列出 |
+| distance | 距離 (straight-line 直線距離) |
+| Shops (map mode) | 舖位 |
+| Shop lifespan (map mode) | 招牌存續 |
+| Explore / Tools | 探索 / 工具 |
+| Site check | 選址查看 |
+| Brands | 品牌 |
+| Areas | 地區比較 |
+| New and gone | 新舊招牌 |
+| Shortlist | 候選名單 |
+| Save to shortlist | 加入候選名單 |
+| Compare / Pin (to compare) | 比較 / 加入比較 |
+| My brand | 我的品牌 |
+| Where it is not | 沒有分店的地方 |
+| Chains nearby | 附近的連鎖品牌 |
+| Shops and services nearby | 附近的商店及服務 |
+| Rent nearby | 附近租金 |
+| Check this spot | 查看這個地點 |
+| Filters / Reset | 篩選 / 重設 |
+| Appearance: Light, Dark, Match system | 外觀：淺色、深色、跟隨系統 |
+| About | 關於 |
+| How this is counted | 計算方法 |
+| Show all 156 / Show fewer | 顯示全部 156 項 / 顯示較少 |
+| No data | 沒有資料 |
+| Print / Export CSV | 列印 / 匯出 CSV |
+| Free / Teams (plans) | 免費版 / 團隊版 |
+| access code / Unlock | 存取碼 / 解鎖 |
+| Name not on record | 紀錄上沒有名稱 |
+| Loading… | 載入中… |
+| Save / Saved (shop card) | 儲存 / 已儲存 |
+| Surroundings · Stability · Cost · Access · Anchors (Compare groups) | 周邊 · 招牌變動 · 租金 · 交通 · 商店及服務 |
+| Network by year / Change by year / Net change | 分店網絡逐年變化 / 逐年變化 / 淨變化 |
+| Where it is / What is here / Chains here | 分店分佈 / 菜式分佈 / 區內連鎖品牌 |
+| median stay (of branches no longer listed) | 在列時間中位數 |
+| same cuisine group | 同類菜式 |
+| typical price per person | 常見人均消費 |
+| Also without | 同時沒有 |
+| a small sample | 樣本較少 |
+| area average (rent) | 地區平均 |
+| asking listings | 放盤 |
+| provisional (figure) | 臨時數字 |
+| Chains only | 只顯示連鎖品牌 |
+| approval paper | 審批文件 |
+| Lock / Ask for access | 上鎖 / 申請使用 |
+| Centaline Commercial / Rating and Valuation Department | 中原工商舖 / 差餉物業估價署 |
+
+Cuisine groups, licence types and price bands are in `en.ts` / `zh.ts` (`cuisine.*`, `licence.*`) and `labels.ts`; categories, kinds, districts, MTR stations and exits ("油麻地站 A1 出口") in `labels.ts`.
+
+**Chinese typography.** The size-specific negative tracking on Latin headings and figures is zero when the interface is Chinese (`html:lang(zh)`), headings get a little more leading, and weights stay at 400/500/600 (PingFang HK has no 450). Chart ticks keep "’16" for years and use "11月" for months.
 
 ## Do's and Don'ts
 
@@ -346,7 +483,9 @@ A bottom sheet rising over 320ms, up to 1120px wide, holding up to three pinned 
 - **Do** show the digit with every coloured count, in tabular figures.
 - **Do** float new chrome as a glass card: Frosted Glass, 22px blur at 180% saturation, 0.5px hairline, Float shadow, 14px radius.
 - **Do** emphasise controls with Graphite Ink (or near-white in dark mode), weight and placement.
-- **Do** move with the one ease (`cubic-bezier(0.22, 1, 0.36, 1)`): 200ms for state, 220ms for popovers, 300–340ms for sheets and panels, 450ms for map paint cross-fades, 900ms for fly-to; collapse to 1ms under reduced motion.
+- **Do** move anything a person can grab or that slides (sidebar Home and tool views, bottom sheets, the detail panel) on the spring in `motion/spring.ts`: critically damped by default, started from the current value, velocity carried through a re-target, a little overshoot only after a flick. Sheets track the finger 1:1 from the grab point, project the release velocity (`project()`, 0.995) to choose a detent and rubber-band past the ends; enter and exit follow one path.
+- **Do** give feedback on pointer-down: every button scales to 0.96 (wide rows 0.985 with a darker fill) instantly and eases back on release.
+- **Do** use the one ease (`cubic-bezier(0.22, 1, 0.36, 1)`) for state changes: 200ms for state, 220ms for popovers, 450ms for map paint cross-fades, 900ms for fly-to. Under reduced motion springs jump and a short cross-fade stands in; reduced transparency makes glass solid; more contrast firms hairlines and secondary ink.
 - **Do** keep the basemap pale and low-chroma so the ramp stays the loudest thing on screen; swap the zero step to Receding Slate on the dark map.
 - **Do** set Chinese and English side by side, Chinese first for sign names.
 - **Do** keep map labels above the heat wash.

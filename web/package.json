@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "node scripts/check-no-fixtures.mjs && tsc --noEmit -p . && vite build",
+    "build": "node scripts/check-no-fixtures.mjs && node scripts/check-address.mjs && node scripts/check-plans.mjs && tsc --noEmit -p . && vite build",
     "preview": "vite preview"
   },
   "dependencies": {

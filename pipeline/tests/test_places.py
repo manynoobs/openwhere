@@ -1,0 +1,402 @@
+"""Tests for pipeline/places.py: name cleaning, brand table and de-duplication.
+
+    python3 -m unittest pipeline/tests/test_places.py
+"""
+import os
+import sys
+import unittest
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import places as P  # noqa: E402
+import hkaddress as H  # noqa: E402
+
+SCRAPER = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
+                       "hk-catering-scraper")
+
+
+def item(src, en="", b="", lat=22.3, lon=114.17, a="", tc=""):
+    return {"c": "x", "k": "x", "en": en, "tc": tc, "b": b, "a": a, "src": src, "lat": lat, "lon": lon}
+
+
+def north(lat, metres):
+    return lat + metres / 111320.0
+
+
+class CleanName(unittest.TestCase):
+    def test_title_cases_shouting(self):
+        self.assertEqual(P.clean_name("FORTUNE PHARMACY"), "Fortune Pharmacy")
+        self.assertEqual(P.clean_name("HONG KONG ACADEMY OF FINE ARTS"), "Hong Kong Academy of Fine Arts")
+
+    def test_keeps_acronyms_and_tokens_with_digits(self):
+        self.assertEqual(P.clean_name("MTR TAI PO MARKET STATION"), "MTR Tai Po Market Station")
+        self.assertEqual(P.clean_name("SHOP 2A, G/F, 1 GAGE STREET"), "Shop 2A, G/F, 1 Gage Street")
+        self.assertEqual(P.clean_name("YMCA COLLEGE"), "YMCA College")
+
+    def test_apostrophe_and_hyphen(self):
+        self.assertEqual(P.clean_name("WATSON'S THE CHEMIST"), "Watson's the Chemist")
+        self.assertEqual(P.clean_name("TSUEN WAN-NORTH"), "Tsuen Wan-North")
+
+    def test_brand_spellings(self):
+        self.assertEqual(P.clean_name("7-ELEVEN FOOD STORE"), "7-Eleven Food Store")
+        self.assertEqual(P.clean_name("PARK'N SHOP"), "PARKnSHOP")
+        self.assertEqual(P.clean_name("Park'N Shop"), "PARKnSHOP")
+        self.assertEqual(P.clean_name("AEON STYLE KORNHILL"), "AEON Style Kornhill")
+        self.assertEqual(P.clean_name("YATA SUPERMARKET"), "YATA Supermarket")
+
+    def test_leaves_mixed_case_alone(self):
+        self.assertEqual(P.clean_name("Market Place by Jasons"), "Market Place by Jasons")
+        self.assertEqual(P.clean_name("惠康"), "惠康")
+
+    def test_placeholders_become_blank(self):
+        for t in ("No Record", "(NO RECORD FOUND)", "(沒有記錄)", "沒有記錄", "沒有紀錄", "(Not provided)", "N.A.", ""):
+            self.assertEqual(P.clean_name(t), "", t)
+
+    def test_split_names(self):
+        self.assertEqual(P.split_names("百佳", "百佳"), ("", "百佳"))
+        self.assertEqual(P.split_names("PARKnSHOP", "PARKnSHOP"), ("PARKnSHOP", ""))
+        self.assertEqual(P.split_names("Wellcome", "惠康"), ("Wellcome", "惠康"))
+
+
+class Brands(unittest.TestCase):
+    def check(self, expected, *fields):
+        self.assertEqual(P.match_brand(*fields)[0], expected, fields)
+
+    def test_convenience(self):
+        self.check("7-Eleven", "7-ELEVEN FOOD STORE (TAI PO)")
+        self.check("7-Eleven", "", "七.十一便利店")
+        self.check("7-Eleven", "7-11")
+        self.check("Circle K", "CIRCLE K CONV. STORES")
+        self.check("Circle K", "", "OK便利店-翠寧花園")
+
+    def test_supermarket_banners_before_parent(self):
+        self.check("Fusion", "fusion by PARKnSHOP")
+        self.check("International", "International by PARKnSHOP")
+        self.check("PARKnSHOP", "PARK'N SHOP")
+        self.check("PARKnSHOP", "", "百佳超級市場")
+        self.check("Living Plaza by AEON", "LIVING PLAZA BY AEON")
+        self.check("AEON", "AEON STYLE Kornhill-Supermarket")
+        self.check("Market Place", "Market Place by Jasons")
+        self.check("Wellcome", "WELLCOME SUPERMARKET")
+        self.check("759 Store", "", "759阿信屋")
+
+    def test_health_and_beauty(self):
+        self.check("Mannings", "MANNINGS PLUS")
+        self.check("Watsons", "WATSON'S THE CHEMIST")
+        self.check("Sa Sa", "SA SA COSMETIC COMPANY LIMITED")
+        self.check("Japan Home Centre", "JHC")
+
+    def test_no_false_matches(self):
+        self.check("", "Taste of Asia Restaurant")
+        self.check("", "Welcome Restaurant")
+        self.check("", "FU MING DISPENSARY")
+        self.check("", "Watsons Water")
+        self.check("", "No. 7590 Lot")
+
+    def test_inferred_brand_needs_five(self):
+        fs = [item("fehd", en="Tong Shing Bakery") for _ in range(5)] + [item("fehd", en="Bakery")] * 6
+        fs += [item("fehd", en="Lonely Shop") for _ in range(4)]
+        added = P.infer_brands(fs)
+        self.assertEqual(added, {"Tong Shing Bakery": 5})
+        self.assertEqual(fs[-1]["b"], "")
+
+
+class Dedupe(unittest.TestCase):
+    def test_same_brand_within_40m_merges_and_keeps_first(self):
+        gov = item("igeocom", en="7-Eleven-Tai Po", b="7-Eleven", a="Shop 1, Tai Po")
+        osm = item("osm", en="7-Eleven", b="7-Eleven", lat=north(22.3, 30), tc="7-11")
+        out = P.dedupe([gov, osm])
+        self.assertEqual(len(out), 1)
+        self.assertEqual(out[0]["src"], "igeocom")
+        self.assertEqual(out[0]["lat"], 22.3)
+        self.assertEqual(out[0]["tc"], "7-11")  # blank filled from the merged row
+
+    def test_far_apart_stays_two(self):
+        out = P.dedupe([item("igeocom", b="7-Eleven"), item("osm", b="7-Eleven", lat=north(22.3, 60))])
+        self.assertEqual(len(out), 2)
+
+    def test_different_brand_stays_two(self):
+        out = P.dedupe([item("igeocom", b="7-Eleven"), item("osm", b="Circle K", lat=north(22.3, 5))])
+        self.assertEqual(len(out), 2)
+
+    def test_same_source_never_merges(self):
+        out = P.dedupe([item("igeocom", b="7-Eleven"), item("igeocom", b="7-Eleven", lat=north(22.3, 10))])
+        self.assertEqual(len(out), 2)
+
+    def test_one_row_per_source_closest_first(self):
+        a = item("igeocom", b="Wellcome")
+        b = item("igeocom", b="Wellcome", lat=north(22.3, 35))
+        c = item("drugoffice", b="Wellcome", lat=north(22.3, 33))
+        out = P.dedupe([a, b, c])
+        self.assertEqual(len(out), 2)
+        merged = [k for k in out if len(k["_srcs"]) == 2]
+        self.assertEqual(merged[0]["lat"], b["lat"])  # c went to the nearer b
+
+    def test_unbranded_merges_on_name(self):
+        out = P.dedupe([item("drugoffice", en="FU MING DISPENSARY"),
+                        item("osm", en="Fu Ming Dispensary", lat=north(22.3, 20))])
+        self.assertEqual(len(out), 1)
+
+    def test_far_apart_with_matching_address_merges(self):
+        a = item("igeocom", b="7-Eleven", a="Shop No. 96, Level 1, Uptown Plaza, Tai Po, N.T.")
+        b = item("drugoffice", b="7-Eleven", lat=north(22.3, 300), a="SHOP NO.96, LEVEL 1, UPTOWN PLAZA, TAI PO, NT")
+        self.assertEqual(len(P.dedupe([a, b])), 1)
+        c = item("drugoffice", b="7-Eleven", lat=north(22.3, 300), a="G/F, 7 SHING ON STREET, SHAU KEI WAN")
+        self.assertEqual(len(P.dedupe([a, c])), 2)
+
+    def test_merge_loose_and_register_only(self):
+        kept = P.dedupe([item("igeocom", b="7-Eleven"), item("drugoffice", b="7-Eleven", lat=north(22.3, 120))])
+        self.assertEqual(len(kept), 2)
+        self.assertEqual(len(P.merge_loose(kept, 150)), 1)
+        many = [item("igeocom", b="7-Eleven", lon=114.0 + i * 0.01) for i in range(20)]
+        many.append(item("osm", b="7-Eleven", lat=22.45))
+        kept, dropped = P.register_only(P.dedupe(many))
+        self.assertEqual(len(kept), 20)
+        self.assertEqual(dropped["7-Eleven"], 1)
+
+
+
+def loc_row(banner, name_en="", name_tc="", addr_en="", addr_tc="", lat="22.3", lon="114.17", how="locator"):
+    return {"banner": banner, "name_en": name_en, "name_tc": name_tc, "address_en": addr_en, "address_tc": addr_tc,
+            "lat": lat, "lon": lon, "placed_by": how if lat else ""}
+
+
+class Locators(unittest.TestCase):
+    """A chain's own store list decides where its branches are."""
+
+    def loc(self, *rows, src="loc_wellcome"):
+        placed, unplaced = P.locator_rows(list(rows), src)
+        return placed, unplaced
+
+    def test_rows_take_brand_category_and_names(self):
+        placed, unplaced = self.loc(loc_row("Wellcome", "Belcher's Street", "卑路乍街", "G/F, 46A Belcher's Street"),
+                                    loc_row("Daiso", "DAISO Japan Tai Po Shop", "", "Shop 1, Tai Po", lat=""),
+                                    loc_row("KOMEDA's Coffee", "KOMEDA'S Coffee AEON STYLE Kornhill"))
+        self.assertEqual(len(placed), 1)
+        w = placed[0]
+        self.assertEqual((w["c"], w["k"], w["b"]), ("supermarket", "supermarket", "Wellcome"))
+        self.assertEqual((w["en"], w["tc"]), ("Wellcome Belcher's Street", "惠康 卑路乍街"))
+        self.assertEqual([(u["c"], u["b"]) for u in unplaced], [("household", "Daiso")])  # cafe counter left out
+        snack, _ = self.loc(loc_row("759 Store", "759 Store Tai Po Store"), src="loc_759")
+        self.assertEqual((snack[0]["c"], snack[0]["k"]), ("supermarket", "snack"))
+
+    def test_listed_branch_absorbs_register_rows_and_unlisted_place_is_dropped(self):
+        listed, _ = self.loc(loc_row("Wellcome", "Tai Po", addr_en="Shop 1, G/F, Uptown Plaza, Tai Po"))
+        gov = item("igeocom", en="Wellcome", b="Wellcome", lat=north(22.3, 25), a="Shop 1, Uptown Plaza, Tai Po")
+        permit = item("fehd_permit", en="Wellcome", b="Wellcome", lat=north(22.3, 900), a="Shop 9, Fu Heng, Tai Po")
+        osm = item("osm", en="Wellcome", b="Wellcome", lat=north(22.3, 2000))
+        other = item("igeocom", en="PARKnSHOP", b="PARKnSHOP", lat=north(22.3, 5000))
+        kept, dropped, stale = P.finish(listed + [gov, permit, osm, other], ("igeocom",), {"Wellcome"})
+        brands = sorted(k["b"] for k in kept)
+        self.assertEqual(brands, ["PARKnSHOP", "Wellcome"])
+        w = next(k for k in kept if k["b"] == "Wellcome")
+        self.assertEqual(w["src"], "loc_wellcome")
+        self.assertEqual(w["_srcs"], {"loc_wellcome", "igeocom"})
+        self.assertEqual(w["lat"], gov["lat"])  # the register's position ranks before the list's own
+        self.assertEqual(stale["Wellcome"], 2)  # the permit-only and the OSM-only place
+        self.assertEqual(sum(dropped.values()), 0)
+
+    def test_every_listed_branch_stays_even_when_close(self):
+        a = loc_row("7-Eleven", addr_en="Shop A, 1 Nathan Road")
+        b = loc_row("7-Eleven", addr_en="Shop B, 5 Nathan Road", lat=str(north(22.3, 20)))
+        listed, _ = self.loc(a, b, src="loc_7eleven")
+        gov = item("igeocom", en="7-Eleven", b="7-Eleven", lat=north(22.3, 10))
+        kept, _d, stale = P.finish(listed + [gov], ("igeocom",), {"7-Eleven"})
+        self.assertEqual(len(kept), 2)
+        self.assertEqual(sum(stale.values()), 0)
+        self.assertEqual(sum("igeocom" in k["_srcs"] for k in kept), 1)
+
+    def test_place_with_a_listed_position_keeps_it_over_an_address_lookup(self):
+        listed, _ = self.loc(loc_row("Kai Bo", addr_en="G/F, 210 Aberdeen Main Road", how="als"), src="loc_kai_bo")
+        lic = item("fehd", en="Kai Bo", b="Kai Bo", lat=north(22.3, 30))
+        kept, _d, _s = P.finish(listed + [lic], ("fehd",), {"Kai Bo"})
+        self.assertEqual(kept[0]["lat"], lic["lat"])  # a licence's position ranks before a looked-up address
+
+    def test_register_rule_still_applies_to_chains_without_a_list(self):
+        many = [item("igeocom", b="PARKnSHOP", lon=114.0 + i * 0.01) for i in range(20)]
+        many.append(item("fehd_permit", b="PARKnSHOP", lat=22.45))
+        kept, dropped, stale = P.finish(many, ("igeocom",), {"Wellcome"})
+        self.assertEqual((len(kept), dropped["PARKnSHOP"], sum(stale.values())), (20, 1, 0))
+
+    def test_unplaced_branch_takes_position_of_same_brand_row_at_same_premises(self):
+        _, unplaced = self.loc(loc_row("759 Store", "Wan Tsui", addr_en="Shop No. 111, 1/F., Wan Tsui Shopping Centre, "
+                                       "Chai Wan", lat=""),
+                               loc_row("759 Store", "Lok Wah", addr_en="Shop No. 306, 3/F., Lok Wah Shopping Centre", lat=""),
+                               src="loc_759")
+        permit = item("fehd_permit", b="759 Store", lat=22.26, lon=114.24,
+                      a="SHOP 111, 1/F, WAN TSUI SHOPPING CENTRE, WAN TSUI ESTATE, CHAI WAN")
+        other_shop = item("osm", b="759 Store", lat=22.32, lon=114.22, a="Shop 101, Lok Wah Shopping Centre")
+        placed = P.place_by_brand(unplaced, [permit, other_shop])
+        self.assertEqual([p["en"] for p in placed], ["759 Store Wan Tsui"])
+        self.assertEqual((placed[0]["lat"], placed[0]["lon"]), (22.26, 114.24))
+        self.assertIsNone(unplaced[1]["lat"])  # another shop in the same centre is not the same branch
+
+
+def fehd_row(source, code, en, tc, addr_en, addr_tc="", lat="22.3", lon="114.17", lic="1"):
+    return {"source": source, "type_code": code, "licence_no": lic, "name_en": en, "name_tc": tc,
+            "address_en": addr_en, "address_tc": addr_tc, "lat": lat, "lon": lon}
+
+
+class Addresses(unittest.TestCase):
+    def test_same_shop_written_two_ways(self):
+        a = H.parse("PORTION OF SHOP NOS 19 AND 20A (PORTION) 1/F, INDIHOME, 138 YEUNG UK ROAD, TSUEN WAN")
+        b = H.parse("PORTION OF SHOP NOS. 19 & 20A (PORTION A), 1/F, INDIHOME, 138 YEUNG UK RD, TSUEN WAN, NT")
+        self.assertEqual(H.relation(a, b), "premises")
+
+    def test_same_building_other_shop(self):
+        a = H.parse("SHOP 10, G/F, POLLY COURT, 53 BULKELEY STREET, HUNG HOM, KOWLOON")
+        b = H.parse("SHOP NO.2, G/F, POLLY COURT, 53 BULKELEY ST, HUNGHOM, KOWLOON")
+        self.assertEqual(H.relation(a, b), "building")
+
+    def test_other_building(self):
+        a = H.parse("G/F, 286 LAI CHI KOK ROAD, SHAM SHUI PO")
+        b = H.parse("G/F, 290 LAI CHI KOK ROAD, SHAM SHUI PO")
+        self.assertEqual(H.relation(a, b), "")
+
+    def test_number_ranges_and_lists(self):
+        p = H.parse("SHOP NOS. G26-G31 (PORTION) ON GROUND FLOOR, TAI ON BUILDING, NO. 57-87 SHAU KEI WAN ROAD")
+        self.assertIn("s:SHAU KEI WAN ROAD:61", p["keys"])
+        self.assertIn("G28", p["shops"])
+        self.assertEqual(p["floors"], {"GF"})
+        p = H.parse("SHOP NO. 1, G/F, WINDLAND BUILDING, 1A-1F, 1, 3, 13, SHIU CHE KWUN STREET, YUEN LONG")
+        self.assertIn("s:SHIU CHE KWUN STREET:13", p["keys"])
+        self.assertIn("s:SHIU CHE KWUN STREET:1A", p["keys"])
+        self.assertEqual(p["shops"], {"1"})
+        p = H.parse("Shop Nos. A2, A3 & A4, G/F, Yun Kai Building, Nos. 466-472 Nathan Road")
+        self.assertEqual(p["shops"], {"A2", "A3", "A4"})
+
+    def test_chinese_street_number(self):
+        a = H.parse("", "新界元朗鳳翔路 69 號 建輝大廈地下18號舖位")
+        b = H.parse("", "元朗鳳翔路69號地下")
+        self.assertTrue(a["keys"] & b["keys"])
+
+    def test_no_shop_no_floor_detail_is_building_only(self):
+        a = H.parse("G/F, 22 YEE ON STREET, KWUN TONG")
+        b = H.parse("1/F, 22 YEE ON STREET, KWUN TONG")
+        self.assertEqual(H.relation(a, b), "building")
+        self.assertEqual(H.relation(a, H.parse("G/F., 22 YEE ON ST, KWUN TONG, KOWLOON")), "premises")
+
+    def test_query_text_drops_shop_and_floor(self):
+        self.assertEqual(H.query_text("SHOP NO. 18, G/F, KIN FAI BUILDING, 69 FUNG CHEUNG ROAD, YUEN LONG"),
+                         "KIN FAI BUILDING, 69 FUNG CHEUNG ROAD, YUEN LONG")
+
+
+class AddressLookupCheck(unittest.TestCase):
+    """fehd.py keeps an Address Lookup Service answer only when it names the written building or street number."""
+
+    @classmethod
+    def setUpClass(cls):
+        sys.path.insert(0, SCRAPER)
+        import fehd  # noqa: E402
+        cls.fehd = fehd
+
+    @staticmethod
+    def answer(street, no, building="", score=85.0, chi_street="", lat="22.31544", lon="114.22249"):
+        return {"SuggestedAddress": [{"Address": {"PremisesAddress": {
+            "EngPremisesAddress": {"BuildingName": building, "EngStreet": {"StreetName": street, "BuildingNoFrom": no}},
+            "ChiPremisesAddress": {"ChiStreet": {"StreetName": chi_street, "BuildingNoFrom": no}},
+            "GeospatialInformation": {"Latitude": lat, "Longitude": lon}}},
+            "ValidationInformation": {"Score": score}}]}
+
+    def test_agreeing_street_number(self):
+        parsed = H.parse("G/F, 22-26 YEE ON STREET, KWUN TONG, KOWLOON")
+        got = self.fehd.als_check(self.answer("YEE ON STREET", "23"), parsed, "")
+        self.assertEqual(got["agree"], ["street"])
+        self.assertAlmostEqual(got["lat"], 22.31544)
+
+    def test_other_street_is_not_agreement(self):
+        # the service's best guess for a shopping centre it does not know: a village street far away
+        parsed = H.parse("SHOP NO. S101, 1/F, CHUK YUEN SHOPPING CENTRE, CHUK YUEN ESTATE, WONG TAI SIN")
+        got = self.fehd.als_check(self.answer("WONG CHUK YUEN", "101", score=77.0), parsed, "")
+        self.assertEqual(got["agree"], [])
+
+    def test_building_name_agreement(self):
+        parsed = H.parse("SHOP NO. 18, G/F, KIN FAI BUILDING, YUEN LONG")
+        got = self.fehd.als_check(self.answer("FUNG CHEUNG ROAD", "69", building="KIN FAI BUILDING"), parsed, "")
+        self.assertIn("name", got["agree"])
+
+    def test_no_answer(self):
+        self.assertIsNone(self.fehd.als_check({"SuggestedAddress": []}, H.parse("1 X ROAD"), ""))
+
+
+class Permits(unittest.TestCase):
+    def test_permit_kinds(self):
+        self.assertEqual(P.food_kind({"IT", "IG"}), "herbal_tea")
+        self.assertEqual(P.food_kind({"IB"}), "drinks")
+        self.assertEqual(P.food_kind({"XC", "IG"}), "cut_fruit")
+        self.assertEqual(P.food_kind({"XS", "XO"}), "seafood")
+        self.assertEqual(P.food_kind({"IS"}), "seafood")
+        self.assertEqual(P.food_kind({"IG"}), "frozen_confection")
+        self.assertEqual(P.food_kind({"XM"}), "other")
+        self.assertEqual(P.food_kind({"IC"}), "vending")
+        self.assertEqual(P.food_kind({"IC", "XM"}), "other")
+        # a licence names the shop; a permit does not change it
+        self.assertEqual(P.food_kind({"FF", "IG"}), "food_factory")
+        self.assertEqual(P.food_kind({"FB", "IT"}), "bakery")
+
+    def test_kinds_have_labels(self):
+        labels = {k for k, _l in dict((c, ks) for c, _lab, ks in P.CATEGORIES)["food_shop"]}
+        for k in P.LICENCE_ORDER + P.PERMIT_ORDER:
+            self.assertIn(k, labels)
+
+    def test_build_fehd_collapses_permit_into_licence(self):
+        rows = [fehd_row("food", "FB", "TONG SHING BAKERY", "", "G/F, 1 X STREET", lic="a"),
+                fehd_row("permit", "IG", "TONG SHING BAKERY", "", "G/F, 1 X STREET", lic="b"),
+                fehd_row("permit", "IT", "", "海天堂", "SHOP 3, G/F, 9 Y ROAD", lat="22.31", lic="c")]
+        out = P.build_fehd(rows)
+        self.assertEqual(len(out), 2)
+        bakery = [p for p in out if p["k"] == "bakery"][0]
+        self.assertEqual(bakery["_permits"], 1)
+        self.assertFalse(P.permit_only(bakery))
+        tea = [p for p in out if p["k"] == "herbal_tea"][0]
+        self.assertTrue(P.permit_only(tea))
+
+    def permit(self, en="", tc="", addr="SHOP 3, G/F, 9 Y ROAD", lat=22.3, b=""):
+        p = P.place("food_shop", "other", en, tc, lat, 114.17, "fehd", b, addr)
+        p.update(_codes=["XM"], _permits=1, _addr=(addr, ""), _group="")
+        return p
+
+    def test_absorbed_by_restaurant_of_same_name(self):
+        unit = {"type": "Feature", "geometry": {"type": "Point", "coordinates": [114.17, north(22.3, 25)]},
+                "properties": {"en": "SHOP 1, G/F, 9 Y ROAD", "tc": "", "s": "壽司郎 · SUSHIRO"}}
+        kept, absorbed = P.absorb_permits([self.permit("Sushiro")], P.unit_refs([unit]))
+        self.assertEqual(kept, [])
+        self.assertEqual(absorbed["restaurant"], 1)
+
+    def test_absorbed_by_same_premises_without_name(self):
+        store = P.place("convenience", "convenience", "7-Eleven", "", north(22.3, 10), 114.17, "igeocom", "7-Eleven",
+                        "Shop 3, G/F, No. 9 Y Road")
+        kept, absorbed = P.absorb_permits([self.permit("No Record")], P.ref_points([store], "convenience"))
+        self.assertEqual(kept, [])
+        self.assertEqual(absorbed["convenience"], 1)
+
+    def test_company_name_absorbed_by_its_chain(self):
+        store = P.place("supermarket", "supermarket", "Wellcome", "", north(22.3, 30), 114.17, "igeocom", "Wellcome",
+                        "Shop 8, G/F, 20 Z Street")
+        kept, _ = P.absorb_permits([self.permit("The Dairy Farm Company, Limited", addr="Shop 8 (Portion), G/F, 20 Z St")],
+                                   P.ref_points([store], "supermarket"))
+        self.assertEqual(kept, [])
+
+    def test_other_shop_in_same_building_stays(self):
+        store = P.place("convenience", "convenience", "7-Eleven", "", north(22.3, 10), 114.17, "igeocom", "7-Eleven",
+                        "Shop 1, G/F, No. 9 Y Road")
+        kept, absorbed = P.absorb_permits([self.permit("", "好好涼茶")], P.ref_points([store], "convenience"))
+        self.assertEqual(len(kept), 1)
+        self.assertEqual(sum(absorbed.values()), 0)
+
+    def test_same_name_far_away_stays(self):
+        store = P.place("convenience", "convenience", "7-Eleven", "", north(22.3, 80), 114.17, "igeocom", "7-Eleven",
+                        "Shop 3, G/F, No. 9 Y Road")
+        kept, _ = P.absorb_permits([self.permit("7-Eleven", b="7-Eleven")], P.ref_points([store], "convenience"))
+        self.assertEqual(len(kept), 1)
+
+    def test_licensed_shop_never_absorbed(self):
+        shop = self.permit("Sushiro")
+        shop["_codes"] = ["FF", "XS"]
+        unit = {"type": "Feature", "geometry": {"type": "Point", "coordinates": [114.17, 22.3]},
+                "properties": {"en": "", "tc": "", "s": "SUSHIRO"}}
+        kept, _ = P.absorb_permits([shop], P.unit_refs([unit]))
+        self.assertEqual(len(kept), 1)
+
+
+if __name__ == "__main__":
+    unittest.main()

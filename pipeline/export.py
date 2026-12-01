@@ -43,7 +43,10 @@ def listed_flags(rec, latest):
         if not started:
             out.append("0")
             continue
-        active = any(date.fromisoformat(h["last_seen"]) >= ref.replace(day=1) for h in started)
+        # listed in the reference month; for the latest year, in the latest file itself, which
+        # differs only when two files fall in one month (1 and 30 Nov 2026, see extend.py)
+        since = ref if ref == latest else ref.replace(day=1)
+        active = any(date.fromisoformat(h["last_seen"]) >= since for h in started)
         out.append("1" if active else "2")
     return "".join(out)
 

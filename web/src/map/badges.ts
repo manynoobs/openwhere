@@ -95,6 +95,8 @@ export function registerBadges(map: MLMap, dark: boolean) {
     for (const state of ["f", "h"] as BadgeState[]) {
       const name = badgeName(label, state);
       if (!map.hasImage(name)) map.addImage(name, pin(label, state, step, pr), { pixelRatio: pr });
+      // the zero step deepens on the dark map, so its pins are redrawn when the theme changes
+      else if (label === "0") map.updateImage(name, pin(label, state, step, pr));
     }
   }
 }

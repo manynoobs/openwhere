@@ -1,0 +1,51 @@
+/* Areas: the table of areas is its own. Everything else (title, figure, groups, notes, pickers,
+   disclosures) comes from tools.css. */
+
+.aw-tools { display: grid; gap: 8px; margin: 8px 0 4px; }
+.aw-showing { margin: 0; font-size: 12.5px; color: var(--ink-3); line-height: 1.7; }
+
+.aw-table { margin: 4px -8px 0; }
+.aw-row {
+  width: 100%; min-height: 40px; display: grid; grid-template-columns: minmax(0, 1fr) 84px 84px; column-gap: 8px; align-items: center;
+  border: 0; background: transparent; padding: 8px; border-radius: 9px; text-align: left; color: var(--ink); font-size: 13.5px;
+}
+.aw-rows { list-style: none; margin: 0; padding: 0; }
+.aw-rows li { content-visibility: auto; contain-intrinsic-size: auto 40px; }
+.aw-rows li + li .aw-row { box-shadow: 0 -0.5px 0 var(--line); }
+.aw-rows li:hover + li .aw-row, .aw-rows li:hover .aw-row { box-shadow: none; }
+button.aw-row:hover { background: var(--fill); }
+.aw-rows button.aw-row:active { scale: 0.985; background: var(--fill-2); transition-duration: 0ms; }
+.aw-n { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.aw-n small { font-size: 12px; color: var(--ink-3); margin-left: 3px; }
+.aw-c { text-align: right; font-size: 13.5px; font-weight: 500; }
+.aw-c.nodata { color: var(--ink-3); font-weight: 400; font-size: 12.5px; }
+.aw-none { padding: 0 8px; }
+
+.aw-head { min-height: 0; padding-top: 4px; padding-bottom: 6px; align-items: end; }
+.aw-h {
+  border: 0; background: transparent; padding: 2px 0; font: inherit; font-size: 12px; line-height: 1.25; color: var(--ink-3);
+  display: flex; align-items: flex-end; gap: 3px; border-radius: 5px; min-width: 0;
+}
+.aw-h.aw-n { justify-content: flex-start; text-align: left; }
+.aw-h.aw-c { justify-content: flex-end; text-align: right; font-weight: 400; }
+.aw-h:hover { color: var(--ink); }
+.aw-h[aria-sort] { color: var(--ink); font-weight: 600; }
+.aw-arrow { flex: none; margin-bottom: 3px; }
+.aw-hk { background: var(--fill); }
+.aw-hk .aw-n { font-weight: 600; }
+.aw-hk + .aw-rows { margin-top: 2px; }
+
+.aw-end { margin-top: 16px; }
+
+@media (max-width: 720px) {
+  .aw-row { grid-template-columns: minmax(0, 1fr) 80px 80px; }
+}
+@media (prefers-contrast: more) {
+  .aw-rows li + li .aw-row { box-shadow: 0 -1px 0 var(--line-strong); }
+}
+
+/* sorting by a figure outside the plan: the header carries a small lock and opens the Teams sheet */
+.aw-h.locked svg { flex: none; margin-bottom: 2px; }
+
+/* Chinese headers: two short lines, never broken mid-word */
+html:lang(zh) .aw-h span { word-break: keep-all; white-space: nowrap; }

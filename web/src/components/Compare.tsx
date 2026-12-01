@@ -3,8 +3,10 @@ import { loadUnit, monthYear, signNames } from "../data";
 import { STEPS, stepOf } from "../ramp";
 import { YEARS, type SignHistory, type UnitDetail } from "../types";
 import { Icon } from "./Icon";
+import { fmt, getLang, t, useT } from "../i18n";
+import type { ReactNode } from "react";
 import { PinMark } from "./PinMark";
-import { shortAddress } from "./Search";
+import { addressTitle, addressTitleZh } from "../address";
 
 const T0 = Date.UTC(2016, 0, 1);
 const T1 = Date.UTC(2027, 0, 1);
@@ -28,18 +30,27 @@ const nameOf = (h: SignHistory) => {
     const n = signNames(x);
     if (n.length) return n[0];
   }
-  return "Sign not recorded";
+  return t("record.signNotRecorded");
 };
+
+/** a message with its figure in bold: the first place the figure appears that is not a distance */
+function bold(text: string, n: number | string): ReactNode {
+  const s = typeof n === "number" ? fmt.num(n) : n;
+  // the figure on its own: not the "2" inside "200 m", and not "200" in "within 200 m" when n is 200
+  const m = new RegExp(`(^|[^\\d,.])${s.replace(/[,.%]/g, "\\$&")}(?![\\d,.])(?!\\s?(?:m\\b|km\\b|米|公里))`).exec(text);
+  if (!m) return text;
+  const i = m.index + m[1].length;
+  return (
+    <>
+      {text.slice(0, i)}
+      <b>{s}</b>
+      {text.slice(i + s.length)}
+    </>
+  );
+}
 
 const years = (a: string, b: string) => (Date.parse(b) - Date.parse(a)) / (365.25 * 864e5);
 
-/** "G/F, 100 Portland Street, Yau Ma Tei" -> ["100 Portland Street", "G/F · Yau Ma Tei"] */
-function addressLines(en: string) {
-  const parts = shortAddress(en).split(/,\s*/);
-  const street = parts.findIndex((p) => /^\d/.test(p) || /street|road|avenue|lane|terrace/i.test(p));
-  if (street < 0) return [parts[0], parts.slice(1).join(" · ")];
-  return [parts[street], [...parts.slice(0, street), ...parts.slice(street + 1)].join(" · ")];
-}
 
 /** what the map knows about a pinned shopfront's surroundings, worked out in App */
 export interface CompareFacts {
@@ -61,15 +72,16 @@ interface Props {
 }
 
 export function CompareSheet({ ids, facts, onClose, onUnpin, onOpen }: Props) {
+  const t = useT();
   const units = usePinned(ids);
   const empty = Math.max(0, 3 - ids.length);
   return (
-    <section className="sheet glass" aria-label="Compare pinned shopfronts">
+    <section className="sheet glass" aria-label={t("compare.aria")}>
       <header className="sheet-head">
-        <h2>Compare</h2>
-        <span className="sheet-count num">{ids.length} of 3 pinned</span>
+        <h2>{t("compare.title")}</h2>
+        <span className="sheet-count num">{t("compare.count", { n: ids.length })}</span>
         <span className="sheet-spacer" />
-        <button className="close" aria-label="Close compare" onClick={onClose}>
+        <button className="close" aria-label={t("compare.close")} onClick={onClose}>
           <Icon name="close" size={16} />
         </button>
       </header>
@@ -78,7 +90,7 @@ export function CompareSheet({ ids, facts, onClose, onUnpin, onOpen }: Props) {
           <span />
           <div className="cmp-years">
             {YEARS.map((y) => (
-              <span key={y}>{y === 2016 || y === 2026 || y % 2 === 0 ? `’${String(y).slice(2)}` : ""}</span>
+              <span key={y}>{y === 2016 || y === 2026 || y % 2 === 0 ? fmt.yearTick(y) : ""}</span>
             ))}
           </div>
         </div>
@@ -88,7 +100,7 @@ export function CompareSheet({ ids, facts, onClose, onUnpin, onOpen }: Props) {
         {Array.from({ length: empty }, (_, i) => (
           <div className="cmp-lane cmp-empty" key={`e${i}`}>
             <span className="cmp-empty-pin" />
-            <span>Pin another shopfront from its history panel to compare it here</span>
+            <span>{t("compare.empty")}</span>
           </div>
         ))}
       </div>
@@ -96,12 +108,13 @@ export function CompareSheet({ ids, facts, onClose, onUnpin, onOpen }: Props) {
   );
 }
 
-const rivalsWord = (f: CompareFacts) => `${f.cuisine ? `${f.cuisine} ` : ""}${f.rivals === 1 ? "shop" : "shops"} within 200 m`;
 
 function Lane({ u, f, onOpen, onUnpin }: { u: UnitDetail; f?: CompareFacts; onOpen: () => void; onUnpin: () => void }) {
+  const t = useT();
   const hs = u.sign_histories;
   const now = hs.find((h) => h.listed_in_latest_snapshot);
-  const [line1, line2] = addressLines(u.address_en);
+  // the street as the title, the rest of the record under it; Chinese first when the interface is Chinese
+  const [line1, line2] = (getLang() === "zh" && addressTitleZh(u.address_tc)) || addressTitle(u.address_en);
   const longest = Math.max(...hs.map((h) => years(h.first_seen, h.last_seen)));
   const gapMonths = u.unlisted_gaps.reduce((a, g) => a + g.months, 0);
   const changeAt = new Map(u.changes.map((c, i) => [c.first_seen, i + 1]));
@@ -119,11 +132,11 @@ function Lane({ u, f, onOpen, onUnpin }: { u: UnitDetail; f?: CompareFacts; onOp
     <div className="cmp-lane">
       <div className="cmp-who">
         <PinMark n={u.store_changes} size={26} />
-        <button className="cmp-addr" onClick={onOpen} title="Open history">
+        <button className="cmp-addr" onClick={onOpen} title={t("compare.open")}>
           <b>{line1}</b>
           <small>{line2}</small>
         </button>
-        <button className="unpin" aria-label="Unpin" onClick={onUnpin}>
+        <button className="unpin" aria-label={t("compare.unpin")} onClick={onUnpin}>
           <Icon name="x" size={14} />
         </button>
       </div>
@@ -140,8 +153,8 @@ function Lane({ u, f, onOpen, onUnpin }: { u: UnitDetail; f?: CompareFacts; onOp
                 key={i}
                 className={`cmp-band ${h.listed_in_latest_snapshot ? "now" : ""}`}
                 style={{ left: `calc(${a * 100}% + 1.5px)`, width: `calc(${(b - a) * 100}% - 3px)` }}
-                title={`${nameOf(h)} · ${h.listed_before_2016 ? "before 2016" : monthYear(h.first_seen)} – ${
-                  h.listed_in_latest_snapshot ? "now" : monthYear(h.last_seen)
+                title={`${nameOf(h)} · ${h.listed_before_2016 ? t("record.before2016") : monthYear(h.first_seen)} – ${
+                  h.listed_in_latest_snapshot ? t("record.now") : monthYear(h.last_seen)
                 }`}
               />
             );
@@ -154,7 +167,7 @@ function Lane({ u, f, onOpen, onUnpin }: { u: UnitDetail; f?: CompareFacts; onOp
                 key={`c${i}`}
                 className="cmp-change"
                 style={{ left: `${starts[i] * 100}%`, background: STEPS[stepOf(k)].fill }}
-                title={`Store change ${k} · ${monthYear(h.first_seen)}`}
+                title={t("compare.changeAt", { k, month: monthYear(h.first_seen) })}
               />
             );
           })}
@@ -177,40 +190,30 @@ function Lane({ u, f, onOpen, onUnpin }: { u: UnitDetail; f?: CompareFacts; onOp
           ))}
         </div>
         <div className="cmp-facts num">
+          <span>{bold(t("compare.changes", { n: u.store_changes }), u.store_changes)}</span>
+          <span>{bold(t("compare.signs", { n: hs.length }), hs.length)}</span>
           <span>
-            <b>{u.store_changes}</b> {u.store_changes === 1 ? "store change" : "store changes"}
-          </span>
-          <span>
-            <b>{hs.length}</b> {hs.length === 1 ? "sign" : "signs"}
-          </span>
-          <span>
-            Longest sign <b>{longest >= 1 ? `${longest.toFixed(1)} yrs` : `${Math.round(longest * 12)} mo`}</b>
+            {t("compare.longest")} <b>{longest >= 1 ? t("compare.yrs", { v: longest.toFixed(1) }) : t("compare.mo", { v: String(Math.round(longest * 12)) })}</b>
           </span>
           {gapMonths > 0 && (
             <span>
-              No licence <b>{gapMonths} mo</b>
+              {t("compare.noLicence")} <b>{t("compare.mo", { v: String(gapMonths) })}</b>
             </span>
           )}
-          <span className="cmp-now">{now ? `Now: ${nameOf(now)}` : "No licence listed now"}</span>
+          <span className="cmp-now">{now ? t("compare.nowSign", { name: nameOf(now) }) : t("record.noLicenceNow")}</span>
         </div>
         {f && (
           <div className="cmp-facts cmp-site num">
             {f.listed && (
               <span>
-                Price per person <b>{f.price ?? "No data"}</b>
+                {t("compare.price")} <b>{f.price ?? t("common.noData")}</b>
               </span>
             )}
             <span>
-              MTR exit <b>{f.mtr} m</b>
+              {t("compare.mtr")} <b>{fmt.metres(f.mtr)}</b>
             </span>
-            {f.life != null && (
-              <span>
-                New shops nearby lasting 3 years <b>{Math.round(f.life * 100)}%</b>
-              </span>
-            )}
-            <span>
-              <b>{f.rivals}</b> {rivalsWord(f)}
-            </span>
+            {f.life != null && <span>{bold(t("compare.lasting", { p: fmt.pct(f.life) }), fmt.pct(f.life))}</span>}
+            <span>{bold(f.cuisine ? t("compare.rivalsCuisine", { n: f.rivals, cuisine: f.cuisine }) : t("compare.rivals", { n: f.rivals }), f.rivals)}</span>
           </div>
         )}
       </div>

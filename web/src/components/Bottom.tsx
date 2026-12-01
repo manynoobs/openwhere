@@ -1,8 +1,10 @@
+import { fmt, useT } from "../i18n";
 import { PinMark } from "./PinMark";
 import { YEARS } from "../types";
 import { Icon } from "./Icon";
 
 export function Legend({ heat, stops, district, year }: { heat: boolean; stops: [number, string][] | null; district?: number; year: number }) {
+  const t = useT();
   if (heat && stops) {
     // the surface holds the share still listed after three years; the legend reads it as turnover,
     // so it runs green (few new shops gone) to red (many gone), the same way as the pins
@@ -12,29 +14,29 @@ export function Legend({ heat, stops, district, year }: { heat: boolean; stops: 
     const grad = `linear-gradient(90deg, ${turnover.map(([v, c]) => `${c} ${((v - lo) / (hi - lo)) * 100}%`).join(", ")})`;
     return (
       <div className="legend glass" aria-live="polite">
-        <div className="cap">New shops no longer listed within 3 years</div>
+        <div className="cap">{t("legend.heatCap")}</div>
         <div className="gradient" style={{ background: grad }} />
         <div className="gticks num">
-          <span>{Math.round(lo * 100)}% low</span>
-          {district != null && <span>{Math.round((1 - district) * 100)}% average</span>}
-          <span>{Math.round(hi * 100)}% high</span>
+          <span>{t("legend.low", { p: `${Math.round(lo * 100)}%` })}</span>
+          {district != null && <span>{t("legend.average", { p: `${Math.round((1 - district) * 100)}%` })}</span>}
+          <span>{t("legend.high", { p: `${Math.round(hi * 100)}%` })}</span>
         </div>
         <div className="key">
-          <span>Paler colour = fewer shops to go on</span>
+          <span>{t("legend.paler")}</span>
         </div>
       </div>
     );
   }
   return (
     <div className="legend glass" aria-live="polite">
-      <div className="cap">Store changes {year < YEARS[YEARS.length - 1] ? `2016–${year}` : "since 2016"}</div>
+      <div className="cap">{year < YEARS[YEARS.length - 1] ? t("legend.changesTo", { year: String(year) }) : t("legend.changesSince")}</div>
       <div className="row legend-pins">
         {[0, 1, 2, 3, 4].map((n) => (
           <PinMark key={n} n={n} size={22} label={n === 4 ? "4+" : undefined} />
         ))}
       </div>
       <div className="key">
-        <span><PinMark n={2} size={15} hollow label="" />White pin: no licence listed now</span>
+        <span><PinMark n={2} size={15} hollow label="" />{t("legend.white")}</span>
       </div>
     </div>
   );
@@ -48,9 +50,10 @@ interface YearProps {
 }
 
 export function YearBar({ year, setYear, playing, setPlaying }: YearProps) {
+  const t = useT();
   return (
     <div className="yearbar glass">
-      <button className="play" aria-label={playing ? "Pause" : "Play the years from 2016"} onClick={() => setPlaying(!playing)}>
+      <button className="play" aria-label={playing ? t("bottom.pause") : t("bottom.play")} onClick={() => setPlaying(!playing)}>
         <Icon name={playing ? "pause" : "play"} size={18} />
       </button>
       <div className="yr-label num" aria-live="polite">{year}</div>
@@ -61,7 +64,7 @@ export function YearBar({ year, setYear, playing, setPlaying }: YearProps) {
           max={YEARS[YEARS.length - 1]}
           step={1}
           value={year}
-          aria-label="Show changes up to the end of year"
+          aria-label={t("bottom.slider")}
           onChange={(e) => {
             setPlaying(false);
             setYear(Number(e.target.value));
@@ -69,7 +72,7 @@ export function YearBar({ year, setYear, playing, setPlaying }: YearProps) {
         />
         <div className="ticks num" aria-hidden="true">
           {YEARS.map((y) => (
-            <span key={y}>{y % 2 === 0 ? `’${String(y).slice(2)}` : ""}</span>
+            <span key={y}>{y % 2 === 0 ? fmt.yearTick(y) : ""}</span>
           ))}
         </div>
       </div>

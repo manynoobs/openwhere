@@ -60,14 +60,15 @@ const badgeImage = (year: number): ExpressionSpecification => [
 // below BADGE_FROM the map shows coloured dots; badges with digits fade in above it
 const BADGE_FROM = 15.7;
 // dots stay under the badges, so a badge hidden by a busier neighbour still shows as a coloured dot
-// during a site check, shops outside the radius fade hard and other shops inside fade a little,
-// so the same-cuisine competitors read first
+// while a tool highlights shops (see MapHandle.highlight), the rest fade hard and its context shops
+// fade a little, so the highlighted ones read first. Feature state "hl": p primary, s secondary,
+// c context, o other.
 const siteFade = (full: number): ExpressionSpecification => [
   "match",
-  ["coalesce", ["feature-state", "site"], "none"],
-  "out",
+  ["coalesce", ["feature-state", "hl"], "none"],
+  "o",
   full * 0.15,
-  "in",
+  "c",
   full * 0.45,
   full,
 ];
@@ -125,8 +126,8 @@ export function addUnitLayers(map: MLMap, year: number, f: Filters) {
     filter,
     paint: {
       "circle-radius": ["interpolate", ["linear"], ["zoom"], 12, 6, 15, 12, 17, 16],
-      "circle-color": "rgba(29, 29, 31, 0.10)",
-      "circle-stroke-color": "rgba(29, 29, 31, 0.55)",
+      "circle-color": dark ? "rgba(242, 242, 245, 0.14)" : "rgba(29, 29, 31, 0.10)",
+      "circle-stroke-color": dark ? "rgba(242, 242, 245, 0.6)" : "rgba(29, 29, 31, 0.55)",
       "circle-stroke-width": 1.5,
       "circle-opacity": [
         "case",
@@ -164,6 +165,19 @@ export function addUnitLayers(map: MLMap, year: number, f: Filters) {
     },
     paint: {
       "icon-opacity": BADGE_OPACITY,
+    },
+  });
+  // a tool's second set (e.g. a brand's branches no longer listed): an ink ring at every zoom
+  map.addLayer({
+    id: "unit-hl-ring",
+    type: "circle",
+    source: SRC,
+    filter: ["in", ["get", "id"], ["literal", []]],
+    paint: {
+      "circle-radius": ["interpolate", ["linear"], ["zoom"], 12, 3.5, 15, 5.5, 17, 7],
+      "circle-color": dark ? "rgba(30, 31, 34, 0.55)" : "rgba(255, 255, 255, 0.7)",
+      "circle-stroke-color": dark ? "#f2f2f5" : "#1d1d1f",
+      "circle-stroke-width": ["interpolate", ["linear"], ["zoom"], 12, 1.4, 16, 2],
     },
   });
   // site check: same-cuisine competitors always show their pin, above everything but the selection
@@ -214,6 +228,21 @@ export function updateUnitLayers(map: MLMap, year: number, f: Filters) {
   if (map.getLayoutProperty("unit-badge", "visibility") !== "none") map.setPaintProperty("unit-dot", "circle-radius", DOT_RADIUS(year));
   map.setLayoutProperty("unit-badge-focus", "icon-image", badgeImage(year));
   map.setLayoutProperty("unit-badge-comp", "icon-image", badgeImage(year));
+}
+
+const BASE_LAYERS = ["unit-dot", "unit-pulse", "unit-halo", "unit-badge"];
+/** the Restaurants chip: the everyday pins on or off (a tool's highlighted shops stay) */
+export function showUnitLayers(map: MLMap, on: boolean) {
+  for (const id of BASE_LAYERS) if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", on ? "visible" : "none");
+}
+
+/** after the theme changes: recolour what depends on it */
+export function themeUnitLayers(map: MLMap, year: number, f: Filters) {
+  updateUnitLayers(map, year, f);
+  map.setPaintProperty("unit-halo", "circle-color", dark ? "rgba(242, 242, 245, 0.14)" : "rgba(29, 29, 31, 0.10)");
+  map.setPaintProperty("unit-halo", "circle-stroke-color", dark ? "rgba(242, 242, 245, 0.6)" : "rgba(29, 29, 31, 0.55)");
+  map.setPaintProperty("unit-hl-ring", "circle-color", dark ? "rgba(30, 31, 34, 0.55)" : "rgba(255, 255, 255, 0.7)");
+  map.setPaintProperty("unit-hl-ring", "circle-stroke-color", dark ? "#f2f2f5" : "#1d1d1f");
 }
 
 /** units whose cumulative count rose during `year` */

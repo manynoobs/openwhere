@@ -25,7 +25,7 @@ export function PinMark({ n, size = 24, hollow = false, label }: { n: number; si
         fontSize={text.length > 1 ? 8.5 : 10.5}
         fontWeight={700}
         fill={hollow ? "#1d1f24" : s.ink}
-        fontFamily='-apple-system, BlinkMacSystemFont, "SF Pro Rounded", "SF Pro Text", sans-serif'
+        fontFamily='-apple-system, BlinkMacSystemFont, "SF Pro Rounded", "SF Pro Text", sans-serif' // i18n-ok font stack
       >
         {text}
       </text>
