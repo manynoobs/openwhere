@@ -32,8 +32,8 @@ export const en = {
 
   "common.hongKong": "Hong Kong",
 
-  "unit.m": "{v} m",
-  "unit.km": "{v} km",
+  "unit.m": "{v}\u00a0m",
+  "unit.km": "{v}\u00a0km",
   "unit.psf": "{v} per sq ft",
   "unit.years": "{y} {y|year|years}",
   "unit.monthsN": "{m} {m|month|months}",

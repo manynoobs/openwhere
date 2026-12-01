@@ -10,7 +10,7 @@ Updated 2026-11-30. Worktree `/Users/macbook/Desktop/openwhere/app-chains`, bran
 - One shared tool vocabulary (`web/src/tools/common.tsx`, `tools.css`); README, PRODUCT.md, DESIGN.md updated.
 - Plans: Free and Teams (`web/public/plans.json`, `web/src/plan.ts`), 13 Teams features, unlocked by an access code.
 - Languages: Traditional Chinese (Hong Kong) and English (`web/src/i18n/`, 716 keys, glossary in `DESIGN.md`); the build fails on hard-coded interface text.
-- Checked: `npm --prefix web run build` passes; 61 data tests pass (`pipeline/tests/test_histories.py` needs `duckdb`, which is not installed here); fresh loads verified headless at 1440×900 and 390×844 in light and dark with no page errors and no outside requests.
+- Checked: `npm --prefix web run build` passes; 81 data tests pass (`pipeline/tests/test_histories.py` needs `duckdb`, which is not installed here). Every tool was opened headless in Chromium in Chinese and English at 1440×900 and 390×844, light and dark, Free and Teams (296 screenshots, no page errors, no outside requests), and all 296 were read by reviewers; the defects found were fixed. The place card was opened on desktop in both languages and on a phone in English.
 
 ## Not in git (ignored data)
 - Scraper outputs collected 2026-11-30 in `hk-*-scraper/out/` (about 116 MB). `osm.py` and `igeocom.py` need `~/.local/bin/python3.12`.
