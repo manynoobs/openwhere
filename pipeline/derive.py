@@ -672,13 +672,13 @@ def sign_label(s):
 
 
 def brand_branches(units, groups, extra=frozenset()):
-    """group -> [(unit id, first month, last month)], and unit id -> runs"""
+    """group -> [(unit id, first month, last month, last day)], and unit id -> runs"""
     branches, unit_runs = defaultdict(list), {}
     for u in units:
         runs = brand_runs(u, groups, extra)
         unit_runs[u["id"]] = runs
         for g, first, last, hi in runs:
-            branches[g].append((u["id"], ym(first), ym(last)))
+            branches[g].append((u["id"], ym(first), ym(last), last))
     return branches, unit_runs
 
 
@@ -865,15 +865,19 @@ def pick_display(c, main):
     return smart_case(name)
 
 
-def brand_records(brands, units_by_id, props, first_m, latest_m, hold):
-    """brands.json rows, sorted by branches listed now"""
+def brand_records(brands, units_by_id, props, first_m, latest_m, hold, latest_day=None):
+    """brands.json rows, sorted by branches listed now.
+
+    latest_day: meta.json latest_file. A branch is listed now when its last day is that file's
+    day; the month alone cannot tell when two files fall in one month (2026-11-01 and 2026-11-30).
+    Without it, the month decides (one file a month)."""
     latest_n = mnum(latest_m)
     out = []
     for g, b in brands.items():
         rows, opened, gone, stays = [], [0] * len(YEARS), [0] * len(YEARS), []
         cus, more = Counter(), {}
-        for uid, first, last in sorted(b["branches"], key=lambda r: (r[0], r[1])):
-            listed = last == latest_m
+        for uid, first, last, last_day in sorted(b["branches"], key=lambda r: (r[0], r[1])):
+            listed = last_day == latest_day if latest_day else last == latest_m
             to = None if listed else last
             nxt = [] if listed else current_signs(units_by_id[uid])
             rows.append([uid, first, to, nxt[0] if nxt else ""])
@@ -1177,7 +1181,7 @@ def main(argv=()):
     log = []
 
     brands, unit_runs, groups = build_brands(units, log)
-    rows = brand_records(brands, units_by_id, props, first_m, latest_m, hold)
+    rows = brand_records(brands, units_by_id, props, first_m, latest_m, hold, meta["latest_file"])
     key_of_group = {g: b["key"] for g, b in brands.items()}
     write_json(DATA / "brands.json", {"generated": generated, "min_branches": MIN_BRANCHES,
                                       "hold_months": hold, "brands": rows})
@@ -1186,7 +1190,7 @@ def main(argv=()):
     brand_now = defaultdict(list)
     for uid, runs in unit_runs.items():
         for g, first, last, _ in runs:
-            if g in key_of_group and ym(last) == latest_m and key_of_group[g] not in brand_now[uid]:
+            if g in key_of_group and last == meta["latest_file"] and key_of_group[g] not in brand_now[uid]:
                 brand_now[uid].append(key_of_group[g])
 
     stations = station_list(facilities)

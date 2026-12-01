@@ -50,6 +50,8 @@ Free and Teams. `web/public/plans.json` maps each gated feature key to `"free"` 
 
 Existing files keep their shape. New files:
 
+**The latest file** (ADDED 2026-11-30). `meta.latest_file` is usually the first file of a month, but `pipeline/extend.py` can add a later list in the same month (FEHD's own list of 2026-11-30 after the archive's 2026-11-01). "Listed now" always means listed in that file: `listed_in_latest_snapshot` in the unit files, the last digit of `l` in units.geojson (`export.listed_flags` compares the latest year with the latest file's day, not its month) and `branches[].to == null` in brands.json (`derive.py` compares the branch's last day with `latest_file`). Months stay months: a sign last seen on 2026-11-01 and missing from 2026-11-30 has `to` "2026-11" and is within `hold_months`, so it is neither listed now nor counted as gone.
+
 ### `brands.json`
 ```ts
 interface BrandsFile {

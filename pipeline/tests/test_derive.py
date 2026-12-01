@@ -243,6 +243,25 @@ class Counting(unittest.TestCase):
         self.assertEqual(r["cu"], "noodles")
 
 
+class TwoFilesInOneMonth(unittest.TestCase):
+    def test_branch_missing_from_the_later_file_is_not_listed_now(self):
+        """With files of 1 and 30 November, a sign last seen on 1 November is no longer listed,
+        though its last month is the latest month."""
+        def u(name, last, listed):
+            s = {"en": name, "tc": "", "first_seen": "2020-01-01", "last_seen": last}
+            return unit({"signs": [s], "first_seen": "2020-01-01", "last_seen": last, "listed_before_2016": False,
+                         "listed_in_latest_snapshot": listed, "first_not_seen": None if listed else "2026-11-30"})
+        us = [u("Noodle Lab", "2026-11-30", True), u("Noodle Lab", "2026-11-30", True),
+              u("Noodle Lab", "2026-11-01", False)]
+        brands, _, _ = D.build_brands(us)
+        rows = D.brand_records(brands, {x["id"]: x for x in us}, {x["id"]: {"cu": ""} for x in us},
+                               FIRST, LATEST, 3, "2026-11-30")
+        r = rows[0]
+        self.assertEqual((r["now"], r["ever"]), (2, 3))
+        self.assertEqual({b[0]: b[2] for b in r["branches"]}[us[2]["id"]], "2026-11")
+        self.assertEqual(r["gone"], [0] * 11)  # within the hold: not counted as gone
+
+
 class Feed(unittest.TestCase):
     def test_events_and_renewal_hold(self):
         us = [unit(hist(sign("New One", "新開", "2026-10", LATEST))),

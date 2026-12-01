@@ -290,6 +290,48 @@ def fmt(iso_day):
     return d.strftime("%b %Y")
 
 
+def unit_record(u, lics, first_snap, latest, nxt):
+    """One unit's record in histories.jsonl.
+
+    u: the unit row (unit_id, resolution, lat, lon, geocode_score, dist, floors and shops as JSON
+    text); lics: its licences from build_licences; nxt: snapshot -> the next good snapshot.
+    Also used by extend.py, which adds a further licence list to the published files."""
+    hs, trans = histories_for(lics, first_snap, latest)
+    changes = succession_changes(hs, trans, latest)
+    shared = concurrent_months(hs) >= SHARED_MONTHS
+    # months with no licence observed at the unit
+    spans = sorted((a, b, nxt[b]) for l in lics for a, b in l["src"])
+    gaps, cover_end = [], None
+    for a, b, nb in spans:
+        if cover_end and cover_end[1] and cover_end[1] < a:
+            m = months(day(cover_end[1]), day(a))
+            if m >= GAP_MONTHS:
+                gaps.append({"from": iso(cover_end[1]), "to": iso(a), "months": round(m)})
+        if not cover_end or b > cover_end[0]:
+            cover_end = (b, nb)
+    listed_now = any(h["listed_in_latest_snapshot"] for h in hs)
+    current = next((h for h in reversed(hs) if h["listed_in_latest_snapshot"]), None)
+    return {
+        **{k: u[k] for k in ("unit_id", "resolution", "lat", "lon", "geocode_score", "dist")},
+        "floors": json.loads(u["floors"]), "shops": json.loads(u["shops"]),
+        "street_level": "G" in json.loads(u["floors"]),
+        "address_en": lics[0]["addresses"][-1]["en"], "address_tc": lics[0]["addresses"][-1]["tc"],
+        "store_changes": len(changes),
+        "shared": shared,
+        "changes": changes,
+        "change_years": [c["year"] for c in changes],
+        "listed_now": listed_now,
+        "previously_licensed_none_now": not listed_now,
+        "current_listed_since": current["first_seen"] if current else None,
+        "lic_type_now": current["lic_types"][-1] if current else None,
+        "lic_types_ever": sorted({t for h in hs for t in h["lic_types"]}),
+        "outside_seating_ever": any("#A" in h["endorsements"] for h in hs),
+        "unlisted_gaps": gaps,
+        "sign_histories": [{k: v for k, v in h.items() if not k.startswith("_")} for h in hs],
+        "first_file": iso(first_snap), "latest_file": iso(latest),
+    }
+
+
 def main():
     con = duckdb.connect(str(DB), read_only=True)
     snaps, nxt, tc, rows = load(con)
@@ -302,41 +344,7 @@ def main():
     n = 0
     with open(OUT, "w") as f:
         for uid, lics in per_unit.items():
-            u = units[uid]
-            hs, trans = histories_for(lics, first_snap, latest)
-            changes = succession_changes(hs, trans, latest)
-            shared = concurrent_months(hs) >= SHARED_MONTHS
-            # months with no licence observed at the unit
-            spans = sorted((a, b, nxt[b]) for l in lics for a, b in l["src"])
-            gaps, cover_end = [], None
-            for a, b, nb in spans:
-                if cover_end and cover_end[1] and cover_end[1] < a:
-                    m = months(day(cover_end[1]), day(a))
-                    if m >= GAP_MONTHS:
-                        gaps.append({"from": iso(cover_end[1]), "to": iso(a), "months": round(m)})
-                if not cover_end or b > cover_end[0]:
-                    cover_end = (b, nb)
-            listed_now = any(h["listed_in_latest_snapshot"] for h in hs)
-            current = next((h for h in reversed(hs) if h["listed_in_latest_snapshot"]), None)
-            rec = {
-                **{k: u[k] for k in ("unit_id", "resolution", "lat", "lon", "geocode_score", "dist")},
-                "floors": json.loads(u["floors"]), "shops": json.loads(u["shops"]),
-                "street_level": "G" in json.loads(u["floors"]),
-                "address_en": lics[0]["addresses"][-1]["en"], "address_tc": lics[0]["addresses"][-1]["tc"],
-                "store_changes": len(changes),
-                "shared": shared,
-                "changes": changes,
-                "change_years": [c["year"] for c in changes],
-                "listed_now": listed_now,
-                "previously_licensed_none_now": not listed_now,
-                "current_listed_since": current["first_seen"] if current else None,
-                "lic_type_now": current["lic_types"][-1] if current else None,
-                "lic_types_ever": sorted({t for h in hs for t in h["lic_types"]}),
-                "outside_seating_ever": any("#A" in h["endorsements"] for h in hs),
-                "unlisted_gaps": gaps,
-                "sign_histories": [{k: v for k, v in h.items() if not k.startswith("_")} for h in hs],
-                "first_file": iso(first_snap), "latest_file": iso(latest),
-            }
+            rec = unit_record(units[uid], lics, first_snap, latest, nxt)
             f.write(json.dumps(rec, ensure_ascii=False) + "\n")
             n += 1
     print(f"{n} units written to {OUT}")

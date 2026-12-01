@@ -270,7 +270,7 @@ function About({ meta, plan }: { plan: "free" | "teams"; meta: Meta & { district
 
       <section>
         <h3>{t("about.whatH")}</h3>
-        <p>{t("about.what", { where, from, to })}</p>
+        <p>{t("about.what", { where, from, to, day: fmt.day(meta.latest_file) })}</p>
       </section>
 
       <section>

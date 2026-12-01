@@ -202,7 +202,7 @@ export function BrandView({ ctx, file, brand, byKey, ix, areas }: Props) {
   const cuLabel = brand.cu ? cuisineLabel(brand.cu) : "";
   // branches the median stay rests on: from the data when it says, else counted here
   const stayN = brand.stay_n ?? stayCount(split.gone, firstMonth);
-  const pendingNote = split.pending.length ? t("brands.pendingNote", { n: split.pending.length, month: monthYear(latest) }) : "";
+  const pendingNote = split.pending.length ? t("brands.pendingNote", { n: split.pending.length, day: meta?.latest_file ? dayMonthYear(meta.latest_file) : monthYear(latest) }) : "";
 
   return (
     <article className="br-view" aria-label={brandName(brand)}>
