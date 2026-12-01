@@ -87,6 +87,13 @@ export function Controls({ heat, setHeat, filters, setFilters, shown, meta, appe
 
   useEffect(() => {
     if (!open) return;
+    const trigger = box.current?.querySelector<HTMLElement>('button[aria-expanded="true"]');
+    const panel = box.current?.querySelector<HTMLElement>('[role="dialog"], [role="menu"]');
+    const first = panel?.querySelector<HTMLElement>('input:not(:disabled), select:not(:disabled), button:not(:disabled), [href]');
+    if (panel && trigger?.matches(":focus-visible")) {
+      panel.tabIndex = -1;
+      (first ?? panel).focus({ preventScroll: true });
+    }
     // pointerdown, not mousedown: a finger that starts dragging a sheet closes the popover too
     const onDown = (e: PointerEvent) => {
       const target = e.target as Element;
@@ -96,15 +103,18 @@ export function Controls({ heat, setHeat, filters, setFilters, shown, meta, appe
     };
     // the open popover takes Escape before the cards and sheets underneath it
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      e.preventDefault();
-      setOpen(null);
+      if (e.key === "Escape") {
+        e.preventDefault();
+        setOpen(null);
+        trigger?.focus({ preventScroll: true });
+      }
     };
     window.addEventListener("pointerdown", onDown);
     document.addEventListener("keydown", onKey);
     return () => {
       window.removeEventListener("pointerdown", onDown);
       document.removeEventListener("keydown", onKey);
+      if (panel?.contains(document.activeElement) || document.activeElement === document.body) trigger?.focus({ preventScroll: true });
     };
   }, [open]);
 

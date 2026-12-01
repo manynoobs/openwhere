@@ -26,6 +26,7 @@ export function DetailShell({ open, tucked = false, narrow, label, onClose, onVi
   const [present, setPresent] = useState(open);
   const spring = useRef(new Spring(1, { response: 0.38, restDelta: 0.5 })).current; // px offset from open
   const geo = useRef({ closed: 0, half: 0, full: 0, size: 0, tuck: 0 });
+  const back = useRef<HTMLElement | null>(null);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
 
@@ -102,9 +103,12 @@ export function DetailShell({ open, tucked = false, narrow, label, onClose, onVi
   }, [tucked]);
   useEffect(() => {
     if (open) {
+      back.current = document.activeElement as HTMLElement | null;
+      if (back.current?.matches(":focus-visible")) el.current?.focus({ preventScroll: true });
       spring.to(tuckedRef.current ? geo.current.tuck : geo.current.half, { damping: 1 });
       if (prefersReducedMotion()) crossFade(el.current);
     } else {
+      if (el.current?.contains(document.activeElement) || document.activeElement === document.body) back.current?.focus({ preventScroll: true });
       spring.to(geo.current.closed, {
         onRest: () => {
           if (!openRef.current) setPresent(false);
@@ -116,6 +120,7 @@ export function DetailShell({ open, tucked = false, narrow, label, onClose, onVi
   return (
     <aside
       ref={el}
+      tabIndex={-1}
       className={`panel glass ${narrow ? "as-sheet" : ""}`}
       aria-label={label}
       style={present ? undefined : { visibility: "hidden" }}

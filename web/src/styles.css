@@ -582,3 +582,9 @@ html:lang(zh) :is(.figure .what small, .chip-n, .t-fig-tx small, .nodata, .t-row
 
 /* The tool layer keeps its geometry while its component arrives. */
 .tool-body:has(.tool-placeholder) { min-height: calc(100% - 48px); }
+
+/* Keep keyboard focus visible inside controls that reset the browser outline. */
+.search-field:has(input:focus-visible) { box-shadow: 0 0 0 3px var(--focus); }
+input[type="range"]:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; border-radius: 4px; }
+.maplibregl-canvas:focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; }
+.maplibregl-ctrl-attrib a:focus-visible { outline: 3px solid var(--focus); outline-offset: -1px; }

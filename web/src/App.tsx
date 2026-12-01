@@ -659,7 +659,10 @@ export default function App() {
           onUnpin={(id) => setPinned((p) => p.filter((x) => x !== id))}
           onOpen={(u) => {
             const props = byId.get(u.id);
-            if (props) open(props);
+            if (props) {
+              setCompareOpen(false);
+              open(props);
+            }
           }}
         />
       )}
