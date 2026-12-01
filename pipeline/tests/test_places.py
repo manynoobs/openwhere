@@ -484,6 +484,18 @@ class PermitNamedPlaces(unittest.TestCase):
     def permit(self, address, district="Yau Tsim"):
         return {"district": district}, H.parse(address)
 
+    def test_shop_far_from_its_named_centre_uses_the_centre(self):
+        from unittest.mock import patch
+        placer = self.fehd.PermitPlacer.__new__(self.fehd.PermitPlacer)
+        placer.named = self.layers(None, malls=[("Example Shopping Centre", "mall", 22.2984, 114.1681)])
+        placer.counts = self.counts()
+        placer.refs, placer.by_key, placer.districts = [], {}, self.fehd.Districts([])
+        permit = {"address_en": "G8, G/F, Example Shopping Centre", "address_tc": "", "district": "Yau Tsim"}
+        stray = (22.36, 114.2, "address_match", {"en": permit["address_en"], "from": "pharmacy"})
+        with patch.object(self.fehd, "match_address", return_value=stray):
+            point, _, _ = placer.place(permit, {}, {"missing": 0}, no_lookup=True)
+        self.assertEqual(point, [22.2984, 114.1681, "building_match"])
+
     def test_hostel_lobby_needs_matching_name_and_street_number(self):
         named = self.fehd.named_places({"lodging": [{"en": "Harbour Hostel", "a": "8 Sample Road",
                                                      "lat": 22.2984, "lon": 114.1681}]})

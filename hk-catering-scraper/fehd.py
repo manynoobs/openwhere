@@ -665,7 +665,10 @@ class PermitPlacer:
         not in `cache` is asked only when `no_lookup` is false (state["missing"] counts the others)."""
         parsed = hkaddress.parse(r["address_en"], r["address_tc"])
         m = match_address(r, parsed, self.refs, self.by_key, self.districts)
-        if m:
+        named = match_named_place(r, parsed, self.named, self.counts)
+        # A register can put the right shop number several kilometres from the
+        # shopping centre the permit names. Keep the point within that building.
+        if m and (not named or metres(m[0], m[1], named[0], named[1]) <= 300):
             lat, lon, method, ref = m
             return [lat, lon, method], {"how": method, "ref": ref["en"] or ref["tc"], "from": ref["from"]}, method
         got, entry = None, None
@@ -676,7 +679,8 @@ class PermitPlacer:
                 state["missing"] = state.get("missing", 0) + 1
                 continue
             res = als_check(als_lookup(q, cache, state), parsed, r["address_tc"], r["address_en"])
-            if res and als_accept(res) and self.districts.near(r["district"], res["lat"], res["lon"]):
+            if (res and als_accept(res) and self.districts.near(r["district"], res["lat"], res["lon"])
+                    and (not named or metres(res["lat"], res["lon"], named[0], named[1]) <= 300)):
                 got = dict(res, q=q)
                 break
             if res:
@@ -684,9 +688,8 @@ class PermitPlacer:
         if got:
             return [got["lat"], got["lon"], "als"], {"how": "als", "q": got["q"], "score": got["score"],
                                                      "returned": got["returned"], "agree": got["agree"]}, "als"
-        m = match_named_place(r, parsed, self.named, self.counts)
-        if m:
-            lat, lon, method, place_ = m
+        if named:
+            lat, lon, method, place_ = named
             return [lat, lon, method], {"how": method, "ref": place_[2], "from": place_[3]}, "named_place"
         return None, entry, ""
 
