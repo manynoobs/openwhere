@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { DataNote, Empty, Group, Note, ShowMore, useToolData } from "../common";
-import type { ToolDef, ToolProps } from "../types";
+import type { ToolProps } from "../types";
 import type { CurrentBrand, RetailBrandsFile } from "../files";
 import { BrandView } from "./BrandView";
 import { buildIndex, type AreasFile, type BrandsFile } from "./model";
 import { BrandRow, BrandSearch } from "./Picker";
-import { t, useT } from "../../i18n";
+import { useT } from "../../i18n";
 import "./brands.css";
 
 // Brands: where a chain is, how its network moved since 2016, and where it is not.
@@ -95,15 +95,4 @@ function Start({ file, retail, onPick }: { file: BrandsFile | null; retail: Reta
   );
 }
 
-const tool: ToolDef = {
-  id: "brands",
-  get title() {
-    return t("tool.brands");
-  },
-  get summary() {
-    return t("brands.summary");
-  },
-  icon: "M3.5 8.5 5 4h10l1.5 4.5M3.5 8.5a2.2 2.2 0 0 0 4.3 0 2.2 2.2 0 0 0 4.4 0 2.2 2.2 0 0 0 4.3 0M5 10.5V16h10v-5.5M8.5 16v-3.5h3V16",
-  Component: Brands,
-};
-export default tool;
+export default Brands;

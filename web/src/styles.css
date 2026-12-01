@@ -574,3 +574,6 @@ html:lang(zh) :is(.panel-head h2, .t-title h3, .tm-head h2) { line-height: 1.35;
 html:lang(zh) :is(.figure .what small, .chip-n, .t-fig-tx small, .nodata, .t-row-main > .none, .t-disc > summary small, .fseg .num) {
   font-weight: 400;
 }
+
+/* The tool layer keeps its geometry while its component arrives. */
+.tool-body:has(.tool-placeholder) { min-height: calc(100% - 48px); }

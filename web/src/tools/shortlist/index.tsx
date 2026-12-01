@@ -6,7 +6,7 @@ import { usePlan } from "../../plan";
 import { fmt, getLang, t, useT } from "../../i18n";
 import type { FactSite } from "../site/facts";
 import { streetPart } from "../site/metrics";
-import type { ShortlistItem, ToolDef, ToolProps } from "../types";
+import type { ShortlistItem, ToolProps } from "../types";
 import { CompareSheet } from "./CompareSheet";
 import "./shortlist.css";
 
@@ -223,15 +223,4 @@ function Row({ ctx, item, n, selectable, checked, canCheck, onCheck }: { ctx: To
   );
 }
 
-const tool: ToolDef = {
-  id: "shortlist",
-  get title() {
-    return t("tool.shortlist");
-  },
-  get summary() {
-    return t("shortlist.summary");
-  },
-  icon: "M6 3.5h8a1 1 0 0 1 1 1v12l-5-3.2-5 3.2v-12a1 1 0 0 1 1-1z",
-  Component: Shortlist,
-};
-export default tool;
+export default Shortlist;

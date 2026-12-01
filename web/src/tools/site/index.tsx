@@ -8,11 +8,11 @@ import { openTeams, usePlan } from "../../plan";
 import { Locked } from "../common";
 import { CUISINE_LABEL, type UnitProps } from "../../types";
 import { cuisineLabel, districtLabel, getLang, t, useLang } from "../../i18n";
-import type { Highlight, ToolDef, ToolProps } from "../types";
+import type { Highlight, ToolProps } from "../types";
 import { factGroups, factNotes, type FactSite } from "./facts";
 import { useBrands, useMyBrands, useFacilities, useGrid, usePlaceIndex, usePlaceSets, useRent } from "./load";
 import { brandName, streetPart, listedNow, nearestExit, network, placesWithin, SITE_PLACES, surroundings, turnover } from "./metrics";
-import { captureMap, usePrint } from "./print";
+import { usePrint } from "../usePrint";
 import { SiteCheck, type SiteState } from "./SiteCheck";
 import { ChainsGroup, MyBrandGroup, PlacesGroup, RentGroup } from "./SiteExtras";
 import "./site.css";
@@ -257,6 +257,7 @@ function SiteTool({ ctx }: ToolProps) {
     if (!has || printing || (canMine && mine && myBrands.brands === undefined)) return;
     setPrinting(true);
     try {
+      const { captureMap } = await import("./print");
       const r = site.radius * 1.15;
       const dLat = r / 111_000;
       const dLon = r / (111_000 * Math.cos((site.lat! * Math.PI) / 180));
@@ -356,18 +357,7 @@ function SiteTool({ ctx }: ToolProps) {
   );
 }
 
-const tool: ToolDef = {
-  id: "site",
-  get title() {
-    return t("tool.site");
-  },
-  get summary() {
-    return t("site.summary");
-  },
-  icon: "M10 3.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM10 8a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM10 1.5v3M10 15.5v3M1.5 10h3M15.5 10h3",
-  Component: SiteTool,
-};
-export default tool;
+export default SiteTool;
 
 /** "九龍旺角彌敦道655號地下" -> "旺角彌敦道655號": the street and number of a Chinese address, without the region */
 function zhStreet(tc: string | undefined) {

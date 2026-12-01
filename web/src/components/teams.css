@@ -45,7 +45,8 @@
 .tm-msg.wrong { color: var(--ink); font-weight: 500; }
 
 .tm-unlocked { display: flex; align-items: center; gap: 8px; margin: 14px 0 0; font-size: 14px; font-weight: 500; }
-.tm-access .t-actions { margin-top: 12px; }
+.tm-access .t-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.tm-access .t-actions .btn { height: 32px; padding: 0 12px; font-size: 13px; font-weight: 500; }
 
 .tm-ask { display: grid; gap: 2px; margin: 12px 0 0; font-size: 13.5px; }
 .tm-ask b { font-size: 13px; font-weight: 600; color: var(--ink-3); }

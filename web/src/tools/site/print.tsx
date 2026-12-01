@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect } from "react";
 import { createPortal } from "react-dom";
 import "../../print.css";
 import type { MapHandle } from "../types";
@@ -87,11 +87,9 @@ export function PrintPage({ doc }: { doc: PrintDoc }) {
 }
 
 /** keeps a print page mounted while the browser prints it */
-export function usePrint() {
-  const [doc, setDoc] = useState<PrintDoc | null>(null);
+export default function PrintJob({ doc, onDone }: { doc: PrintDoc; onDone: () => void }) {
   useEffect(() => {
-    if (!doc) return;
-    const done = () => setDoc(null);
+    const done = onDone;
     window.addEventListener("afterprint", done);
     // wait for the picture to decode and the portal to lay out before the dialog snapshots the page
     let live = true;
@@ -105,9 +103,8 @@ export function usePrint() {
       live = false;
       window.removeEventListener("afterprint", done);
     };
-  }, [doc]);
-  const print = useCallback((d: PrintDoc) => setDoc(d), []);
-  return { doc, print, page: doc ? <PrintPage doc={doc} /> : null };
+  }, [doc, onDone]);
+  return <PrintPage doc={doc} />;
 }
 
 // ---- the map picture -------------------------------------------------------------------------------

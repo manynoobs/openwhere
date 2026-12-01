@@ -5,7 +5,7 @@ import { cuisineLabel, districtLabel, fmt as f9, getLang, t, useT, type Key } fr
 import { SplitBars } from "../charts";
 import { DataNote, Empty, Figure, Group, Locked, Pick, ShowMore, useToolData } from "../common";
 import { usePlan } from "../../plan";
-import type { ToolDef, ToolProps } from "../types";
+import type { ToolProps } from "../types";
 import { HowCounted } from "../areas/HowCounted";
 import {
   allAreas,
@@ -320,15 +320,4 @@ function Feed({ ctx }: ToolProps) {
   );
 }
 
-const tool: ToolDef = {
-  id: "feed",
-  get title() {
-    return t("tool.feed");
-  },
-  get summary() {
-    return t("feed.summary");
-  },
-  icon: "M6.5 15.5v-11M3.5 7.5l3-3 3 3M13.5 4.5v11M10.5 12.5l3 3 3-3",
-  Component: Feed,
-};
-export default tool;
+export default Feed;

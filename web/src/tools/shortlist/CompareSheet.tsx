@@ -7,7 +7,7 @@ import { useMyBrand } from "../../myBrand";
 import { COMPARE_RADII, factCsv, factGroups, factNotes, type FactSite } from "../site/facts";
 import { useBrands, useMyBrands, useFacilities, useGrid, usePlaceIndex, usePlaceSets, useRents } from "../site/load";
 import { ANCHORS, brandName } from "../site/metrics";
-import { captureMap, usePrint } from "../site/print";
+import { usePrint } from "../usePrint";
 import type { ToolContext } from "../types";
 import { fmt, useT } from "../../i18n";
 
@@ -147,6 +147,7 @@ export function CompareSheet({ ctx, sites, numbers, onClose }: { ctx: ToolContex
     if (!ready || busy) return;
     setBusy(true);
     try {
+      const { captureMap } = await import("../site/print");
       const image = await captureMap(
         ctx.map,
         sites.map((s) => [s.lon, s.lat] as [number, number]),

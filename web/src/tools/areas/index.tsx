@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { DataNote, useToolData } from "../common";
 import { usePlan } from "../../plan";
-import type { ToolDef, ToolProps } from "../types";
+import type { ToolProps } from "../types";
 import { AreaPage } from "./AreaPage";
 import { AreaTable, METRIC_KEYS, type Metric, type Row, type Sort } from "./AreaTable";
 import { HowCounted } from "./HowCounted";
@@ -22,7 +22,7 @@ import {
   type BrandsFile,
   type FeedFile,
 } from "./data";
-import { districtLabel, nameOf, t, useLang, useT } from "../../i18n";
+import { districtLabel, nameOf, useLang, useT } from "../../i18n";
 import "./areas.css";
 
 // Areas: how station areas and districts compare, and how one area has changed.
@@ -235,15 +235,4 @@ function Areas({ ctx }: ToolProps) {
   );
 }
 
-const tool: ToolDef = {
-  id: "areas",
-  get title() {
-    return t("tool.areas");
-  },
-  get summary() {
-    return t("areas.summary");
-  },
-  icon: "M3.5 6 8 3.5l4 2.5 4.5-2.5v10.5L12 16.5 8 14l-4.5 2.5zM8 3.5V14M12 6v10.5",
-  Component: Areas,
-};
-export default tool;
+export default Areas;
