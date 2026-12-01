@@ -8,6 +8,7 @@ Status of the Hong Kong data scrapers on the `hk-catering-scraper` branch, as of
 
 - `fehd.py`: every food-business licence in force (51,885) and ten years of licence history (194,807 spans since January 2016).
 - `fehd.py positions`: the government's own map position for 42,699 of the 42,738 restaurant, food and liquor licences.
+- `fehd.py permits`: positions for 8,189 of the 9,167 restricted-food permits, from their written address (1 Dec 2026).
 - `openrice.py`: every OpenRice listing in Hong Kong (32,947), each marked Restaurant or Beverage shop.
 - `match.py`: licences joined to OpenRice listings (25,744 pairs).
 
@@ -41,7 +42,7 @@ Status of the Hong Kong data scrapers on the `hk-catering-scraper` branch, as of
 - Store lists not collected: PARKnSHOP (with Fusion, Taste, International), Watsons and Mannings answer every scripted request with "Access Denied" (Akamai and Fastly bot walls); Japan Home Centre, Okashi Land, U Select, Sasa, Bonjour, Colourmix and HKTVmall shops have no reachable store list (no site, a parked domain, or no list page found). These chains still come from the government registers.
 - 14 of 165 759 Store branches and 2 of 107 Kai Bo branches have no position: the Address Lookup Service's answer names another building or street, scores under 60, or agrees on nothing written (Hong Kong Station, Ching Long, Ping Shek car park, Lido Avenue, Park Island pier, Shan King, Long Ping, Tin Shui, YOHO MIX, Tsui Lam Square, The Anderson, Lek Yuen Plaza, Shek Lei phase 2, Kwai Hing; Kai Bo Tsui Wan Estate and 1 Berwick Street).
 - OpenRice restaurant pages (seats, price range, facilities): 18 collected; the site's security check stops a fast pull.
-- Positions for permits, for clinics, and for 83,317 past licence spans.
+- Positions for 978 of 9,167 permits (1 Dec 2026; `fehd.py permits` places 8,189 from the written address, 30 of them by a named shopping centre or market of the map's own layers): most are in MTR stations, bus termini, campuses, racecourses, theme parks, the airport, on boats or at lot and village addresses, where the Address Lookup Service returns another place. Also no positions for clinics and for 83,317 past licence spans.
 - Sing Tao property news, the one source naming tenants with rents (perhaps 100 to 300 restaurant leases): no scraper yet.
 
 ### Setup

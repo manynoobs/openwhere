@@ -377,6 +377,76 @@ class LocatorNameRule(unittest.TestCase):
         self.assertFalse(self.loc.name_accept(res, lambda lat, lon: True, []))
 
 
+class PermitNamedPlaces(unittest.TestCase):
+    """fehd.py permits, last step: a permit whose written building is a shopping centre or market of
+    the map's own layers takes that place's position (building_match)."""
+
+    @classmethod
+    def setUpClass(cls):
+        sys.path.insert(0, SCRAPER)
+        import fehd  # noqa: E402
+        cls.fehd = fehd
+
+    def layers(self, tmp, malls=(), markets=()):
+        import json
+        from pathlib import Path
+        site = Path(tmp)
+        (site / "places").mkdir()
+        for layer, rows in (("mall", malls), ("market", markets)):
+            feats = [{"type": "Feature", "geometry": {"type": "Point", "coordinates": [lon, lat]},
+                      "properties": {"c": layer, "k": k, "en": en, "tc": ""}} for en, k, lat, lon in rows]
+            (site / "places" / f"{layer}.geojson").write_text(json.dumps({"type": "FeatureCollection", "features": feats}))
+        return self.fehd.named_places(site)
+
+    def counts(self, district="Yau Tsim", lat=22.2984, lon=114.1681, n=5):
+        rows = [{"placed_by": "licence", "district": district, "lat": str(lat), "lon": str(lon)}] * n
+        return self.fehd.DistrictCounts(rows)
+
+    def permit(self, address, district="Yau Tsim"):
+        return {"district": district}, H.parse(address)
+
+    def test_named_centre_gives_its_position(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as t:
+            named = self.layers(t, malls=[("Harbour City", "mall", 22.29835, 114.1681),
+                                          ("AEON Store-Department store", "department_store", 22.3, 114.2)],
+                                markets=[("Shun Lee Market", "other_market", 22.33187, 114.22537)])
+        r, parsed = self.permit("SHOP 3001-A8, LEVEL 3 , HARBOUR CITY, TSIM SHA TSUI, KOWLOON")
+        got = self.fehd.match_named_place(r, parsed, named, self.counts())
+        self.assertEqual((got[0], got[1], got[2]), (22.29835, 114.1681, "building_match"))
+        self.assertNotIn("n:AEONSTOREDEPARTMENTSTORE", named)  # department stores are not buildings
+        r, parsed = self.permit("SHOP NO. 25, SHUN LEE MARKET, KWUN TONG, KOWLOON", "Kwun Tong")
+        got = self.fehd.match_named_place(r, parsed, named, self.counts("Kwun Tong", 22.332, 114.225))
+        self.assertEqual(got[3][2], "Shun Lee Market")
+
+    def test_other_district_or_stray_licence_is_refused(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as t:
+            named = self.layers(t, malls=[("Harbour City", "mall", 22.29835, 114.1681)])
+        r, parsed = self.permit("SHOP 1, HARBOUR CITY, TSIM SHA TSUI", "Tai Po")
+        self.assertIsNone(self.fehd.match_named_place(r, parsed, named, self.counts()))
+        stray = self.counts("Tai Po", n=1)  # one Tai Po licence placed there is not enough
+        self.assertIsNone(self.fehd.match_named_place(r, parsed, named, stray))
+
+    def test_generic_or_scattered_names_are_refused(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as t:
+            named = self.layers(t, malls=[("Commercial Complex", "mall", 22.2829, 114.2217),
+                                          ("Ching Long Shopping Centre", "ha_mall", 22.3316, 114.2031),
+                                          ("Ching Long Shopping Centre", "mall", 22.3331, 114.2040)])
+        self.assertNotIn("n:COMMERCIALCOMPLEX", named)
+        r, parsed = self.permit("SHOP A028, G/F, CHING LONG SHOPPING CENTRE, KOWLOON CITY", "Kowloon City")
+        near = self.counts("Kowloon City", 22.332, 114.203)
+        self.assertIsNone(self.fehd.match_named_place(r, parsed, named, near))  # two points about 190 m apart
+
+    def test_address_naming_no_mapped_centre_is_left(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as t:
+            named = self.layers(t, malls=[("Harbour City", "mall", 22.29835, 114.1681)])
+        r, parsed = self.permit("SHOP NO. 48, T.M. PARIS LONDON NEW YORK CINEMA SHOPPING CENTRE, TUEN MUN", "Tuen Mun")
+        self.assertIsNone(self.fehd.match_named_place(r, parsed, named, self.counts("Tuen Mun")))
+
+
 class Permits(unittest.TestCase):
     def test_permit_kinds(self):
         self.assertEqual(P.food_kind({"IT", "IG"}), "herbal_tea")
