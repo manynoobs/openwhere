@@ -169,7 +169,7 @@ export const zh: Record<Key, string> = {
   "home.example.brand": "麥當勞",
 
   "search.placeholder": "搜尋地址或店舖",
-  "search.aria": "以中文或英文地址、店名搜尋",
+  "search.aria": "在{district}以中文或英文地址、店名搜尋",
   "search.clear": "清除搜尋",
   "search.loading": "地址載入中…",
   "search.none": "沒有符合「{q}」的持牌舖位。",

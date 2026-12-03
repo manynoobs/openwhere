@@ -540,7 +540,7 @@ export default function App() {
         <span className="where num">{t("app.where")}</span>
       </div>
       <Search
-        district={meta?.district ?? t("common.hongKong")}
+        district={!meta?.district || meta.district === "Hong Kong" ? t("common.hongKong") : meta.district}
         onActive={setSearching}
         onFocusField={() => narrowRef.current && setDetent("full")}
         onPick={(r) => {
