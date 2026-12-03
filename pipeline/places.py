@@ -665,6 +665,54 @@ def apply_locators(kept, loc_brands):
     return out, stale
 
 
+def building_anchors(units, least=3, spread=150):
+    """Building keys (hkaddress `n:` name and `s:` street-number keys) of restaurant licences
+    on the map -> (lat, lon) of the building, where at least `least` licences name it and all
+    lie within `spread` metres of their median. Licence positions come from the written address,
+    so a building many of them agree on is good evidence of where that building is."""
+    seen = collections.defaultdict(list)
+    for f in units:
+        lon, lat = f["geometry"]["coordinates"][:2]
+        props = f.get("properties", {})
+        for key in hkaddress.parse(props.get("en", ""), props.get("tc", ""))["keys"]:
+            seen[key].append((lat, lon))
+    out = {}
+    for key, pts in seen.items():
+        if len(pts) < least:
+            continue
+        mid = (sorted(p[0] for p in pts)[len(pts) // 2], sorted(p[1] for p in pts)[len(pts) // 2])
+        if all(metres(mid[0], mid[1], p[0], p[1]) <= spread for p in pts):
+            out[key] = mid
+    return out
+
+
+def pin_to_buildings(places, anchors, far=300, near=1000, spread=150):
+    """A chain's own pin, backed by no other source, between `far` and `near` metres from the building its written address
+    names (building_anchors) is moved to that building. Every anchored key of the address must
+    agree within `spread` metres, or the pin is left alone. Beyond `near` the pin stays and is
+    only reported: building names and street numbers repeat across Hong Kong (Castle Peak Road
+    runs from Sham Shui Po to Yuen Long) and some licences are themselves placed in the wrong
+    district, so a long move needs a person to check it. Returns (moved, held) where held is
+    a list of (place, metres, (lat, lon))."""
+    moved, held = [], []
+    for p in places:
+        if p.get("src") not in LOCATOR_SOURCES or not p.get("a"):
+            continue
+        if not (p.get("_srcs") or {p["src"]}) <= LOCATOR_SOURCES:
+            continue  # a licence or register row merged into the place backs its position
+        hits = [anchors[k] for k in sorted(hkaddress.parse(p["a"], "")["keys"]) if k in anchors]
+        if not hits or any(metres(hits[0][0], hits[0][1], h[0], h[1]) > spread for h in hits):
+            continue
+        lat, lon = hits[0]
+        d = metres(p["lat"], p["lon"], lat, lon)
+        if far < d <= near:
+            p["lat"], p["lon"] = lat, lon
+            moved.append(p)
+        elif d > near:
+            held.append((p, round(d), (lat, lon)))
+    return moved, held
+
+
 def finish(items, registers, loc_brands):
     """dedupe, merge_loose, the locator rule for listed chains and register_only for the rest.
     Locator rows must come first in `items`, so every listed branch anchors one place."""
@@ -1059,6 +1107,14 @@ def build_retail(data, fehd):
     for c in (s1, s2, s3, s4):
         stale.update(c)
     notes["locators"]["stale"] = stale
+    anchors = building_anchors(data.get("units") or [])
+    moved, held = [], []
+    for key in ("convenience", "supermarket", "household", "pharmacy"):
+        m, h = pin_to_buildings(cats[key], anchors)
+        moved += m
+        held += h
+    notes["locators"]["pinned_to_building"] = collections.Counter(p["b"] for p in moved)
+    notes["locators"]["held_far"] = sorted(held, key=lambda h: (h[0]["b"], h[0]["a"]))
     return cats, notes, rerouted
 
 
@@ -1636,6 +1692,15 @@ def main():
         for b, n in sorted(lc["rows"].items(), key=lambda kv: -kv[1]):
             print("  %-26s %5d %5d %4d %4d %4d" % (b, n, brands[b], lc["placed_by_brand"][b], lc["unplaced"][b],
                                                   lc["stale"][b]))
+        pinned = lc.get("pinned_to_building") or {}
+        print("store-list pins moved to the building their address names (over 300 m off): %d (%s)"
+              % (sum(pinned.values()), ", ".join("%s %d" % kv for kv in pinned.most_common())))
+        held = lc.get("held_far") or []
+        print("store-list pins over 1 km from the building their address names, left for a person to check: %d"
+              % len(held))
+        for p, d, (lat, lon) in held:
+            print("  %-22s %6d m  pin %.5f,%.5f  building %.5f,%.5f  %s"
+                  % (p["b"], d, p["lat"], p["lon"], lat, lon, p["a"][:70]))
     for c in ("convenience", "supermarket", "household", "pharmacy"):
         d = notes["dropped_" + c]
         print("%s: dropped %d places seen only in OSM or a food licence, of chains the registers list: %s"

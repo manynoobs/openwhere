@@ -403,6 +403,58 @@ class AddressLookupCheck(unittest.TestCase):
         self.assertIsNone(self.fehd.als_check({"SuggestedAddress": []}, H.parse("1 X ROAD"), ""))
 
 
+class PinToBuildings(unittest.TestCase):
+    MALL = (22.46483, 114.00302)
+
+    def unit(self, shop, lat=MALL[0], lon=MALL[1]):
+        return {"geometry": {"coordinates": [lon, lat]},
+                "properties": {"en": "SHOP %s, 1/F, ONE SKY MALL, 8 TIN SAU ROAD, TIN SHUI WAI" % shop}}
+
+    def pin(self, lat, lon, src="loc_7eleven"):
+        return {"b": "7-Eleven", "src": src, "lat": lat, "lon": lon,
+                "a": "Shop No. 1116, 1/F, One Sky Mall, No. 8 Tin Sau Road, Tin Shui Wai"}
+
+    def anchors(self, units):
+        return P.building_anchors(units)
+
+    def test_moves_a_pin_a_few_hundred_metres_off(self):
+        a = self.anchors([self.unit(s) for s in ("1010", "1012", "1017")])
+        p = self.pin(22.46548, 113.99897)  # about 420 m west of the mall
+        moved, held = P.pin_to_buildings([p], a)
+        self.assertEqual((moved, held), ([p], []))
+        self.assertEqual((p["lat"], p["lon"]), self.MALL)
+
+    def test_leaves_a_close_pin_alone(self):
+        a = self.anchors([self.unit(s) for s in ("1010", "1012", "1017")])
+        p = self.pin(22.4650, 114.0040)  # about 100 m
+        self.assertEqual(P.pin_to_buildings([p], a), ([], []))
+        self.assertEqual(p["lon"], 114.0040)
+
+    def test_holds_a_long_move_for_a_person(self):
+        a = self.anchors([self.unit(s) for s in ("1010", "1012", "1017")])
+        p = self.pin(22.37, 114.10)
+        moved, held = P.pin_to_buildings([p], a)
+        self.assertEqual(moved, [])
+        self.assertEqual(len(held), 1)
+        self.assertEqual(p["lat"], 22.37)
+
+    def test_needs_three_licences_that_agree(self):
+        self.assertEqual(self.anchors([self.unit("1010"), self.unit("1012")]), {})
+        split = [self.unit("1010"), self.unit("1012"), self.unit("1017", 22.37, 114.10)]
+        self.assertEqual(self.anchors(split), {})
+
+    def test_a_merged_licence_keeps_the_pin(self):
+        a = self.anchors([self.unit(s) for s in ("1010", "1012", "1017")])
+        p = self.pin(22.46548, 113.99897)
+        p["_srcs"] = {"loc_7eleven", "fehd"}
+        self.assertEqual(P.pin_to_buildings([p], a), ([], []))
+
+    def test_only_store_list_pins(self):
+        a = self.anchors([self.unit(s) for s in ("1010", "1012", "1017")])
+        p = self.pin(22.46548, 113.99897, src="igeocom")
+        self.assertEqual(P.pin_to_buildings([p], a), ([], []))
+
+
 class LocatorNameRule(unittest.TestCase):
     """Store lists only: a building or estate name alone is kept from a score of 60, in the branch's
     district and within 300 m of a mapped feature carrying that name where one exists; FEHD permits
