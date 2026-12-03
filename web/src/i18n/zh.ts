@@ -277,7 +277,7 @@ export const zh: Record<Key, string> = {
   "panel.fullKitchen": "有普通食肆牌照紀錄（全套廚房）",
   "panel.lightOnly": "只有小食食肆牌照，沒有普通食肆牌照紀錄",
   "panel.rent": "附近租金",
-  "panel.psfMonth": "每呎月租",
+  "panel.psfMonth": "每月每呎",
   "panel.psfRange": "多數介乎 {low}–{high}",
   "panel.typicalLease": "一般租約",
   "panel.leaseArea": "月租，面積 {area} 平方呎",
@@ -308,7 +308,7 @@ export const zh: Record<Key, string> = {
 
   "place.station": "{name}站",
   "place.brand": "品牌",
-  "place.sameBrand": "地圖上共有 {n} 間 {brand}",
+  "place.sameBrand": "地圖上共有 {n} {noun} {brand}",
   "place.noun.stores": "間",
   "place.noun.shops": "間",
   "place.noun.salons": "間",
@@ -441,7 +441,7 @@ export const zh: Record<Key, string> = {
   "site.nearestBranch": "最近分店",
   "site.noneListed": "沒有在列",
   "site.mineRetailNote": "全港地圖上有 {n} 間分店。距離為直線距離；1 公里內的分店在地圖上以圓圈標示。",
-  "site.mineLicenceNote": "全港在 {month}牌照名單上有 {n} 間分店。距離為直線距離；1 公里內的分店在地圖上以圓圈標示。",
+  "site.mineLicenceNote": "全港在{month}牌照名單上有 {n} 間分店。距離為直線距離；1 公里內的分店在地圖上以圓圈標示。",
   "site.r.nearestMappedBranch": "最近的地圖上分店",
   "site.n.myRetail": "我的品牌使用現時地圖上的零售分店紀錄，沒有牌照歷史。來源：{list}。",
   "site.mineNote": "全港現時在列分店 {n} 間。距離為直線距離；1 公里內的分店在地圖上以圓圈標示。",
@@ -571,7 +571,7 @@ export const zh: Record<Key, string> = {
 
   "brands.noRetailHistory": "這個品牌沒有歷年分店紀錄。",
 
-  "brands.sourceRegister": "只計政府名冊及地理資料所載的分店，部分分店可能未有收錄。",
+  "brands.sourceRegister": "只計名冊所載的分店，部分分店可能未有收錄。",
 
   "brands.sourceMapped": "只計地圖資料所載的分店，部分分店可能未有收錄。",
   "brands.sourceDate": "{source}，{date}",
