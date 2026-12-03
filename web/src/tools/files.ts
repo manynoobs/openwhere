@@ -30,6 +30,40 @@ export interface BrandsFile {
   brands: Brand[];
 }
 
+/** Current mapped retail records; these have no licence-unit IDs or history. */
+export interface RetailBranch {
+  en: string;
+  tc: string;
+  a: string;
+  lon: number;
+  lat: number;
+  d: string | null;
+  st: number | null;
+}
+export interface RetailBrand {
+  k: string;
+  en: string;
+  tc: string;
+  now: number;
+  sources: string[];
+  branches: RetailBranch[];
+}
+export interface RetailBrandsFile {
+  sources: { key: string; name: string; date: string }[];
+  brands: RetailBrand[];
+}
+export type CurrentBrand = Brand | RetailBrand;
+export const isRetailBrand = (b: CurrentBrand): b is RetailBrand => b.k.startsWith("retail:");
+/** A real unit reference for restaurants, a coordinate-only record for retail. */
+export type CurrentBranch = RetailBranch & ({ kind: "restaurant"; unitId: number } | { kind: "retail" });
+export function currentBranches(b: CurrentBrand, unitById: Map<number, import("../types").UnitProps>): CurrentBranch[] {
+  if (isRetailBrand(b)) return b.branches.map((r) => ({ ...r, kind: "retail" }));
+  return b.branches.filter((r) => r[2] == null).flatMap(([id]) => {
+    const u = unitById.get(id);
+    return u?.lon != null && u.lat != null ? [{ kind: "restaurant" as const, unitId: id, en: u.en, tc: u.tc, a: u.en, lon: u.lon, lat: u.lat, d: u.d ?? null, st: u.st ?? null }] : [];
+  });
+}
+
 export interface AreaStats {
   en: string;
   tc: string;

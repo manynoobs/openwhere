@@ -45,6 +45,12 @@
   .pr-notes { margin-top: 5mm; font-size: 7.5pt; color: #333 !important; }
   .pr-notes p { margin: 0 0 1.2mm; }
 
+  /* Area summaries share the table, with a shallower captured map and compact source notes. */
+  #ow-print.pr-area .pr-map { margin-bottom: 3mm; }
+  #ow-print.pr-area .pr-table th, #ow-print.pr-area .pr-table td { padding-top: 1.1mm; padding-bottom: 1.1mm; }
+  #ow-print.pr-area .pr-group th { padding-top: 2.5mm !important; }
+  #ow-print.pr-area .pr-notes { margin-top: 3mm; font-size: 7pt; line-height: 1.3; }
+
   /* Chinese: no Latin tracking; a little more leading for CJK lines */
   html:lang(zh) .pr-brand, html:lang(zh) #ow-print h1 { letter-spacing: 0; }
   html:lang(zh) #ow-print h1 { line-height: 1.3; }

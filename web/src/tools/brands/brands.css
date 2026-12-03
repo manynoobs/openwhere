@@ -2,10 +2,10 @@
    tools.css. The only hues are the two comparison colours, which encode a brand. */
 
 .br {
-  --br-a: #0072b2;
-  --br-b: #cc79a7;
+  --br-a: #465969;
+  --br-b: #9c8170;
 }
-:root[data-theme="dark"] .br { --br-a: #4da3e0; --br-b: #e59bc8; }
+:root[data-theme="dark"] .br { --br-a: #a7b8c5; --br-b: #c9ad98; }
 
 .br-results { margin-top: 6px; }
 .br-start { margin-top: 16px; }

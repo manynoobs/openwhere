@@ -43,8 +43,12 @@ function softShadow(g: CanvasRenderingContext2D, blur = 4, y = 1.5, a = 0.26) {
   g.shadowOffsetY = y;
 }
 
+/** the pin image in CSS pixels at icon-size 1; the anchor is its bottom centre */
+export const PIN_W = 32;
+export const PIN_H = 39;
+
 /** Apple Maps–style pin: the tip marks the shopfront, the head carries the count */
-function pin(label: string, state: BadgeState, s: Step, pr: number) {
+export function drawPin(label: string, state: BadgeState, s: Step, pr: number) {
   const d = 24, pad = 4, tail = 7;
   const W = d + pad * 2, H = d + tail + pad * 2;
   const { c, g } = canvas(W, H, pr);
@@ -94,9 +98,9 @@ export function registerBadges(map: MLMap, dark: boolean) {
     const step = label === "0" ? { ...base, fill: zeroFill(dark) } : base;
     for (const state of ["f", "h"] as BadgeState[]) {
       const name = badgeName(label, state);
-      if (!map.hasImage(name)) map.addImage(name, pin(label, state, step, pr), { pixelRatio: pr });
+      if (!map.hasImage(name)) map.addImage(name, drawPin(label, state, step, pr), { pixelRatio: pr });
       // the zero step deepens on the dark map, so its pins are redrawn when the theme changes
-      else if (label === "0") map.updateImage(name, pin(label, state, step, pr));
+      else if (label === "0") map.updateImage(name, drawPin(label, state, step, pr));
     }
   }
 }

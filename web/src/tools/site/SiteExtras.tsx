@@ -5,6 +5,7 @@ import { categoryLabel, fmt, kindLabel, namePair, partialLabel, t, useT } from "
 import { PairFigure, ShareBars } from "../charts";
 import { Disclosure, Empty, Group, Note, ShowMore } from "../common";
 import { BrandPicker } from "./BrandPicker";
+import { isRetailBrand, type CurrentBrand, type CurrentBranch } from "../files";
 import type { Loaded } from "./load";
 import {
   placeLabel,
@@ -14,7 +15,6 @@ import {
   fmtDist,
   hkd,
   placesWithin,
-  type Brand,
   type BrandsFile,
   type Network,
   type NearPlace,
@@ -30,11 +30,13 @@ const kindName = (cat: PlaceCategory | undefined, key: string, k: string) => kin
 // ---- My brand ------------------------------------------------------------------------------------------
 
 export function MyBrandGroup(p: {
-  brands: Loaded<BrandsFile>;
-  brand: Brand | null;
+  brands: Loaded<CurrentBrand[]>;
+  brand: CurrentBrand | null;
+  mine: string;
+  latest?: string;
   net: Network | null;
   onPick: (key: string) => void;
-  onOpen: (id: number) => void;
+  onOpen: (branch: CurrentBranch) => void;
 }) {
   const t = useT();
   const [changing, setChanging] = useState(false);
@@ -48,14 +50,14 @@ export function MyBrandGroup(p: {
       ) : !brand || changing ? (
         <>
           <BrandPicker
-            brands={p.brands.brands}
+            brands={p.brands}
             autoFocus={changing}
             onPick={(k) => {
               p.onPick(k);
               setChanging(false);
             }}
           />
-          {!brand && <Note>{t("site.mineSet")}</Note>}
+          {!brand && <Note>{t(p.mine ? "common.noData" : "site.mineSet")}</Note>}
           {changing && (
             <button className="linkbtn t-more" onClick={() => setChanging(false)}>
               {t("site.cancel")}
@@ -80,25 +82,25 @@ export function MyBrandGroup(p: {
                 <dt>{t("site.nearestBranch")}</dt>
                 <dd>
                   {net.nearest ? (
-                    <button className="linkbtn" onClick={() => p.onOpen(net.nearest!.id)}>
+                    <button className="linkbtn" onClick={() => p.onOpen(net.nearest!)}>
                       {fmtDist(net.nearest.dist)}
                     </button>
                   ) : (
-                    t("site.noneListed")
+                    t("common.noData")
                   )}
                 </dd>
               </div>
               <div>
                 <dt>{t("site.withinCap", { d: fmt.metres(500) })}</dt>
-                <dd>{n(net.within500.length)}</dd>
+                <dd>{brand.now > 0 && !net.nearest ? t("common.noData") : n(net.within500.length)}</dd>
               </div>
               <div>
                 <dt>{t("site.withinCap", { d: t("unit.km", { v: "1" }) })}</dt>
-                <dd>{n(net.within1k.length)}</dd>
+                <dd>{brand.now > 0 && !net.nearest ? t("common.noData") : n(net.within1k.length)}</dd>
               </div>
             </dl>
           )}
-          <Note>{t("site.mineNote", { n: brand.now })}</Note>
+          <Note>{isRetailBrand(brand) ? t("site.mineRetailNote", { n: brand.now }) : t("site.mineLicenceNote", { n: brand.now, month: p.latest ? fmt.month(p.latest) : t("common.noData") })}</Note>
         </>
       )}
     </Group>

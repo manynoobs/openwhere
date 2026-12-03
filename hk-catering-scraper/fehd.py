@@ -39,6 +39,33 @@ that name must lie within 150 m of the others, and at least three licences of th
 district must lie within about a kilometre of it. Lookups are cached in data/als_cache.json,
 so a rerun asks nothing again.
 
+A permit none of these places gets four more offline tries, in this order (they never change
+a permit the steps above place):
+  station    a kiosk or shop in a railway station: the written station name, directly before
+             "STATION" (after AT, OF, MTR, KCR or a shop code), is one iGeoCom railway station's
+             name; the permit takes the station's point (`building_match`). Addresses naming a
+             bus terminus or transport interchange next to a station are not read this way.
+  transport  a bus terminus, public transport interchange or pier the address names exactly as
+             iGeoCom names it (`building_match`), every point of that name within 150 m.
+  more refs  the written address matched (as above) to the other iGeoCom records with an address
+             (car parks, schools, petrol stations, post boxes, clinics, ...) and to the Drug Office
+             register: an iGeoCom record may agree on the building, a Drug Office row must name
+             the same shop. Building names made only of generic words ("MTR STATION", "CAR PARK")
+             do not count.
+  venue      last, a venue the address names in one comma part exactly as iGeoCom names it (a
+             leading "The", "Hong Kong Jockey Club" or a trailing "Hong Kong" aside; a college
+             with its university, "SHAW COLLEGE, THE CHINESE UNIVERSITY OF HONG KONG"): a theme
+             park, racecourse, the airport's passenger terminals, a campus, club, school, hotel,
+             park, beach, stadium or sports ground, exhibition venue, market or cooked food centre
+             (VENUE_TYPES). Every iGeoCom point of that name must lie within the venue type's
+             distance of the others (1.5 km for a theme park, racecourse or the airport, 800 m for
+             a campus, 500 m for a park or beach, 150-300 m for a building), and generic, area,
+             promenade and trail names do not count. The permit takes the venue's point
+             (`venue`): like a station's, it marks the venue, not the stall. Boats, and stalls
+             whose address names no venue, are not placed.
+Each needs at least three licences of the permit's district within about a kilometre of the
+point, as for a named centre.
+
 What a permit is matched against never depends on permit positions: FEHD licences with their
 own published position, the restaurant shopfronts (web/public/data/units.geojson), and the
 convenience, supermarket, pharmacy, household, mall and market places that pipeline/places.py builds from
@@ -483,6 +510,13 @@ def named_places(cats):
             if len(k) < 10 or k in GENERIC_PLACE_KEYS:
                 continue
             out.setdefault(k, []).append((p["lat"], p["lon"], p.get("en") or "", layer))
+    # A hotel lobby can share a street address with a mall next door. Match
+    # accommodation only under its full name *and* its numbered street.
+    for p in cats.get("lodging", ()):
+        name = hkaddress._norm(p["en"])
+        for street in hkaddress.parse(p["a"])["keys"]:
+            if street.startswith("s:") and name:
+                out.setdefault(("lodging", name, street), []).append((p["lat"], p["lon"], p["en"], "lodging"))
     return out
 
 
@@ -507,8 +541,15 @@ class DistrictCounts:
 
 def match_named_place(r, parsed, named, counts, spread=150, min_licences=3):
     """(lat, lon, "building_match", place) for a permit whose written building is a shopping
-    centre or market of the map's own layers, else None."""
-    keys = [k for k in parsed["keys"] if k in named]
+    centre, market or named hotel at the same numbered street address, else None."""
+    keys = sorted(k for k in parsed["keys"] if k in named)
+    for _, segment, _ in hkaddress.segments(r.get("address_en", "")):
+        name = segment.removesuffix(" LOBBY")
+        if re.search(r" .*(?:HOTEL|HOSTEL|GUEST ?HOUSE)$", name):
+            for street in sorted(k for k in parsed["keys"] if k.startswith("s:")):
+                key = ("lodging", name, street)
+                if key in named:
+                    keys.append(key)
     if not keys:
         return None
     cands = [c for k in keys for c in named[k]]
@@ -518,6 +559,276 @@ def match_named_place(r, parsed, named, counts, spread=150, min_licences=3):
         return None   # not among the permit's district's licences
     best = cands[0]
     return best[0], best[1], "building_match", best
+
+
+def _letters(text):
+    return re.sub(r"[^A-Z0-9]", "", hkaddress._norm(text))
+
+
+def railway_stations(ig_rows):
+    """iGeoCom's railway stations ("Mass Transit Railway Tsing Yi Station", "Hong Kong West
+    Kowloon Station") by the letters of the station name: key -> [(lat, lon, name)]."""
+    out = {}
+    for x in ig_rows:
+        if x.get("type") in ("RSN", "HSN"):
+            n = re.sub(r"^(?:MASS TRANSIT RAILWAY|MTR)\s+", "", (x.get("name_en") or "").upper())
+            k = _letters(re.sub(r"\s+STATION$", "", n))
+            if len(k) >= 4:
+                out.setdefault(k, []).append((float(x["lat"]), float(x["lon"]), x["name_en"]))
+    return out
+
+
+STATION_LEAD = {"AT", "OF", "IN", "MTR", "KCR", "CONCOURSE"}
+TRANSPORT_WORDS = re.compile(r"\b(?:BUS|MINIBUS|TRANSPORT|TERMINUS|INTERCHANGE|TERMINAL|TAXI|PIER)\b")
+
+
+def station_named(address_en, stations):
+    """The key of the one station `address_en` names ("KIOSK TSY 3, AT UNPAID CONCOURSE MTR
+    TSING YI STATION", "SHOP 1, SHATIN KCR STATION"), else None. The name must stand directly
+    before STATION, alone in its comma part or after AT, OF, IN, MTR, KCR, CONCOURSE or a shop
+    code, so "HONG KONG UNIVERSITY STATION" is not University station; an address that names a
+    bus terminus, interchange, pier or terminal is not read."""
+    hits = set()
+    for seg in hkaddress._norm(address_en).split(","):
+        seg = re.sub(r"(\d)([A-Z]{3,})", r"\1 \2", seg.strip())   # "12CHAI WAN": a code run into the name
+        if TRANSPORT_WORDS.search(seg):
+            return None
+        m = re.match(r"^(.*?)\s*STATION(?:\s+(?:KCR\b.*|WEST ?RAIL.*|EAST RAIL.*|MTR))?$", seg)
+        if not m:
+            continue
+        words = m.group(1).split()
+        while words and words[-1] in ("MTR", "KCR", "RAILWAY"):
+            words.pop()
+        for j in range(len(words)):
+            k = "".join(words[j:])
+            if k in stations:
+                if j == 0 or words[j - 1] in STATION_LEAD or re.search(r"\d", words[j - 1]):
+                    hits.add(k)
+                break
+    return hits.pop() if len(hits) == 1 else None
+
+
+def match_station(r, stations, counts, min_licences=3):
+    """(lat, lon, "building_match", (lat, lon, name, "station")) for a permit in a railway
+    station that iGeoCom has once, among the permit's district's licences, else None."""
+    k = station_named(r.get("address_en", ""), stations)
+    if not k or len(stations[k]) != 1:
+        return None
+    lat, lon, name = stations[k][0]
+    if counts.around(r["district"], lat, lon) < min_licences:
+        return None
+    return lat, lon, "building_match", (lat, lon, name, "station")
+
+
+TRANSPORT_TYPES = ("BUS", "MIN", "FER", "FET", "PIE")
+
+
+def transport_places(ig_rows):
+    """iGeoCom bus and minibus termini, transport interchanges and piers whose name says so
+    ("MEI FOO BUS TERMINUS", "Central Pier No. 8"), by the letters and digits of the name,
+    brackets included ("MONG KOK (PARK AVENUE) BUS TERMINUS"): key -> [(lat, lon, name)]."""
+    out = {}
+    for x in ig_rows:
+        if x.get("type") in TRANSPORT_TYPES and TRANSPORT_WORDS.search(hkaddress._norm(x.get("name_en"))):
+            k = re.sub(r"[^A-Z0-9]", "", x["name_en"].upper())
+            if len(k) >= 10:
+                out.setdefault(k, []).append((float(x["lat"]), float(x["lon"]), x["name_en"]))
+    return out
+
+
+def match_transport(r, transport, counts, spread=150, min_licences=3):
+    """(lat, lon, "building_match", (lat, lon, name, "transport")) for a permit at a terminus,
+    interchange or pier its address names exactly, else None. A bracket inside the name is part
+    of it ("YUEN LONG (FUNG CHEUNG ROAD) BUS TERMINUS" is not "YUEN LONG (WEST) BUS TERMINUS");
+    one after it is a note ("TAI PO CENTRAL BUS TERMINUS (OUTSIDE STAFF REST KIOSK)")."""
+    for part in (r.get("address_en") or "").upper().split(","):
+        for text in (part, re.sub(r"\s*\([^()]*\)\s*$", "", part)):
+            pts = transport.get(re.sub(r"[^A-Z0-9]", "", text))
+            if not pts:
+                continue
+            if any(metres(a[0], a[1], b[0], b[1]) > spread for a in pts for b in pts):
+                return None
+            if any(counts.around(r["district"], p[0], p[1]) < min_licences for p in pts):
+                return None
+            lat, lon, name = pts[0]
+            return lat, lon, "building_match", (lat, lon, name, "transport")
+    return None
+
+
+# iGeoCom records that cover an area rather than a building: country and marine parks, beaches,
+# scenic spots, the airport, racecourses, theme parks, golf courses, cemeteries, holiday camps
+AREA_TYPES = {"CPB", "CSA", "SPA", "MPB", "MRA", "CRA", "SIG", "VPT", "AIR", "RCO", "AMK", "GCO", "CEM", "HCV", "BBS"}
+GENERIC_NAME = re.compile(r"n:(?:THE|MTR|KCR|RAILWAY|STATION|BUS|TERMINUS|PUBLIC|TRANSPORT|INTERCHANGE|FERRY|PIER|"
+                          r"CAR|PARK|SHOPPING|CENTRE|COMMERCIAL|COMPLEX|BUILDING|MARKET|COOKED|FOOD|MUNICIPAL|"
+                          r"SERVICES|ARCADE|PLAZA|MALL|BLOCK|ANCILLARY|FACILITIES|FACILITY|MAIN|OFFICE|STAFF|"
+                          r"CANTEEN|UNPAID|PAID|CONCOURSE|OF|AT|HOUSE|TOWER|WING|EAST|WEST|NORTH|SOUTH|CENTRAL|"
+                          r"PHASE|PODIUM|LEVEL|INDUSTRIAL|ESTATE|GARDEN|COURT|HALL|SCHOOL|HOSPITAL|STAND|TERMINAL|"
+                          r"ARRIVALS?|DEPARTURES?|\d+)+")
+# a whole site, not one building: a name like this places a permit only with a street number
+SITE_NAME = re.compile(r"AIRPORT|UNIVERSITY|SCIENCEPARK|PRISON|HOSPITAL|CAMPUS|COLLEGE|RACECOURSE|DISNEY|OCEANPARK")
+
+
+def more_reference_points(ig_rows, drug_rows):
+    """The second set of placed addresses, for permits nothing else places: iGeoCom's records
+    with an address (other than AREA_TYPES) and the Drug Office register's rows, keyed as
+    reference_points keys its own."""
+    refs = []
+
+    def add(src, en, tc, lat, lon, name):
+        try:
+            lat, lon = float(lat), float(lon)
+        except (TypeError, ValueError):
+            return
+        if en or tc:
+            refs.append({"lat": lat, "lon": lon, "en": en or "", "tc": tc or "", "names": name_key(name),
+                         "from": src, "parsed": hkaddress.parse(en or "", tc or "")})
+    for x in ig_rows:
+        if x.get("type") not in AREA_TYPES:
+            add("igeocom", x.get("address_en"), x.get("address_zh"), x.get("lat"), x.get("lon"), x.get("name_en"))
+    for x in drug_rows:
+        add("drugoffice", x.get("address_en"), "", x.get("lat"), x.get("lon"), x.get("name_en"))
+    return refs
+
+
+def locality_keys(ig_rows):
+    """Area and district names as building-name keys ("n:KOWLOONCITY"): hkaddress reads
+    "KOWLOON CITY" as a building, but in an address it is the place, not a premises."""
+    out = set()
+    for x in ig_rows:
+        for name in (x.get("area_en"), re.sub(r"\s+District$", "", x.get("district_en") or "")):
+            k = _letters(name)
+            if k:
+                out.add("n:" + k)
+    return out
+
+
+def match_more(r, parsed, refs, by_key, districts, counts, localities=frozenset(), min_licences=3):
+    """match_address against more_reference_points, without building names made of generic
+    words, area names (`localities`) or a whole site's name (an airport, campus, prison or
+    hospital: there the street number must agree); a Drug Office row must name the same shop
+    (its positions are less often the building's own)."""
+    keys = {k for k in parsed["keys"] if not k.startswith("n:")
+            or not (GENERIC_NAME.fullmatch(k) or k in localities or SITE_NAME.search(k))}
+    if not keys:
+        return None
+    m = match_address(r, dict(parsed, keys=keys), refs, by_key, districts)
+    if not m or (m[2] != "address_match" and m[3]["from"] != "igeocom"):
+        return None
+    if counts.around(r["district"], m[0], m[1]) < min_licences:
+        return None
+    return m
+
+
+# The venue rule (module notes, "venue"): iGeoCom record types that name one venue, with what
+# the permit's log calls it and how far apart that name's points may lie (a theme park, racecourse
+# or the airport is a site of a kilometre or more, a campus most of one, a school one building).
+VENUE_TYPES = {
+    "AMK": ("theme park", 1500), "RCO": ("racecourse", 1500), "AIR": ("airport", 1500),
+    "TEI": ("campus", 800), "SCM": ("campus", 800),
+    "ACS": ("club", 300), "CCS": ("club", 300),
+    "PAR": ("park", 500), "RGD": ("park", 500), "BBS": ("beach", 500), "EXB": ("venue", 500),
+    "STD": ("stadium", 500), "SGD": ("sports ground", 500), "IGH": ("sports venue", 300),
+    "PRS": ("school", 150), "SES": ("school", 150), "SEC": ("school", 150),
+    "HTL": ("hotel", 150),
+    "MKT": ("market", 200), "CFS": ("cooked food centre", 200), "CSC": ("municipal complex", 200),
+    "BAZ": ("bazaar", 200),
+}
+# Names FEHD writes for a venue that iGeoCom names otherwise, each only with the words that put
+# the premises inside the venue itself: the resort's theme park lands (not its hotels, which
+# iGeoCom names, nor its offices); the airport's passenger terminals (not cargo, maintenance,
+# the north satellite or the midfield concourse, a kilometre or more away); Ocean Park, but not
+# its Water World a kilometre away. A promenade or trail is a line, not a place: its one point
+# can be far from a stall on it (Tsim Sha Tsui Promenade's is 700 m from the Avenue of Stars).
+LINEAR_VENUE = re.compile(r"(?:PROMENADE|TRAIL|WATERFRONT|HARBOURFRONT)$")
+VENUE_ALIASES = {"HONGKONGDISNEYLANDRESORT": "HONGKONGDISNEYLAND"}
+VENUE_NEEDS = {
+    "HONGKONGDISNEYLAND": (r"\b(?:ADVENTURELAND|FANTASYLAND|TOMORROWLAND|TOY STORY LAND|GRIZZLY GULCH|"
+                           r"MYSTIC POINT|MAIN STREET)\b", None),
+    "HONGKONGINTERNATIONALAIRPORT": (r"\b(?:TERMINAL [12]|T[12]|GROUND TRANSPORTATION CENTRE|ARRIVALS? HALL|"
+                                     r"DEPARTURES?(?: CHECK-IN)? HALL)\b", r"MIDFIELD|NORTH CONCOURSE|SATELLITE|CARGO|HAECO|APRON"),
+    "OCEANPARK": (None, r"\bWATER WORLD\b"),
+}
+
+
+def _venue_letters(text):
+    t = (text or "").upper().replace("&", " AND ").replace("’", "'")
+    t = re.sub(r"^\s*THE\s+", "", t.strip())
+    return re.sub(r"[^A-Z0-9]", "", t)
+
+
+def venue_names(ig_rows):
+    """iGeoCom records of VENUE_TYPES by the letters of their English name, also without a
+    leading "The", "Hong Kong Jockey Club" or a trailing "Hong Kong" ("Ocean Park Hong Kong",
+    "Hong Kong Jockey Club Sha Tin Racecourse"): key -> [(lat, lon, name, type)]. Also, under
+    "*" + key, every iGeoCom record of any type with exactly that name, to see that a name does
+    not stand for places far apart."""
+    out = {}
+    for x in ig_rows:
+        name = (x.get("name_en") or "").strip()
+        try:
+            pt = (float(x["lat"]), float(x["lon"]), name, x.get("type"))
+        except (KeyError, TypeError, ValueError):
+            continue
+        k = _venue_letters(name)
+        if len(k) >= 6:
+            out.setdefault("*" + k, []).append(pt)
+        if x.get("type") not in VENUE_TYPES:
+            continue
+        keys = {k}
+        short = re.sub(r"^(?:THE\s+)?(?:HONG KONG\s+)?JOCKEY CLUB\s+", "", name.upper())
+        short = re.sub(r"(?<!\bOF)\s+HONG KONG$", "", short)
+        keys.add(_venue_letters(short))
+        for key in sorted(keys):
+            if len(key) >= 8:
+                out.setdefault(key, []).append(pt)
+    return out
+
+
+def _venue_parts(address_en):
+    """The comma parts of an address as venue keys, most specific first: each part alone (a note
+    in brackets, "TUCK SHOP OF" or "(TUCK SHOP)" taken off) and, for a branch campus written
+    before its university ("SHAW COLLEGE, THE CHINESE UNIVERSITY OF HONG KONG"), the two together
+    in iGeoCom's order. Yields (key, the part as written)."""
+    parts = []
+    for part in (address_en or "").upper().split(","):
+        part = re.sub(r"\([^()]*\)", " ", part)
+        part = re.sub(r"^\s*(?:THE\s+)?(?:NEW\s+)?TUCK\s?SHOP(?:\s+(?:OF|AT))?\s+", "", part)
+        part = re.sub(r"\s+TUCK\s?SHOP\s*$", "", part)
+        part = re.sub(r"\s+", " ", part).strip()
+        if part:
+            parts.append(part)
+    for i, part in enumerate(parts):
+        if i + 1 < len(parts):
+            yield _venue_letters(parts[i + 1]) + _venue_letters(part), part
+        yield _venue_letters(part), part
+
+
+def match_venue(r, venues, counts, localities=frozenset(), min_licences=3):
+    """(lat, lon, "venue", (lat, lon, name, kind)) for a permit whose address names a venue
+    (VENUE_TYPES) exactly as iGeoCom does, else None. The first comma part that names one
+    decides; a name of generic words only or an area's name does not count. Every iGeoCom point
+    of that name must lie within the venue type's distance of the others, and at least
+    `min_licences` licences of the permit's district within about a kilometre of the point."""
+    address = (r.get("address_en") or "").upper()
+    for key, _ in _venue_parts(address):
+        key = VENUE_ALIASES.get(key, key)
+        pts = venues.get(key)
+        if not pts:
+            continue
+        if GENERIC_NAME.fullmatch("n:" + key) or "n:" + key in localities or LINEAR_VENUE.search(key):
+            return None
+        need, refuse = VENUE_NEEDS.get(key, (None, None))
+        if (need and not re.search(need, address)) or (refuse and re.search(refuse, address)):
+            return None
+        spread = max(VENUE_TYPES[p[3]][1] for p in pts)
+        same = pts + [p for p in venues.get("*" + key, []) if p not in pts]
+        if any(metres(a[0], a[1], b[0], b[1]) > spread for a in same for b in same):
+            return None
+        best = min(pts, key=lambda p: (list(VENUE_TYPES).index(p[3]), p[0], p[1], p[2]))
+        if counts.around(r["district"], best[0], best[1]) < min_licences:
+            return None
+        return best[0], best[1], "venue", (best[0], best[1], best[2], VENUE_TYPES[best[3]][0])
+    return None
 
 
 def als_lookup(q, cache, state):
@@ -645,13 +956,43 @@ class PermitPlacer:
             for k in ref["parsed"]["keys"]:
                 self.by_key.setdefault(k, []).append(i)
         self.named = named_places(cats)
+        import places as layers  # pipeline/places.py (reference_layers above has checked the files)
+        ig, drug = layers.read_csv("igeocom", places_dir), layers.read_csv("drugoffice", places_dir)
+        self.stations, self.transport = railway_stations(ig), transport_places(ig)
+        self.more, self.localities = more_reference_points(ig, drug), locality_keys(ig)
+        self.venues = venue_names(ig)
+        self.more_by_key = {}
+        for i, ref in enumerate(self.more):
+            for k in ref["parsed"]["keys"]:
+                self.more_by_key.setdefault(k, []).append(i)
+
+    def fallback(self, r, parsed):
+        """(position, log entry, count key) from the four last tries (module notes), else None."""
+        for key, m in (("station", lambda: match_station(r, self.stations, self.counts)),
+                       ("transport", lambda: match_transport(r, self.transport, self.counts)),
+                       ("more_refs", lambda: match_more(r, parsed, self.more, self.more_by_key,
+                                                        self.districts, self.counts, self.localities)),
+                       ("venue", lambda: match_venue(r, getattr(self, "venues", {}), self.counts,
+                                                     self.localities))):
+            got = m()
+            if got:
+                lat, lon, method, ref = got
+                if key == "more_refs":
+                    return [lat, lon, method], {"how": method, "ref": ref["en"] or ref["tc"], "from": ref["from"]}, key
+                if key == "venue":
+                    return [lat, lon, method], {"how": method, "ref": ref[2], "from": "igeocom", "kind": ref[3]}, key
+                return [lat, lon, method], {"how": method, "ref": ref[2], "from": ref[3]}, key
+        return None
 
     def place(self, r, cache, state, no_lookup):
         """(position [lat, lon, method] or None, log entry, count key) for one permit row; a lookup
         not in `cache` is asked only when `no_lookup` is false (state["missing"] counts the others)."""
         parsed = hkaddress.parse(r["address_en"], r["address_tc"])
         m = match_address(r, parsed, self.refs, self.by_key, self.districts)
-        if m:
+        named = match_named_place(r, parsed, self.named, self.counts)
+        # A register can put the right shop number several kilometres from the
+        # shopping centre the permit names. Keep the point within that building.
+        if m and (not named or metres(m[0], m[1], named[0], named[1]) <= 300):
             lat, lon, method, ref = m
             return [lat, lon, method], {"how": method, "ref": ref["en"] or ref["tc"], "from": ref["from"]}, method
         got, entry = None, None
@@ -662,7 +1003,8 @@ class PermitPlacer:
                 state["missing"] = state.get("missing", 0) + 1
                 continue
             res = als_check(als_lookup(q, cache, state), parsed, r["address_tc"], r["address_en"])
-            if res and als_accept(res) and self.districts.near(r["district"], res["lat"], res["lon"]):
+            if (res and als_accept(res) and self.districts.near(r["district"], res["lat"], res["lon"])
+                    and (not named or metres(res["lat"], res["lon"], named[0], named[1]) <= 300)):
                 got = dict(res, q=q)
                 break
             if res:
@@ -670,10 +1012,12 @@ class PermitPlacer:
         if got:
             return [got["lat"], got["lon"], "als"], {"how": "als", "q": got["q"], "score": got["score"],
                                                      "returned": got["returned"], "agree": got["agree"]}, "als"
-        m = match_named_place(r, parsed, self.named, self.counts)
-        if m:
-            lat, lon, method, place_ = m
+        if named:
+            lat, lon, method, place_ = named
             return [lat, lon, method], {"how": method, "ref": place_[2], "from": place_[3]}, "named_place"
+        last = self.fallback(r, parsed)
+        if last:
+            return last
         return None, entry, ""
 
 

@@ -11,3 +11,11 @@
 .fd-export { align-items: center; }
 .fd-export .t-note { margin: 0; }
 .fd-filters + .t-locked { margin-top: 12px; }
+
+/* near my branches: the brand line (Site check's look), and the distance under a row */
+.fd-mine { margin-top: 12px; }
+.fd-brand { display: flex; align-items: center; gap: 10px; }
+.fd-bname { flex: 1; min-width: 0; font-weight: 600; font-size: 14px; line-height: 1.3; }
+.fd-bname small { display: block; font-weight: 400; font-size: 12.5px; color: var(--ink-3); }
+.fd-mine .t-note { margin-top: 4px; }
+.fd-list .fd-near { color: var(--ink-2); }

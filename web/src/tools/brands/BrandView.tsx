@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { shortAddress } from "../../components/Search";
 import { metres } from "../../map/geo";
 import { YEARS } from "../../types";
-import { cuisineLabel, districtLabel, fmt as f, getLang, namePair, stationLabel, t, useLang, useT } from "../../i18n";
+import { cuisineLabel, districtLabel, fmt as f, getLang, namePair, stationLabel, sourceLabel, t, useLang, useT } from "../../i18n";
 import { ShareBars, SplitBars } from "../charts";
 import { dayMonthYear, Disclosure, Empty, Figure, Group, HowCounted, Locked, Note, NoData, ShowMore, Title } from "../common";
 import { usePlan } from "../../plan";
@@ -19,36 +19,35 @@ import {
   parseArea,
   pct,
   splitBranches,
-  stationSet,
   stayCount,
-  tally,
   type AreasFile,
-  type Brand,
   type BranchRow,
   type BrandsFile,
   type SearchIndex,
   type Station,
   type Unit,
 } from "./model";
+import { currentBranches, isRetailBrand, type CurrentBrand, type CurrentBranch, type RetailBrandsFile, type RetailBranch, type RetailBrand } from "../files";
 import { BrandSearch } from "./Picker";
 
 const NEAR = 200; // metres, for "a branch of the other within"
 const MINS = [50, 100, 200, 400];
 const ROWS = 12; // list rows before "Show all"
 
-/** the two comparison hues: blue and reddish purple (Okabe–Ito), off the green-to-red change ramp */
-const HUES = { light: ["#0072B2", "#CC79A7"], dark: ["#4DA3E0", "#E59BC8"] } as const;
+/** Slate and warm grey identify the two networks without using the change ramp. */
+const HUES = { light: ["#465969", "#9C8170"], dark: ["#A7B8C5", "#C9AD98"] } as const;
 
 interface Props {
   ctx: ToolContext;
   file: BrandsFile;
-  brand: Brand;
-  byKey: Map<string, Brand>;
-  ix: SearchIndex;
+  brand: CurrentBrand;
+  byKey: Map<string, CurrentBrand>;
+  ix: SearchIndex<CurrentBrand>;
+  retail: RetailBrandsFile | null;
   areas: AreasFile | null;
 }
 
-export function BrandView({ ctx, file, brand, byKey, ix, areas }: Props) {
+export function BrandView({ ctx, file, brand, byKey, ix, areas, retail }: Props) {
   const t = useT();
   const lang = useLang();
   const P = ctx.params;
@@ -71,7 +70,8 @@ export function BrandView({ ctx, file, brand, byKey, ix, areas }: Props) {
   const latest = (meta?.latest_file ?? file.generated).slice(0, 7);
   const firstMonth = (meta?.first_file ?? "2016-01").slice(0, 7);
   const hold = file.hold_months;
-  const split = useMemo(() => splitBranches(brand, latest, hold), [brand, latest, hold]);
+  const history = isRetailBrand(brand) ? null : brand;
+  const split = useMemo(() => history ? splitBranches(history, latest, hold) : { now: [], gone: [], pending: [] }, [history, latest, hold]);
   const area = parseArea(P.area);
   const seg = P.seg === "gone" ? "gone" : "now";
   const show = P.show === "notin" || P.show === "compare" ? P.show : "";
@@ -80,6 +80,7 @@ export function BrandView({ ctx, file, brand, byKey, ix, areas }: Props) {
   const minRest = MINS.includes(Number(P.min)) ? Number(P.min) : 100;
 
   const districtName = (code: string) => {
+    if (code === "unknown") return t("common.noData");
     const en = areas?.districts.find((d) => d.code === code)?.en ?? meta?.district_names?.[code];
     return en ? districtLabel(code, en) : t("brands.district", { code });
   };
@@ -88,42 +89,40 @@ export function BrandView({ ctx, file, brand, byKey, ix, areas }: Props) {
   const areaSt = area?.kind === "s" ? stationById.get(area.id) : undefined;
   const areaLabel = !area ? "" : area.kind === "d" ? districtName(area.code) : areaSt ? stationName(areaSt) : t("brands.stationArea", { id: area.id });
 
-  const nowIds = useMemo(() => split.now.map((r) => r[0]), [split]);
   const nowShown = useMemo(() => split.now.filter((r) => inArea(unitById.get(r[0]), area)), [split, unitById, area]);
   const goneShown = useMemo(() => split.gone.filter((r) => inArea(unitById.get(r[0]), area)), [split, unitById, area]);
   const pendingShown = useMemo(() => split.pending.filter((r) => inArea(unitById.get(r[0]), area)), [split, unitById, area]);
 
-  // ---- compare -------------------------------------------------------------------------------------
-  const vsSplit = useMemo(() => (vs ? splitBranches(vs, latest, hold) : null), [vs, latest, hold]);
+  const current = useMemo(() => currentBranches(brand, unitById), [brand, unitById]);
+  const currentShown = useMemo(() => current.filter((r) => !area || (area.kind === "d" ? (r.d ?? "unknown") === area.code : r.st === area.id)), [current, area]);
+  // Only derive the second network when the comparison is entitled.
   const compare = useMemo(() => {
-    if (!vs || !vsSplit) return null;
-    const a = nowIds.map((id) => unitById.get(id)).filter((u): u is Unit => u?.lon != null);
-    const b = vsSplit.now.map((r) => unitById.get(r[0])).filter((u): u is Unit => u?.lon != null);
-    let near = 0;
-    for (const u of a) if (b.some((v) => metres(u.lon!, u.lat!, v.lon!, v.lat!) <= NEAR)) near += 1;
-    const sa = stationSet(a.map((u) => u.id), unitById);
-    const sb = stationSet(b.map((u) => u.id), unitById);
-    let both = 0;
-    for (const s of sa) if (sb.has(s)) both += 1;
+    if (!vs) return null;
+    const a = current;
+    const b = currentBranches(vs, unitById);
+    const sa = new Set(a.flatMap((r) => r.st == null ? [] : [r.st]));
+    const sb = new Set(b.flatMap((r) => r.st == null ? [] : [r.st]));
+    const both = [...sa].filter((id) => sb.has(id)).length;
+    const near = a.filter((u) => b.some((v) => metres(u.lon, u.lat, v.lon, v.lat) <= NEAR)).length;
     return { a, b, near, both, onlyA: sa.size - both, onlyB: sb.size - both };
-  }, [vs, vsSplit, nowIds, unitById]);
+  }, [vs, current, unitById]);
 
   // ---- where it is not --------------------------------------------------------------------------------
   const notIn = useMemo(() => {
     if (!areas || !canNotIn) return null;
-    const have = stationSet(nowIds, unitById);
-    const alsoHave = also ? stationSet(splitBranches(also, latest, hold).now.map((r) => r[0]), unitById) : new Set<number>();
+    const have = new Set(current.map((r) => r.st));
+    const alsoHave = new Set(also ? currentBranches(also, unitById).map((r) => r.st) : []);
     const big = areas.stations.filter((s) => s.now >= minRest);
     const rows = big.filter((s) => !have.has(s.id) && !alsoHave.has(s.id)).sort((a, b) => b.now - a.now || a.en.localeCompare(b.en));
     return { rows, big: big.length };
-  }, [areas, canNotIn, nowIds, unitById, also, latest, hold, minRest]);
+  }, [areas, canNotIn, current, unitById, also, minRest]);
 
   // ---- the map --------------------------------------------------------------------------------------
   const dark = ctx.dark;
   useEffect(() => {
     if (compare) {
       const [ha, hb] = dark ? HUES.dark : HUES.light;
-      ctx.map.highlight({ context: [...compare.a, ...compare.b].map((u) => u.id), dimOthers: true });
+      ctx.map.highlight({ context: [], dimOthers: true });
       ctx.map.setOverlay(
         "brands-vs",
         {
@@ -133,14 +132,16 @@ export function BrandView({ ctx, file, brand, byKey, ix, areas }: Props) {
             ...compare.a.map((u) => pointOf(u, ha)),
           ],
         },
-        { circle: { radius: 5.5 }, onClick: (p) => ctx.openUnit(Number(p.id)) },
+        { circle: { radius: 5.5 }, onClick: (p, ll) => p.kind === "restaurant" ? ctx.openUnit(Number(p.id)) : ctx.map.flyTo(ll[0], ll[1], { zoom: 17 }) },
       );
     } else {
-      ctx.map.setOverlay("brands-vs", null);
+      ctx.map.setOverlay("brands-vs", history ? null : {
+        type: "FeatureCollection", features: currentShown.map((r) => pointOf(r, dark ? "#D6D4D0" : "#515354")),
+      }, { circle: { radius: 5.5 }, onClick: (_p, ll) => ctx.map.flyTo(ll[0], ll[1], { zoom: 17 }) });
       ctx.map.highlight({ primary: nowShown.map((r) => r[0]), secondary: [...goneShown, ...pendingShown].map((r) => r[0]) });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [compare, nowShown, goneShown, pendingShown, dark]);
+  }, [compare, nowShown, goneShown, pendingShown, currentShown, history, dark]);
 
   useEffect(() => {
     if (show !== "notin" || !notIn) return ctx.map.setOverlay("brands-notin", null);
@@ -173,51 +174,52 @@ export function BrandView({ ctx, file, brand, byKey, ix, areas }: Props) {
   useEffect(() => {
     const key = `${brand.k}|${P.area ?? ""}|${vs?.k ?? ""}`;
     if (framed.current === key) return;
-    const ids = compare
-      ? [...compare.a, ...compare.b].map((u) => u.id)
-      : nowShown.length
-        ? nowShown.map((r) => r[0])
-        : [...goneShown, ...pendingShown].map((r) => r[0]);
-    const pts = ids.map((id) => unitById.get(id)).filter((u) => u?.lon != null).map((u) => [u!.lon!, u!.lat!] as [number, number]);
+    const pts: [number, number][] = compare
+      ? [...compare.a, ...compare.b].map((r) => [r.lon, r.lat])
+      : history ? (nowShown.length ? nowShown : [...goneShown, ...pendingShown]).flatMap((r) => {
+        const u = unitById.get(r[0]);
+        return u?.lon != null && u.lat != null ? [[u.lon, u.lat] as [number, number]] : [];
+      }) : currentShown.map((r) => [r.lon, r.lat]);
     if (!pts.length) return;
     framed.current = key;
     ctx.map.fitBounds(pts, { maxZoom: 16 });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [brand.k, P.area, vs?.k, unitById.size, compare, nowShown, goneShown, pendingShown]);
+  }, [brand.k, P.area, vs?.k, unitById.size, compare, nowShown, goneShown, pendingShown, currentShown, history]);
 
   // ---- where it is ------------------------------------------------------------------------------------
-  const districts = useMemo(() => tally(nowIds, unitById, (u) => u.d), [nowIds, unitById]);
+  const districts = useMemo(() => tallyCurrent(current, (u) => u.d ?? "unknown"), [current]);
   const focusDistrict = !area ? null : area.kind === "d" ? area.code : stationById.get(area.id)?.d ?? null;
   const stations = useMemo(
-    () => (focusDistrict ? tally(nowIds, unitById, (u) => (u.d === focusDistrict ? String(u.st ?? "") : null)) : []),
-    [focusDistrict, nowIds, unitById],
+    () => (focusDistrict ? tallyCurrent(current, (u) => ((u.d ?? "unknown") === focusDistrict ? String(u.st ?? "") : null)) : []),
+    [focusDistrict, current],
   );
 
   const year = (y: number) => String(y);
-  const net = YEARS.map((_, i) => brand.opened[i] - brand.gone[i]);
+  const net = YEARS.map((_, i) => (history?.opened[i] ?? 0) - (history?.gone[i] ?? 0));
   const notCounted = Array.from({ length: hold - 1 }, (_, i) => monthName(addMonths(latest, -hold + 1 + i)));
   const nameA = shortName(brand);
   const nameB = vs ? shortName(vs) : "";
   const [main, second] = namePair(brand);
-  const cuLabel = brand.cu ? cuisineLabel(brand.cu) : "";
+  const cu = history?.cu ?? "";
+  const cuLabel = cu ? cuisineLabel(cu) : "";
   // branches the median stay rests on: from the data when it says, else counted here
-  const stayN = brand.stay_n ?? stayCount(split.gone, firstMonth);
+  const stayN = history?.stay_n ?? stayCount(split.gone, firstMonth);
   const pendingNote = split.pending.length ? t("brands.pendingNote", { n: split.pending.length, day: meta?.latest_file ? dayMonthYear(meta.latest_file) : monthYear(latest) }) : "";
 
   return (
     <article className="br-view" aria-label={brandName(brand)}>
       {/* 1. name and headline */}
       <Title main={main || brand.k} lines={[second, cuLabel]} />
-      <Figure n={fmt(brand.now)} label={t("brands.headline", { n: brand.now })} sub={t("brands.since2016", { n: brand.ever })} />
-      {brand.ever < 5 && <Note>{t("brands.smallGroup")}</Note>}
+      <Figure n={fmt(brand.now)} label={history ? t("brands.headline", { n: brand.now }) : t("brands.mappedBranches")} sub={history ? t("brands.since2016", { n: history.ever }) : undefined} />
+      {history ? history.ever < 5 && <Note>{t("brands.smallGroup")}</Note> : <><RetailSources brand={brand as RetailBrand} file={retail} /><Note>{t("brands.noRetailHistory")}</Note></>}
 
       {/* 2. network by year */}
-      <Group title={t("brands.network")}>
+      {history && <Group title={t("brands.network")}>
         <SplitBars
           labels={YEARS.map(year)}
           ticks={YEARS.map((y) => f.yearTick(y))}
-          up={brand.opened}
-          down={brand.gone}
+          up={history.opened}
+          down={history.gone}
           upLabel={t("brands.firstListed")}
           downLabel={t("brands.noLonger")}
           height={120}
@@ -235,6 +237,7 @@ export function BrandView({ ctx, file, brand, byKey, ix, areas }: Props) {
         </Note>
       </Group>
 
+      }
       {/* 3. where it is */}
       <Group title={t("brands.whereItIs")}>
         {area ? (
@@ -286,6 +289,7 @@ export function BrandView({ ctx, file, brand, byKey, ix, areas }: Props) {
 
       {/* 4. branches */}
       <Group title={area ? t("brands.branchesIn", { area: areaLabel }) : t("brands.branches")}>
+        {history ? <>
         <div className="fseg t-seg" role="group" aria-label={t("brands.whichBranches")}>
           <button type="button" aria-pressed={seg === "now"} onClick={() => set({ seg: null })}>
             {t("brands.listedNow")}<span className="num">{fmt(nowShown.length)}</span>
@@ -302,7 +306,7 @@ export function BrandView({ ctx, file, brand, byKey, ix, areas }: Props) {
               <div>
                 <dt>{t("brands.medianStay")}</dt>
                 <dd className="num">
-                  {brand.stay_median_months == null ? <NoData /> : fmtMonths(brand.stay_median_months)}
+                  {history?.stay_median_months == null ? <NoData /> : fmtMonths(history?.stay_median_months)}
                   <small>
                     {stayN === 0
                       ? t("brands.stayNone", { month: monthYear(firstMonth) })
@@ -318,9 +322,10 @@ export function BrandView({ ctx, file, brand, byKey, ix, areas }: Props) {
               </>
             )}
             {pendingShown.length > 0 && goneShown.length > 0 && <h5 className="t-sub">{t("brands.goneHead", { n: goneShown.length })}</h5>}
-            <BranchList key={`gone${P.area}`} more={brand.next_more} rows={[...goneShown].sort(byToDesc)} ctx={ctx} kind="gone" order={t("brands.recentFirst")} />
+            <BranchList key={`gone${P.area}`} more={history?.next_more} rows={[...goneShown].sort(byToDesc)} ctx={ctx} kind="gone" order={t("brands.recentFirst")} />
           </>
         )}
+        </> : <RetailBranchList key={P.area} rows={currentShown} ctx={ctx} />}
       </Group>
 
       {/* 5. where it is not */}
@@ -367,7 +372,7 @@ export function BrandView({ ctx, file, brand, byKey, ix, areas }: Props) {
                 also: also ? t("brands.notInAlso", { name: shortName(also) }) : "",
               })}
             </Note>
-            <NotInTable rows={notIn.rows} cu={brand.cu} cuLabel={cuLabel} hk={areas.hk} ctx={ctx} />
+            <NotInTable rows={notIn.rows} cu={cu} cuLabel={cuLabel} hk={areas.hk} ctx={ctx} />
           </>
         )}
       </Disclosure>
@@ -386,8 +391,8 @@ export function BrandView({ ctx, file, brand, byKey, ix, areas }: Props) {
         ) : (
           <>
             <div className="br-vs">
-              <VsFigure hue="a" name={nameA} n={brand.now} />
-              <VsFigure hue="b" name={nameB} n={vs.now} />
+              <VsFigure hue="a" name={nameA} n={brand.now} mapped={isRetailBrand(brand)} />
+              <VsFigure hue="b" name={nameB} n={vs.now} mapped={isRetailBrand(vs)} />
             </div>
             <dl className="t-facts br-facts">
               <div>
@@ -424,7 +429,7 @@ export function BrandView({ ctx, file, brand, byKey, ix, areas }: Props) {
       </Locked>
 
       {/* how this is counted */}
-      <HowCounted>
+      {history ? <HowCounted>
           <li>
             {t("brands.how1", {
               first: monthYear(firstMonth),
@@ -440,30 +445,30 @@ export function BrandView({ ctx, file, brand, byKey, ix, areas }: Props) {
           <li>{t("brands.how6", { year: String(YEARS[0]), month: monthYear(firstMonth) })}</li>
           {notCounted.length > 0 && <li>{t("brands.how7", { months: notCounted.join(t("brands.or")) })}</li>}
           <li>{t("brands.how8")}</li>
-      </HowCounted>
+      </HowCounted> : <HowCounted><li>{t("brands.retailHow")}</li></HowCounted>}
     </article>
   );
 }
 
 // ---- pieces -------------------------------------------------------------------------------------------
 
-const pointOf = (u: Unit, color: string): GeoJSON.Feature => ({
+const pointOf = (u: CurrentBranch, color: string): GeoJSON.Feature => ({
   type: "Feature",
-  properties: { id: u.id, color },
+  properties: { id: u.kind === "restaurant" ? u.unitId : null, kind: u.kind, color },
   geometry: { type: "Point", coordinates: [u.lon!, u.lat!] },
 });
 const byFromDesc = (a: BranchRow, b: BranchRow) => b[1].localeCompare(a[1]) || a[0] - b[0];
 const byToDesc = (a: BranchRow, b: BranchRow) => (b[2] ?? "").localeCompare(a[2] ?? "") || a[0] - b[0];
 const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : "0");
 /** a brand's name where space is short: the interface language's, else the other */
-const shortName = (b: Brand) => namePair(b)[0] || b.k;
+const shortName = (b: CurrentBrand) => namePair(b)[0] || b.k;
 function fmtMonths(m: number) {
   const r = Math.round(m);
   if (r < 24) return t("unit.monthsN", { m: r });
   return f.months(r);
 }
 
-function PickOther(p: { ix: SearchIndex; exclude: string; label: string; onPick: (b: Brand) => void; autoFocus?: boolean }) {
+function PickOther(p: { ix: SearchIndex<CurrentBrand>; exclude: string; label: string; onPick: (b: CurrentBrand) => void; autoFocus?: boolean }) {
   const [q, setQ] = useState("");
   return (
     <BrandSearch
@@ -484,7 +489,7 @@ function PickOther(p: { ix: SearchIndex; exclude: string; label: string; onPick:
   );
 }
 
-function VsFigure(p: { hue: "a" | "b"; name: string; n: number }) {
+function VsFigure(p: { hue: "a" | "b"; name: string; n: number; mapped?: boolean }) {
   const t = useT();
   return (
     <div className={`br-vs-one ${p.hue}`}>
@@ -493,7 +498,7 @@ function VsFigure(p: { hue: "a" | "b"; name: string; n: number }) {
         {p.name}
       </span>
       <span className="br-vs-n num">{fmt(p.n)}</span>
-      <small>{t("brands.vsListedNow")}</small>
+      <small>{t(p.mapped ? "brands.mappedBranches" : "brands.vsListedNow")}</small>
     </div>
   );
 }
@@ -608,6 +613,58 @@ function NotInTable(p: { rows: Station[]; cu: string; cuLabel: string; hk: Areas
         {t("brands.tableGone", { p: pct(p.hk.gone3) })}
         {t("brands.tableRent", { hk: p.hk.psf != null ? t("brands.tableRentHk", { v: `$${fmt(p.hk.psf)}` }) : "" })}
       </Note>
+    </>
+  );
+}
+
+function tallyCurrent(rows: CurrentBranch[], keyOf: (r: CurrentBranch) => string | null) {
+  const counts = new Map<string, number>();
+  rows.forEach((r) => { const key = keyOf(r); if (key != null) counts.set(key, (counts.get(key) ?? 0) + 1); });
+  // Rows with no district or station come last, whatever their count.
+  const unknown = (key: string) => (key === "unknown" || key === "" ? 1 : 0);
+  return [...counts].map(([key, n]) => ({ key, n })).sort((a, b) => unknown(a.key) - unknown(b.key) || b.n - a.n || a.key.localeCompare(b.key));
+}
+function RetailBranchList({ rows, ctx }: { rows: RetailBranch[]; ctx: ToolContext }) {
+  const [all, setAll] = useState(false);
+  const t = useT();
+  if (!rows.length) return <Empty>{t("brands.noneHere")}</Empty>;
+  return (
+    <>
+      <ul className="t-rows">
+        {(all ? rows : rows.slice(0, ROWS)).map((row, i) => {
+          const [main, second] = namePair(row);
+          return (
+            <li key={i}>
+              <button type="button" className="t-row" onClick={() => ctx.map.flyTo(row.lon, row.lat, { zoom: 17 })}>
+                <span className="t-row-main">
+                  <b>{row.a || main || t("common.noData")}</b>
+                  {main && row.a && <small>{main}</small>}
+                  {second && <small>{second}</small>}
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      <ShowMore total={rows.length} shown={ROWS} all={all} onToggle={() => setAll(!all)} />
+    </>
+  );
+}
+
+function RetailSources({ brand, file }: { brand: RetailBrand; file: RetailBrandsFile | null }) {
+  const t = useT();
+  const own = brand.sources.some((key) => key.startsWith("loc_"));
+  const registerOnly = brand.sources.every((key) => ["igeocom", "drugoffice", "fehd", "fehd_trade"].includes(key));
+  return (
+    <>
+      {!own && <Note>{t(registerOnly ? "brands.sourceRegister" : "brands.sourceMapped")}</Note>}
+      {brand.sources.map((key) => {
+        const source = file?.sources.find((s) => s.key === key);
+        return <Note key={key}>{source ? t("brands.sourceDate", {
+          source: sourceLabel(key, source.name),
+          date: source.date ? dayMonthYear(source.date) : t("common.noData"),
+        }) : t("common.noData")}</Note>;
+      })}
     </>
   );
 }

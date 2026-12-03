@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { loadUnit, type HeatGrid } from "../../data";
 import type { PlaceCollection, PlaceIndex } from "../../places";
+import type { CurrentBrand, RetailBrandsFile } from "../files";
 import type { ToolContext } from "../types";
 import { rentNear, type BrandsFile, type RentNear } from "./metrics";
 
@@ -26,6 +27,25 @@ function useOnce<T>(get: () => Promise<T | null>): Loaded<T> {
 }
 
 export const useBrands = (ctx: ToolContext) => useOnce<BrandsFile>(() => ctx.loadData<BrandsFile>("brands.json"));
+/** Retail data is only requested while My brand is entitled, including shared links. */
+export function useMyBrands(ctx: ToolContext, restaurants: Loaded<BrandsFile>, enabled: boolean) {
+  const [retail, setRetail] = useState<Loaded<RetailBrandsFile>>(undefined);
+  useEffect(() => {
+    if (!enabled) return;
+    let live = true;
+    ctx.loadData<RetailBrandsFile>("retail_brands.json")
+      .then((v) => live && setRetail(v ?? null))
+      .catch(() => live && setRetail(null));
+    return () => { live = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [enabled]);
+  const brands: Loaded<CurrentBrand[]> = !enabled ? null
+    : restaurants === undefined || retail === undefined ? undefined
+    : !restaurants && !retail ? null
+    : [...(restaurants?.brands ?? []), ...(retail?.brands ?? [])];
+  return { brands, retail: enabled ? retail : null };
+}
+
 export const useGrid = (ctx: ToolContext) => useOnce<HeatGrid>(() => ctx.loadHeatGrid());
 export const useFacilities = (ctx: ToolContext) => useOnce<PlaceCollection>(() => ctx.loadFacilities());
 export const usePlaceIndex = (ctx: ToolContext) => useOnce<PlaceIndex>(() => ctx.placeIndex());

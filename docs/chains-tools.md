@@ -57,6 +57,7 @@ Shared rules for every tool
 2. *By month*: 24 small paired bars (first listed above, no longer listed below). The two newest months show first-listed only, with the note "A sign counts as no longer listed after three months off the list, so the last two months show new signs only."
 3. The chosen month (newest by default): two lists, "First listed (n)" and "No longer listed (n)". Rows: sign in Chinese and English, address, brand where it belongs to one. A row with an empty sign shows "Name not on record".
 4. "Export this month as CSV" (sign, address, brand, cuisine, district, month, first listed or no longer listed).
+5. *Near my branches* (Teams, `feed.mine`; ADDED 2026-12-03): a toggle beside "Chains only" (`mine=1` in the hash). It uses the same "my brand" as Site check and Shortlist (`myBrand.ts`, restaurant or retail), with the same picker when none is stored. With a brand, the months, the chart, both lists and the CSV keep only signs whose shopfront is within 500 m (straight-line) of one of the brand's branches listed now (retail: mapped now). Each row adds "120 m from 〈branch address〉" for the nearest one; the CSV adds that branch and the metres. A sign of my own brand is measured to my other branches. Note under the brand: "… Straight-line distance." Locked, nothing loads (retail_brands.json included) and the locked row shows instead of the toggle.
 
 **Map:** the month's events as two marker styles, same solid/hollow convention as Brands.
 

@@ -7,7 +7,9 @@
 Parsing is by rule on the English address: floors, shop numbers, street number and street
 name. The building comes from the Address Lookup Service (ALS), cached in
 data/geocode_cache.sqlite, and is accepted only when ALS returns the same street name and a
-street number that matches the one parsed from the licence. Where ALS gives nothing it
+street number that matches the one parsed from the licence, in the licence's district (before
+2026-12-03 the district was not checked; relocate.py corrects the published positions this left
+in another district). Where ALS gives nothing it
 accepts, the building is FEHD's own map position for a licence at that address, read from
 hk-catering-scraper/data/positions.json when it is there. The unit key is building +
 floor set + shop set. Addresses marked "portion", or with no shop number in a building
@@ -161,8 +163,20 @@ def first_no(s):
     return int(m.group()) if m else None
 
 
-def accept(body, street, street_no):
-    """Pick the ALS suggestion whose street name and number agree with the parse."""
+def in_district(premises, dist):
+    """Whether an ALS answer lies in the licence's FEHD district (True when either is unknown).
+    Street names and numbers repeat across districts: 625 Castle Peak Road is both Belvedere
+    Garden, Tsuen Wan and a building in Cheung Sha Wan."""
+    want = DIST_AREA.get(dist)
+    said = ((premises.get("EngPremisesAddress") or {}).get("EngDistrict") or {}).get("DcDistrict", "")
+    if not want or not said:
+        return True
+    return said.upper().replace("&", "AND").replace(" DISTRICT", "").strip() == want
+
+
+def accept(body, street, street_no, dist=None):
+    """Pick the ALS suggestion whose street name and number agree with the parse, in the
+    licence's district."""
     try:
         sugg = json.loads(body).get("SuggestedAddress", [])
     except (TypeError, json.JSONDecodeError):
@@ -170,6 +184,8 @@ def accept(body, street, street_no):
     want = first_no(street_no)
     for s in sugg:
         p = s["Address"]["PremisesAddress"]
+        if not in_district(p, dist):
+            continue
         st = p.get("EngPremisesAddress", {}).get("EngStreet", {})
         if not st or st.get("StreetName") != street:
             continue
@@ -201,8 +217,9 @@ def query_for(street_no, street, dist, address=None):
     return re.sub(r"[\s,.]+", " ", text).strip()
 
 
-def accept_text(body):
-    """For addresses with no street: take ALS's best suggestion only if it scores 80+."""
+def accept_text(body, dist=None):
+    """For addresses with no street: take ALS's best suggestion only if it scores 80+ and lies
+    in the licence's district."""
     try:
         sugg = json.loads(body).get("SuggestedAddress", [])
     except (TypeError, json.JSONDecodeError):
@@ -210,6 +227,8 @@ def accept_text(body):
     if not sugg or sugg[0]["ValidationInformation"]["Score"] < 80:
         return None
     p = sugg[0]["Address"]["PremisesAddress"]
+    if not in_district(p, dist):
+        return None
     g = p["GeospatialInformation"]
     return {"geo": p["GeoAddress"], "lat": float(g["Latitude"]), "lon": float(g["Longitude"]),
             "score": sugg[0]["ValidationInformation"]["Score"],
@@ -250,7 +269,7 @@ def cmd_geocode(args):
     for street_no, street, dist, address in todo:
         q = query_for(street_no, street, dist, address)
         wanted.add(q)
-        if street and q in bodies and not accept(bodies[q], street, street_no):
+        if street and q in bodies and not accept(bodies[q], street, street_no, dist):
             wanted.add(query_for(None, None, dist, address))
     qs = sorted(wanted - have - {""})
     print(f"{len(qs)} lookups to make ({len(have)} cached)", flush=True)
@@ -297,9 +316,9 @@ def cmd_build(_):
     from_fehd = 0
     for address, dist, floors, shops, street_no, street, portion in addrs:
         body = bodies.get(query_for(street_no, street, dist, address))
-        hit = accept(body, street, street_no) if street else accept_text(body)
+        hit = accept(body, street, street_no, dist) if street else accept_text(body, dist)
         if street and not hit:
-            hit = accept_text(bodies.get(query_for(None, None, dist, address)))
+            hit = accept_text(bodies.get(query_for(None, None, dist, address)), dist)
         if not hit and address in fehd:
             hit = fehd[address]
             from_fehd += 1

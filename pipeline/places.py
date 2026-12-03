@@ -320,20 +320,67 @@ def address_match(a, b):
     return len(common) / min(len(ta), len(tb))
 
 
+def _parsed_address(p):
+    if "_parsed" not in p:
+        p["_parsed"] = hkaddress.parse(*(p.get("_addr") or (p.get("a", ""), "")))
+    return p["_parsed"]
+
+
+GENERIC_BUILDINGS = {"CARPARKBUILDING", "COMMERCIALCOMPLEX", "COMMERCIALCENTRE", "SHOPPINGCENTRE",
+                     "SHOPPINGARCADE", "SHOPPINGMALL", "COMMERCIALBUILDING", "MARKETBUILDING",
+                     "MUNICIPALSERVICESBUILDING", "KOWLOONCITY"}
+
+
+def _premises_keys(p):
+    keys = _parsed_address(p)["keys"]
+    address = hkaddress.text_key(p.get("a"))
+    return keys | {"full:" + address} if address else keys
+
+
+def _same_premises(a, b):
+    if hkaddress.same_text(a.get("a"), b.get("a")):
+        return True
+    x, y = _parsed_address(a), _parsed_address(b)
+    if hkaddress.relation(x, y) != "premises":
+        return False
+    # A mall name and shop number can recur in different phases on different
+    # streets. Where both rows give a street and number, those must agree.
+    for prefix in ("s:", "t:"):
+        left = {k for k in x["keys"] if k.startswith(prefix)}
+        right = {k for k in y["keys"] if k.startswith(prefix)}
+        if left and right:
+            return bool(left & right)
+    # Without a street number, both sides must name the same building.
+    # Sharing only "Carpark Building" among different estates is insufficient.
+    return bool(x["names"] and y["names"] and
+                (x["names"] <= y["names"] or y["names"] <= x["names"]) and
+                ((x["names"] & y["names"]) - GENERIC_BUILDINGS))
+
+
+def _address_conflict(a, b):
+    """A locator pin near another written building, unit or floor is not a match."""
+    if not (a["src"] in LOCATOR_SOURCES or b["src"] in LOCATOR_SOURCES):
+        return False
+    x, y = _parsed_address(a), _parsed_address(b)
+    return bool((x["keys"] and y["keys"] and not x["keys"] & y["keys"]) or
+                (x["shops"] and y["shops"] and not x["shops"] & y["shops"]) or
+                (x["floors"] and y["floors"] and not x["floors"] & y["floors"]))
+
+
 def dedupe(items, radius=DEDUP_METRES, addr_radius=1500, addr_min=0.6):
     """Merge rows that describe one shop. Sources are taken in the order they first appear.
 
-    A row joins a place already kept when both have the same brand (or the same
-    normalised name), no row from its source is merged there yet, and either they are
-    within `radius` metres or within `addr_radius` metres with matching written
-    addresses (the sources geocode the same shop up to a few hundred metres apart).
-    Each place takes at most one row per source, closest match first, so two
-    7-Elevens 30 m apart in one list stay two shops. The first row's position and
+    Same written premises take priority at any distance; otherwise matching brand or
+    name rows may join within `radius`, or `addr_radius` with similar addresses,
+    unless their written buildings, units or floors conflict. Each place takes one
+    row per source, except repeated same-brand rows naming the same premises.
+    Distinct branches in one list stay separate. The first row's position and
     address are kept; a blank en/tc/a/b is filled from the rows merged in. `_addrs` keeps
     every merged row's (address, lat, lon), for fehd.py permits (reference_points).
     """
     cell = max(radius, addr_radius) / 111320.0
     grid = collections.defaultdict(list)
+    premises = collections.defaultdict(set)
     kept = []
     order = []
     by_src = collections.defaultdict(list)
@@ -347,19 +394,28 @@ def dedupe(items, radius=DEDUP_METRES, addr_radius=1500, addr_min=0.6):
         for i, it in enumerate(batch):
             key = norm_key(it["en"]) or norm_key(it["tc"])
             gx, gy = int(it["lon"] / cell), int(it["lat"] / cell)
+            candidates = set()
+            if it["b"]:
+                for addr_key in _premises_keys(it):
+                    candidates.update(premises.get((it["b"], addr_key), ()))
             for dx in (-1, 0, 1):
                 for dy in (-1, 0, 1):
-                    for j in grid.get((gx + dx, gy + dy), ()):
-                        k = kept[j]
-                        if not ((it["b"] and it["b"] == k["b"]) or (key and key in k["_keys"])):
-                            continue
-                        d = metres(it["lat"], it["lon"], k["lat"], k["lon"])
-                        if d <= radius:
-                            pairs.append((d / max(radius, 1), i, j))
-                        elif d <= addr_radius:
-                            sim = address_match(it["a"], k["a"])
-                            if sim >= addr_min:
-                                pairs.append((1 + (1 - sim) + d / addr_radius, i, j))
+                    candidates.update(grid.get((gx + dx, gy + dy), ()))
+            for j in sorted(candidates):
+                k = kept[j]
+                if not ((it["b"] and it["b"] == k["b"]) or (key and key in k["_keys"])):
+                    continue
+                d = metres(it["lat"], it["lon"], k["lat"], k["lon"])
+                if _same_premises(it, k):
+                    pairs.append((-1, i, j))
+                elif _address_conflict(it, k):
+                    continue
+                elif d <= radius:
+                    pairs.append((d / max(radius, 1), i, j))
+                elif d <= addr_radius:
+                    sim = address_match(it["a"], k["a"])
+                    if sim >= addr_min:
+                        pairs.append((1 + (1 - sim) + d / addr_radius, i, j))
         pairs.sort()
         used_i, used_j = set(), set()
         for _score, i, j in pairs:
@@ -380,6 +436,28 @@ def dedupe(items, radius=DEDUP_METRES, addr_radius=1500, addr_min=0.6):
         for i, it in enumerate(batch):
             if i in used_i:
                 continue
+            # Repeated rows of one chain at the same written unit are one branch,
+            # even when they occur in the same source list.
+            duplicate = None
+            if it["b"]:
+                candidates = set()
+                for addr_key in _premises_keys(it):
+                    candidates.update(premises.get((it["b"], addr_key), ()))
+                duplicate = next((j for j in sorted(candidates)
+                                  if src in kept[j]["_srcs"] and _same_premises(it, kept[j])), None)
+            if duplicate is not None:
+                existing = kept[duplicate]
+                existing["_addrs"].append((it["a"], it["lat"], it["lon"]))
+                if src in LOCATOR_SOURCES:
+                    old, new = existing["_pos"][src], _pos_of(it)
+                    # When two listings identify one premises, the address-derived
+                    # position decides a large disagreement with the chain's pin.
+                    if metres(old[1], old[2], new[1], new[2]) > 300:
+                        if old[0] != new[0]:
+                            existing["_pos"][src] = max(old, new)
+                    else:
+                        existing["_pos"][src] = min(old, new)
+                continue
             new = dict(it)
             key = norm_key(it["en"]) or norm_key(it["tc"])
             new["_srcs"] = {src}
@@ -388,6 +466,9 @@ def dedupe(items, radius=DEDUP_METRES, addr_radius=1500, addr_min=0.6):
             new["_keys"] = {key} if key else set()
             kept.append(new)
             grid[(int(it["lon"] / cell), int(it["lat"] / cell))].append(len(kept) - 1)
+            if it["b"]:
+                for addr_key in _premises_keys(it):
+                    premises[(it["b"], addr_key)].add(len(kept) - 1)
     return kept
 
 
@@ -410,6 +491,8 @@ def merge_loose(kept, radius=150):
                 for j in grid.get((gx + dx, gy + dy), ()):
                     if j <= i or kept[j]["b"] != k["b"] or kept[j]["_srcs"] & k["_srcs"]:
                         continue
+                    if _address_conflict(k, kept[j]):
+                        continue
                     d = metres(k["lat"], k["lon"], kept[j]["lat"], kept[j]["lon"])
                     if d <= radius:
                         pairs.append((d, i, j))
@@ -418,7 +501,11 @@ def merge_loose(kept, radius=150):
     for _d, i, j in pairs:
         if i in gone or j in gone or kept[i]["_srcs"] & kept[j]["_srcs"]:
             continue
-        a, b = (i, j) if _rank(kept[i]) <= _rank(kept[j]) else (j, i)
+        # A chain's list supplies the branch identity and written address.
+        if kept[i]["src"] in LOCATOR_SOURCES or kept[j]["src"] in LOCATOR_SOURCES:
+            a, b = (i, j) if kept[i]["src"] in LOCATOR_SOURCES else (j, i)
+        else:
+            a, b = (i, j) if _rank(kept[i]) <= _rank(kept[j]) else (j, i)
         kept[a]["_srcs"] |= kept[b]["_srcs"]
         for src, pos in kept[b].get("_pos", {}).items():
             kept[a].setdefault("_pos", {}).setdefault(src, pos)
@@ -560,11 +647,70 @@ def apply_locators(kept, loc_brands):
                 stale[k["b"]] += 1
                 continue
             best = min(k.get("_pos", {}).values() or [(9, k["lat"], k["lon"])])
+            # A licence normally ranks below the chain's own pin. A large
+            # disagreement backed by the same written unit is address evidence,
+            # rather than a nearby shop whose position should replace the pin.
+            if best[0] == POS_RANK["locator"]:
+                independent = [pos for src, pos in k.get("_pos", {}).items()
+                               if src in ("igeocom", "drugoffice", "fehd")
+                               and metres(best[1], best[2], pos[1], pos[2]) > 300
+                               and any((lat, lon) == pos[1:] and _same_premises(k, {"a": addr})
+                                       for addr, lat, lon in k.get("_addrs", ()))]
+                if independent:
+                    best = min(independent)
             k["lat"], k["lon"] = best[1], best[2]
             loc = [s for s in k["_srcs"] if s in LOCATOR_SOURCES]
             k["src"] = sorted(loc)[0]
         out.append(k)
     return out, stale
+
+
+def building_anchors(units, least=3, spread=150):
+    """Building keys (hkaddress `n:` name and `s:` street-number keys) of restaurant licences
+    on the map -> (lat, lon) of the building, where at least `least` licences name it and all
+    lie within `spread` metres of their median. Licence positions come from the written address,
+    so a building many of them agree on is good evidence of where that building is."""
+    seen = collections.defaultdict(list)
+    for f in units:
+        lon, lat = f["geometry"]["coordinates"][:2]
+        props = f.get("properties", {})
+        for key in hkaddress.parse(props.get("en", ""), props.get("tc", ""))["keys"]:
+            seen[key].append((lat, lon))
+    out = {}
+    for key, pts in seen.items():
+        if len(pts) < least:
+            continue
+        mid = (sorted(p[0] for p in pts)[len(pts) // 2], sorted(p[1] for p in pts)[len(pts) // 2])
+        if all(metres(mid[0], mid[1], p[0], p[1]) <= spread for p in pts):
+            out[key] = mid
+    return out
+
+
+def pin_to_buildings(places, anchors, far=300, near=1000, spread=150):
+    """A chain's own pin, backed by no other source, between `far` and `near` metres from the building its written address
+    names (building_anchors) is moved to that building. Every anchored key of the address must
+    agree within `spread` metres, or the pin is left alone. Beyond `near` the pin stays and is
+    only reported: building names and street numbers repeat across Hong Kong (Castle Peak Road
+    runs from Sham Shui Po to Yuen Long) and some licences are themselves placed in the wrong
+    district, so a long move needs a person to check it. Returns (moved, held) where held is
+    a list of (place, metres, (lat, lon))."""
+    moved, held = [], []
+    for p in places:
+        if p.get("src") not in LOCATOR_SOURCES or not p.get("a"):
+            continue
+        if not (p.get("_srcs") or {p["src"]}) <= LOCATOR_SOURCES:
+            continue  # a licence or register row merged into the place backs its position
+        hits = [anchors[k] for k in sorted(hkaddress.parse(p["a"], "")["keys"]) if k in anchors]
+        if not hits or any(metres(hits[0][0], hits[0][1], h[0], h[1]) > spread for h in hits):
+            continue
+        lat, lon = hits[0]
+        d = metres(p["lat"], p["lon"], lat, lon)
+        if far < d <= near:
+            p["lat"], p["lon"] = lat, lon
+            moved.append(p)
+        elif d > near:
+            held.append((p, round(d), (lat, lon)))
+    return moved, held
 
 
 def finish(items, registers, loc_brands):
@@ -961,6 +1107,14 @@ def build_retail(data, fehd):
     for c in (s1, s2, s3, s4):
         stale.update(c)
     notes["locators"]["stale"] = stale
+    anchors = building_anchors(data.get("units") or [])
+    moved, held = [], []
+    for key in ("convenience", "supermarket", "household", "pharmacy"):
+        m, h = pin_to_buildings(cats[key], anchors)
+        moved += m
+        held += h
+    notes["locators"]["pinned_to_building"] = collections.Counter(p["b"] for p in moved)
+    notes["locators"]["held_far"] = sorted(held, key=lambda h: (h[0]["b"], h[0]["a"]))
     return cats, notes, rerouted
 
 
@@ -994,6 +1148,7 @@ def reference_layers(data):
     pharmacy, household, mall and market; positions rounded as the published layers round them."""
     licences = build_fehd([r for r in data["fehd"] if r["source"] != "permit"])
     cats, _notes, _rerouted = build_retail(data, licences)
+    cats["lodging"] = keep(ig_place(r, "lodging", "lodging") for r in data["igeocom"] if r["type"] in ("HTL", "YHL", "GHS"))
     cats["mall"] = build_malls(data["igeocom"], data["csdi_ha_shopping_centres"])
     cats["market"], _hawkers = build_markets(data["csdi_public_markets"], data["igeocom"], [])
     for c in ("convenience", "supermarket", "household", "pharmacy"):
@@ -1507,6 +1662,10 @@ def main():
         report.append((key, len(items), dict(counts), size))
     write_json(os.path.join(OUT_DIR, "index.json"), {"categories": index})
 
+    # Keep the retail tools' current network in step with the canonical layers.
+    from retail_brands import generate as generate_retail_brands
+    generate_retail_brands()
+
     liquor = liquor_unit_ids(data["fehd"])
     liquor_path = os.path.join(OUT_DIR, "liquor_ids.json")
     if liquor and liquor["ids"]:
@@ -1533,6 +1692,15 @@ def main():
         for b, n in sorted(lc["rows"].items(), key=lambda kv: -kv[1]):
             print("  %-26s %5d %5d %4d %4d %4d" % (b, n, brands[b], lc["placed_by_brand"][b], lc["unplaced"][b],
                                                   lc["stale"][b]))
+        pinned = lc.get("pinned_to_building") or {}
+        print("store-list pins moved to the building their address names (over 300 m off): %d (%s)"
+              % (sum(pinned.values()), ", ".join("%s %d" % kv for kv in pinned.most_common())))
+        held = lc.get("held_far") or []
+        print("store-list pins over 1 km from the building their address names, left for a person to check: %d"
+              % len(held))
+        for p, d, (lat, lon) in held:
+            print("  %-22s %6d m  pin %.5f,%.5f  building %.5f,%.5f  %s"
+                  % (p["b"], d, p["lat"], p["lon"], lat, lon, p["a"][:70]))
     for c in ("convenience", "supermarket", "household", "pharmacy"):
         d = notes["dropped_" + c]
         print("%s: dropped %d places seen only in OSM or a food licence, of chains the registers list: %s"

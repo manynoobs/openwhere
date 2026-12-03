@@ -48,7 +48,7 @@ export function Search({ district, onPick, onActive, onFocusField }: Props) {
   // "/" focuses search, as in most map apps
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "/" && document.activeElement?.tagName !== "INPUT") {
+      if (e.key === "/" && !document.activeElement?.closest("input, textarea, select, [contenteditable], [role=dialog], [role=menu]")) {
         e.preventDefault();
         input.current?.focus();
       }
@@ -58,15 +58,17 @@ export function Search({ district, onPick, onActive, onFocusField }: Props) {
   }, []);
 
   const pick = (row: SearchRow) => {
+    input.current?.focus({ preventScroll: true });
     onPick(row);
     setOpen(false);
-    input.current?.blur();
   };
 
   const showList = open && q.trim().length > 0;
   useEffect(() => onActive?.(showList), [showList, onActive]);
   return (
-    <div className="search" role="search">
+    <div className="search" role="search" onBlur={(e) => {
+      if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOpen(false);
+    }}>
       <div className="search-field">
         <Icon name="search" size={17} />
         <input
@@ -75,20 +77,20 @@ export function Search({ district, onPick, onActive, onFocusField }: Props) {
           placeholder={t("search.placeholder")}
           aria-label={t("search.aria", { district })}
           aria-expanded={showList}
-          aria-controls="search-results"
+          aria-controls={showList ? "search-results" : undefined}
+          aria-activedescendant={showList && results[active] ? `search-option-${results[active][0]}` : undefined}
           role="combobox"
           onFocus={() => {
             ensure();
             setOpen(true);
             onFocusField?.();
           }}
-          onBlur={() => window.setTimeout(() => setOpen(false), 150)}
-          onChange={(e) => setQ(e.target.value)}
+          onChange={(e) => { setQ(e.target.value); setOpen(true); }}
           onKeyDown={(e) => {
-            if (e.key === "ArrowDown") setActive((a) => Math.min(a + 1, results.length - 1));
+            if (e.key === "ArrowDown") { setOpen(true); setActive((a) => Math.min(a + 1, Math.max(0, results.length - 1))); }
             else if (e.key === "ArrowUp") setActive((a) => Math.max(a - 1, 0));
             else if (e.key === "Enter" && results[active]) pick(results[active]);
-            else if (e.key === "Escape") (e.preventDefault(), input.current?.blur());
+            else if (e.key === "Escape") (e.preventDefault(), setOpen(false));
             else return;
             e.preventDefault();
           }}
@@ -100,12 +102,18 @@ export function Search({ district, onPick, onActive, onFocusField }: Props) {
         )}
       </div>
       {showList && (
-        <ul className="results" id="search-results" role="listbox">
+        <ul className="results" id="search-results" role="listbox" onKeyDown={(e) => {
+          if (e.key === "Escape") {
+            e.preventDefault();
+            input.current?.focus();
+            setOpen(false);
+          }
+        }}>
           {!rows && <li className="empty">{t("search.loading")}</li>}
           {rows && results.length === 0 && <li className="empty">{t("search.none", { q: q.trim() })}</li>}
           {results.map((r, i) => (
             <li key={r[0]}>
-              <button role="option" aria-selected={i === active} onMouseDown={(e) => e.preventDefault()} onClick={() => pick(r)}>
+              <button id={`search-option-${r[0]}`} role="option" aria-selected={i === active} onMouseDown={(e) => e.preventDefault()} onClick={() => pick(r)}>
                 <PinMark n={r[4]} size={20} />
                 <span style={{ minWidth: 0 }}>
                   {lang === "zh" && r[2] ? (

@@ -1,15 +1,16 @@
 import { useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import { brandName, fmt, searchBrands, type Brand, type SearchIndex } from "./model";
+import { brandName, fmt, searchBrands, type SearchIndex } from "./model";
+import { isRetailBrand, type CurrentBrand } from "../files";
 import { namePair, useT } from "../../i18n";
 
 // A search field over every brand, with its results as a keyboard-navigable list beneath it.
 // Used for the main search and, smaller, for picking a second brand.
 
-export function BrandSearch(p: {
-  ix: SearchIndex;
+export function BrandSearch<B extends CurrentBrand>(p: {
+  ix: SearchIndex<B>;
   query: string;
   onQuery: (q: string) => void;
-  onPick: (b: Brand) => void;
+  onPick: (b: B) => void;
   placeholder: string;
   exclude?: string;
   /** results shown before "Show all" */
@@ -110,7 +111,7 @@ export function BrandSearch(p: {
   );
 }
 
-export function BrandRow(p: { b: Brand; onPick: () => void; active?: boolean; id?: string; option?: boolean; pressed?: boolean }) {
+export function BrandRow(p: { b: CurrentBrand; onPick: () => void; active?: boolean; id?: string; option?: boolean; pressed?: boolean }) {
   const t = useT();
   const { b } = p;
   const [name, other] = namePair(b);
@@ -123,7 +124,7 @@ export function BrandRow(p: { b: Brand; onPick: () => void; active?: boolean; id
       role={p.option ? "option" : undefined}
       aria-selected={p.option ? p.active : undefined}
       aria-pressed={p.pressed}
-      aria-label={t("brands.rowAria", { name: brandName(b), n: b.now })}
+      aria-label={t(isRetailBrand(b) ? "brands.retailRowAria" : "brands.rowAria", { name: brandName(b), n: b.now })}
       className="t-row"
       tabIndex={p.option ? -1 : undefined}
       onMouseDown={p.option ? (e) => e.preventDefault() : undefined}

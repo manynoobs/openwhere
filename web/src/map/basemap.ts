@@ -68,6 +68,13 @@ export function basemapStyle(dark: boolean): StyleSpecification {
   const base = layers("protomaps", flavor, { lang: "en" }).filter(
     (l) => !l.id.startsWith("pois") && !l.id.includes("landcover") && l.id !== "places_country" && l.id !== "places_region",
   );
+  // at city zoom only towns are named; villages and estates appear as you move in, so the whole-city
+  // view stays calm around the glow
+  for (const l of base) {
+    if (l.id !== "places_locality" || l.type !== "symbol" || !l.layout?.["text-field"]) continue;
+    const name = l.layout["text-field"];
+    l.layout["text-field"] = ["step", ["zoom"], ["case", [">=", ["get", "population_rank"], 6], name, ""], 12, name] as typeof name;
+  }
   return {
     version: 8,
     // paint changes (heat cross-fade, mode switch) ease over this duration

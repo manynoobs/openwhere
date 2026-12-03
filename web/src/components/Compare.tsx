@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { loadUnit, monthYear, signNames } from "../data";
 import { STEPS, stepOf } from "../ramp";
 import { YEARS, type SignHistory, type UnitDetail } from "../types";
@@ -75,13 +75,51 @@ export function CompareSheet({ ids, facts, onClose, onUnpin, onOpen }: Props) {
   const t = useT();
   const units = usePinned(ids);
   const empty = Math.max(0, 3 - ids.length);
+  const sheet = useRef<HTMLElement>(null);
+  const back = useRef(document.activeElement as HTMLElement | null);
+  // it leaves the way it came, down toward the button that opened it, then unmounts
+  const [leaving, setLeaving] = useState(false);
+  const leave = (then: () => void) => {
+    if (leaving) return;
+    setLeaving(true);
+    window.setTimeout(then, 200);
+  };
+  const close = useRef(() => leave(onClose));
+  close.current = () => leave(onClose);
+  useEffect(() => {
+    sheet.current?.focus({ preventScroll: true });
+    const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented) return;
+      if (e.key === "Escape") {
+        e.preventDefault();
+        close.current();
+      } else if (e.key === "Tab" && sheet.current) {
+        const items = [...sheet.current.querySelectorAll<HTMLElement>("button:not(:disabled), [href], [tabindex]:not([tabindex='-1'])")].filter((el) => el.getClientRects().length);
+        const first = items[0], last = items[items.length - 1];
+        if (!first) return;
+        if (e.shiftKey && (document.activeElement === first || document.activeElement === sheet.current || !sheet.current.contains(document.activeElement))) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && (document.activeElement === last || !sheet.current.contains(document.activeElement))) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      const trigger = back.current?.isConnected ? back.current : document.querySelector<HTMLElement>(".comparebtn");
+      trigger?.focus({ preventScroll: true });
+    };
+  }, []);
   return (
-    <section className="sheet glass" aria-label={t("compare.aria")}>
+    <section ref={sheet} tabIndex={-1} role="dialog" aria-modal="true" className={`sheet glass${leaving ? " leaving" : ""}`} aria-label={t("compare.aria")}>
       <header className="sheet-head">
         <h2>{t("compare.title")}</h2>
         <span className="sheet-count num">{t("compare.count", { n: ids.length })}</span>
         <span className="sheet-spacer" />
-        <button className="close" aria-label={t("compare.close")} onClick={onClose}>
+        <button className="close" aria-label={t("compare.close")} onClick={() => close.current()}>
           <Icon name="close" size={16} />
         </button>
       </header>
@@ -95,7 +133,7 @@ export function CompareSheet({ ids, facts, onClose, onUnpin, onOpen }: Props) {
           </div>
         </div>
         {units.map((u) => (
-          <Lane key={u.id} u={u} f={facts[u.id]} onOpen={() => onOpen(u)} onUnpin={() => onUnpin(u.id)} />
+          <Lane key={u.id} u={u} f={facts[u.id]} onOpen={() => leave(() => onOpen(u))} onUnpin={() => onUnpin(u.id)} />
         ))}
         {Array.from({ length: empty }, (_, i) => (
           <div className="cmp-lane cmp-empty" key={`e${i}`}>

@@ -83,6 +83,36 @@ interface Brand {
 
 **Multi-brand signs** (ADDED 2026-11-30). One licence can carry several names ("MX / Starbucks", "Genki Sushi / Dondonya", "KFC / Pizza Hut"). Whether a name is a brand is decided on the first-named brand of each sign alone (MIN_BRANCHES at 3+ places). A sign naming several brands then also counts its unit as a branch of every other brand it names that is a brand on that footing; a name that only ever appears after another brand's name is not made a brand. The same unit can therefore be a branch of two brands, and `areas.json` `top` counts it under each (`chain` counts it once).
 
+### `retail_brands.json`
+
+```ts
+interface RetailBrandsFile {
+  sources: { key: string; name: string; date: string }[];
+  brands: RetailBrand[];
+}
+interface RetailBrand {
+  k: string;                      // retail: + NFKC lowercase brand slug, punctuation → hyphens
+  en: string; tc: string;          // canonical brand name; certain bilingual aliases only
+  now: number;                    // exactly branches.length; current published records only
+  sources: string[];              // distinct representative feature src keys, sorted
+  branches: RetailBranch[];
+}
+interface RetailBranch {
+  en: string; tc: string; a: string;
+  lon: number; lat: number;
+  d: string | null;               // existing areas.json FEHD district code, conservatively inferred
+  st: number | null;              // existing areas.json station id, nearest MTR exit within 800 m
+}
+```
+
+`pipeline/retail_brands.py` reads only published `places/{convenience,supermarket,household,pharmacy}.geojson`, `places/index.json`, `units.geojson`, `facilities.geojson` and `areas.json`. Every feature with a nonempty `b` becomes one branch of that exact brand, with no extra threshold or deduplication. Brand display names never come from branch names or addresses. Certain aliases include Wellcome / 惠康, Mannings / 萬寧 and PARKnSHOP / 百佳; unknown translations stay empty. Keys include `retail:7-eleven`, `retail:wellcome`, `retail:mannings` and `retail:parknshop`. Brands sort by count descending then key; branches by English name, Chinese name, address and coordinates. Generation is deterministic.
+
+Sources are the actual representative `src` values of a brand's canonical features, with their names and dates copied from `places/index.json`. A store-list chain remains credited to its store list, a register-only brand to its register, and a mixed brand retains all representative sources. The index does not reinterpret the canonical layer's store-list/register inclusion rules, recover secondary geocoding sources or imply that every branch has every source. There is no invented common "as of" date or historical retail series.
+
+District assignment uses offline restaurant shopfronts with FEHD district codes: all known shopfronts within 100 m must agree, with at least two records, or a single record within 15 m. No nearby evidence or conflicting districts gives `null`. This is a proximity inference, not a boundary lookup; a wrong or sparse restaurant position can leave a retail branch unassigned or misclassify one near a boundary. District codes are restricted to existing `areas.json` entries, preserving FEHD's separate Yau Tsim and Mong Kok areas. Station assignment measures straight-line distance to the actual `k=mtr` exits in `facilities.geojson`, uses the nearest exit's station name to match the existing area id, and gives `null` beyond 800 m or when that station has no existing area. It never measures to the station centroid.
+
+Rebuild independently from a public checkout with `python3 pipeline/retail_brands.py`. `places.py` also rebuilds it immediately after publishing the four canonical layers and their source index, so a place-layer rebuild cannot leave stale retail counts. After refreshing restaurant district records, MTR exits or `areas.json`, rerun this command after `derive.py`. Only `retail_brands.json` is written by the standalone command; collector files, raw records and network access are unnecessary.
+
 ### `areas.json`
 ```ts
 interface AreasFile {

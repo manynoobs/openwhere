@@ -125,7 +125,10 @@ export function Sidebar({ narrow, head, home, tool, onBack, searching, detent, o
     sheet.set(yOf(detentRef.current));
     const off = sheet.subscribe((y) => {
       el.style.transform = `translate3d(0,${y}px,0)`;
-      onVisible(Math.max(0, geo.current.h - y));
+      const visible = Math.max(0, geo.current.h - y);
+      onVisible(visible);
+      // the year bar and key ride just above the sheet wherever it is (styles.css, .narrow .mapfoot)
+      document.documentElement.style.setProperty("--ow-sheet-visible", `${Math.round(visible)}px`);
     });
     const onResize = () => {
       measure();
@@ -151,6 +154,7 @@ export function Sidebar({ narrow, head, home, tool, onBack, searching, detent, o
       off();
       detach();
       window.removeEventListener("resize", onResize);
+      document.documentElement.style.removeProperty("--ow-sheet-visible");
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [narrow]);

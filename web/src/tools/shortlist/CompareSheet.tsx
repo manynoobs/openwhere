@@ -2,11 +2,12 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Icon } from "../../components/Icon";
 import { crossFade, prefersReducedMotion, Spring } from "../../motion/spring";
+import { usePlan } from "../../plan";
 import { useMyBrand } from "../../myBrand";
 import { COMPARE_RADII, factCsv, factGroups, factNotes, type FactSite } from "../site/facts";
-import { useBrands, useFacilities, useGrid, usePlaceIndex, usePlaceSets, useRents } from "../site/load";
+import { useBrands, useMyBrands, useFacilities, useGrid, usePlaceIndex, usePlaceSets, useRents } from "../site/load";
 import { ANCHORS, brandName } from "../site/metrics";
-import { captureMap, usePrint } from "../site/print";
+import { usePrint } from "../usePrint";
 import type { ToolContext } from "../types";
 import { fmt, useT } from "../../i18n";
 
@@ -21,13 +22,15 @@ export function CompareSheet({ ctx, sites, numbers, onClose }: { ctx: ToolContex
   const placeIndex = usePlaceIndex(ctx);
   const places = usePlaceSets(ctx, ANCHORS);
   const brands = useBrands(ctx);
+  const canMine = usePlan().can("site.mybrand");
+  const myBrands = useMyBrands(ctx, brands, canMine);
   const [mine] = useMyBrand();
-  const brand = (brands && mine && brands.brands.find((b) => b.k === mine)) || null;
+  const brand = !canMine || !mine ? null : myBrands.brands === undefined ? undefined : myBrands.brands?.find((b) => b.k === mine) ?? null;
   const rents = useRents(ctx, sites, COMPARE_RADII.rent);
-  const deps = { units: ctx.units, unitById: ctx.unitById, meta: ctx.meta, grid, facilities, places, placeIndex, brand, rents };
+  const deps = { units: ctx.units, unitById: ctx.unitById, meta: ctx.meta, grid, facilities, places, placeIndex, brand, mine: canMine ? mine : "", retail: myBrands.retail, rents };
   const groups = factGroups(sites, deps, COMPARE_RADII);
   const notes = factNotes(deps, COMPARE_RADII, true);
-  const ready = grid !== undefined && facilities !== undefined && placeIndex !== undefined && rents.every((r) => r !== undefined) && ANCHORS.every((k) => places[k] !== undefined);
+  const ready = (!canMine || !mine || myBrands.brands !== undefined) && grid !== undefined && facilities !== undefined && placeIndex !== undefined && rents.every((r) => r !== undefined) && ANCHORS.every((k) => places[k] !== undefined);
   const { print, page } = usePrint();
   const [busy, setBusy] = useState(false);
 
@@ -127,6 +130,7 @@ export function CompareSheet({ ctx, sites, numbers, onClose }: { ctx: ToolContex
 
   // ---- export ----------------------------------------------------------------------------------------
   const exportCsv = () => {
+    if (!ready) return;
     const blob = new Blob(["\ufeff" + factCsv(sites, groups, notes)], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -140,9 +144,10 @@ export function CompareSheet({ ctx, sites, numbers, onClose }: { ctx: ToolContex
   };
 
   const doPrint = async () => {
-    if (busy) return;
+    if (!ready || busy) return;
     setBusy(true);
     try {
+      const { captureMap } = await import("../site/print");
       const image = await captureMap(
         ctx.map,
         sites.map((s) => [s.lon, s.lat] as [number, number]),
@@ -244,7 +249,7 @@ export function CompareSheet({ ctx, sites, numbers, onClose }: { ctx: ToolContex
               </tbody>
             ))}
           </table>
-          {!brand && <p className="t-note cs-hint">{t("sheet.hint")}</p>}
+          {canMine && !mine && <p className="t-note cs-hint">{t("sheet.hint")}</p>}
           <div className="cs-notes">
             {notes.map((n) => (
               <p key={n} className="t-note">

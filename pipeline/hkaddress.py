@@ -133,6 +133,11 @@ def segments(en):
                 out.append(("name", rest, floors))
             else:
                 out.append(("other", rest, floors))
+    # "G19, Ground Floor, One Sky Mall": a leading unit code before a floor
+    # identifies the shop. A street number before a street still belongs to it.
+    if (len(out) >= 2 and out[0][0] == "numbers" and out[1][0] == "floor"
+            and re.fullmatch(r"[A-Z]{1,3}\d+[A-Z]?", out[0][1])):
+        out[0] = ("shop", out[0][1], out[0][2])
     return out
 
 
@@ -180,11 +185,14 @@ def relation(a, b):
     return "building"
 
 
+def text_key(text):
+    return re.sub(r"[\s,.，。、]", "", (text or "").upper())
+
+
 def same_text(a, b):
     """Same written address once spaces and punctuation are ignored."""
-    def k(x):
-        return re.sub(r"[\s,.，。、]", "", (x or "").upper())
-    return bool(k(a)) and k(a) == k(b)
+    key = text_key(a)
+    return bool(key) and key == text_key(b)
 
 
 def query_text(en):

@@ -37,8 +37,8 @@ export interface OverlayStyle {
   /** polygon outlines and lines */
   line?: { width?: number; dashed?: boolean; opacity?: number };
   /** points: radius in px */
-  circle?: { radius?: number; opacity?: number };
-  /** a text label from a feature property; map glyphs are Latin only, so use English text */
+  circle?: { radius?: number; opacity?: number; strokeColor?: string; strokeWidth?: number };
+  /** a text label from a feature property */
   label?: { field: string; minzoom?: number; size?: number };
   /** clicking a feature of this overlay (shop pins under it still win) */
   onClick?: (properties: Record<string, unknown>, lngLat: [number, number]) => void;

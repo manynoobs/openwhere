@@ -33,7 +33,9 @@ interface Props {
   onSave: () => void;
 }
 
-/** a shopfront's card; DetailShell provides the sliding panel around it */
+/** a shopfront's card; DetailShell provides the sliding panel around it.
+ *  The signs at the address lead, newest first; then the few facts a visitor asks first, the actions,
+ *  and everything else behind two disclosures. */
 export function UnitPanel({ id, links, onBrand, onArea, props, pinned, canPin, priceBands, rentMeta, onPin, onClose, onCheck, saved, saveLocked, onSave }: Props) {
   const t = useT();
   const lang = getLang();
@@ -61,138 +63,252 @@ export function UnitPanel({ id, links, onBrand, onArea, props, pinned, canPin, p
 
   const open = id != null;
   const u = unit && unit.id === id ? unit : null;
-  const now = u ? [...u.sign_histories].reverse().find((h) => h.listed_in_latest_snapshot) ?? null : null;
   const listedNow = props ? props.l[props.l.length - 1] === "1" : false;
+  const price = props && props.pr >= 0 ? priceBands[props.pr] : "";
 
   return (
     <>
       {props && (
-        <div className="panel-head">
+        <div className="panel-head unit-head">
           <div className="top">
-            <div className="who">
-              <h2>{listedNow ? props.s || t("record.signNotRecorded") : t("panel.noRestaurantNow")}</h2>
-              {listedNow && <Cuisine u={u} props={props} price={props.pr >= 0 ? priceBands[props.pr] : ""} />}
-              {links.brand && (
-                <button className="panel-link" onClick={() => onBrand(links.brand!.key)}>
-                  <span className="num">{t(listedNow ? "panel.partOf" : "panel.lastPartOf", { brand: links.brand.name, n: links.brand.now })}</span>
-                  <Icon name="chevron" size={12} />
-                </button>
-              )}
-            </div>
+            <p className="sign-count num">
+              <PinMark n={props.chg} size={18} hollow={!listedNow} label={String(props.chg)} />
+              {t("panel.changesLine", { n: props.chg })}
+            </p>
             <button className="close" aria-label={t("common.close")} onClick={onClose}>
               <Icon name="close" size={16} />
             </button>
           </div>
-          <div className="addr">
-            {lang === "zh" && props.tc ? (
-              <>
-                {props.tc}
-                <span>{shortAddress(props.en)}</span>
-              </>
-            ) : (
-              <>
-                {shortAddress(props.en)}
-                {props.tc && <span>{props.tc}</span>}
-              </>
-            )}
-          </div>
-
-          <dl className="keyfacts num">
-            <div>
-              <dt>{t("panel.storeChanges")}</dt>
-              <dd className="with-pin">
-                <PinMark n={props.chg} size={16} hollow={!listedNow} />
-                {props.chg}
-              </dd>
-            </div>
-            <div>
-              <dt>{listedNow ? t("panel.hereSince") : t("panel.lastLicence")}</dt>
-              <dd>{u ? (now ? (now.listed_before_2016 ? t("record.before2016") : monthYear(now.first_seen)) : lastListed(u)) : "…"}</dd>
-            </div>
-            <div>
-              <dt>{t("panel.nearestExit")}</dt>
-              <dd>
-                {fmt.metres(props.mtr)} <small>{exitLabel(props.mtrx)}</small>
-              </dd>
-            </div>
-            <div>
-              <dt>{t("panel.stationArea")}</dt>
-              <dd>
-                {links.area ? (
-                  <button className="linkbtn" onClick={() => onArea(links.area!.ref)}>
-                    {links.area.name}
-                  </button>
-                ) : props.st == null ? (
-                  <span className="nodata">{t("panel.noStation")}</span>
-                ) : (
-                  "…"
-                )}
-              </dd>
-            </div>
-            <div className="wide">
-              <dt>{t("panel.licences")}</dt>
-              <dd>
-                {kitchen(u, props)}
-                {links.liquor && <small>{t("panel.liquor", { date: links.liquor })}</small>}
-              </dd>
-            </div>
-          </dl>
-
-          <div className="actions">
-            <button className="btn primary" onClick={() => onCheck(props)}>
-              <Icon name="target" size={16} />
-              {t("panel.check")}
-            </button>
-            {saveLocked ? (
-              <button className="btn" onClick={onSave} aria-haspopup="dialog" aria-label={t("panel.saveLockedAria")} title={t("panel.saveLockedTitle")}>
-                <Icon name="lock" size={16} />
-                {t("panel.save")}
-              </button>
-            ) : (
-              <button className="btn" onClick={onSave} aria-pressed={saved}>
-                <Icon name={saved ? "bookmarkFilled" : "bookmark"} size={16} />
-                {saved ? t("panel.saved") : t("panel.save")}
-              </button>
-            )}
-            <button
-              className="btn"
-              onClick={onPin}
-              disabled={!pinned && !canPin}
-              aria-pressed={pinned}
-              aria-label={pinned ? t("panel.unpinAria") : t("panel.pinAria")}
-              title={t("panel.pinTitle")}
-            >
-              <Icon name="pin" size={16} />
-              {pinned ? t("panel.pinned") : canPin ? t("panel.pin") : t("panel.pinFull", { n: 3 })}
-            </button>
-          </div>
+          <LeadSign u={u} props={props} listedNow={listedNow} />
         </div>
       )}
-      <div className="panel-body">
+      <div className="panel-body unit-body">
+        {props && (
+          <>
+            {u && <EarlierSigns u={u} />}
+            {links.brand && (
+              <button className="panel-link" onClick={() => onBrand(links.brand!.key)}>
+                <span className="num">{t(listedNow ? "panel.partOf" : "panel.lastPartOf", { brand: links.brand.name, n: links.brand.now })}</span>
+                <Icon name="chevron" size={12} />
+              </button>
+            )}
+            <div className="addr">
+              {lang === "zh" && props.tc ? (
+                <>
+                  {props.tc}
+                  <span>{shortAddress(props.en)}</span>
+                </>
+              ) : (
+                <>
+                  {shortAddress(props.en)}
+                  {props.tc && <span>{props.tc}</span>}
+                </>
+              )}
+            </div>
+
+            <dl className="factrow num">
+              {listedNow ? (
+                <>
+                  <div>
+                    <dt>{t("panel.cuisine")}</dt>
+                    <dd>
+                      <CuisineValue u={u} props={props} />
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>{t("panel.spend")}</dt>
+                    <dd>{price ? price : <span className="nodata">{t("common.noData")}</span>}</dd>
+                  </div>
+                </>
+              ) : (
+                <div>
+                  <dt>{t("panel.lastLicence")}</dt>
+                  <dd>{u ? lastListed(u) : "…"}</dd>
+                </div>
+              )}
+              {props.seat === 1 && (
+                <div>
+                  <dt>{t("panel.seating")}</dt>
+                  <dd>{t("panel.onRecord")}</dd>
+                </div>
+              )}
+              <div>
+                <dt>{t("panel.nearestExit")}</dt>
+                <dd>
+                  {fmt.metres(props.mtr)}
+                  <small>{exitLabel(props.mtrx)}</small>
+                </dd>
+              </div>
+            </dl>
+
+            <div className="actions">
+              <button className="btn primary" onClick={() => onCheck(props)}>
+                <Icon name="target" size={16} />
+                {t("panel.check")}
+              </button>
+              {saveLocked ? (
+                <button className="btn" onClick={onSave} aria-haspopup="dialog" aria-label={t("panel.saveLockedAria")} title={t("panel.saveLockedTitle")}>
+                  <Icon name="lock" size={16} />
+                  {t("panel.save")}
+                </button>
+              ) : (
+                <button className="btn" onClick={onSave} aria-pressed={saved}>
+                  <Icon name={saved ? "bookmarkFilled" : "bookmark"} size={16} />
+                  {saved ? t("panel.saved") : t("panel.save")}
+                </button>
+              )}
+              <button
+                className="btn"
+                onClick={onPin}
+                disabled={!pinned && !canPin}
+                aria-pressed={pinned}
+                aria-label={pinned ? t("panel.unpinAria") : t("panel.pinAria")}
+                title={t("panel.pinTitle")}
+              >
+                <Icon name="pin" size={16} />
+                {pinned ? t("panel.pinned") : canPin ? t("panel.pin") : t("panel.pinFull", { n: 3 })}
+              </button>
+            </div>
+
+            <details className="t-disc unit-more">
+              <summary>
+                <span>{t("panel.more")}</span>
+                <Icon name="chevron" size={14} />
+              </summary>
+              <div className="t-disc-body">
+                <dl className="keyfacts num">
+                  {listedNow && (
+                    <div>
+                      <dt>{t("panel.hereSince")}</dt>
+                      <dd>{u ? hereSince(u) : "…"}</dd>
+                    </div>
+                  )}
+                  <div>
+                    <dt>{t("panel.stationArea")}</dt>
+                    <dd>
+                      {links.area ? (
+                        <button className="linkbtn" onClick={() => onArea(links.area!.ref)}>
+                          {links.area.name}
+                        </button>
+                      ) : props.st == null ? (
+                        <span className="nodata">{t("panel.noStation")}</span>
+                      ) : (
+                        "…"
+                      )}
+                    </dd>
+                  </div>
+                  <div className="wide">
+                    <dt>{t("panel.licences")}</dt>
+                    <dd>
+                      {kitchen(u, props)}
+                      {links.liquor && <small>{t("panel.liquor", { date: links.liquor })}</small>}
+                    </dd>
+                  </div>
+                </dl>
+                {u && <Rent u={u} areas={rentMeta} />}
+              </div>
+            </details>
+          </>
+        )}
         {error && <p className="loading">{t("panel.loadError", { error })}</p>}
         {!u && !error && open && <p className="loading">{t("panel.loading")}</p>}
-        {u && <Rent u={u} areas={rentMeta} />}
-        {u && <History u={u} />}
+        {u && <Records u={u} />}
       </div>
     </>
   );
 }
 
-function Cuisine({ u, props, price }: { u: UnitDetail | null; props: UnitProps; price: string }) {
+/** the hero: the signs at the address as a stack of name tiles, newest first. The sign listed now leads,
+ *  large, in the card's head; earlier signs follow smaller, each with its years. */
+// earlier tiles shown before "Show all": fewer on a phone, where the sheet is short
+const earlierShown = () => (typeof window !== "undefined" && window.matchMedia("(max-width: 720px)").matches ? 2 : 4);
+const gapMap = (u: UnitDetail | null) => new Map((u?.unlisted_gaps ?? []).map((g) => [g.to, g]));
+const order = (u: UnitDetail) => {
+  const hs = [...u.sign_histories].reverse();
+  return [...hs.filter((h) => h.listed_in_latest_snapshot), ...hs.filter((h) => !h.listed_in_latest_snapshot)];
+};
+
+function LeadSign({ u, props, listedNow }: { u: UnitDetail | null; props: UnitProps; listedNow: boolean }) {
+  const t = useT();
+  if (!listedNow)
+    return (
+      <div className="sign lead empty">
+        <h2>{t("panel.noRestaurantNow")}</h2>
+      </div>
+    );
+  const lead = u?.sign_histories.length ? order(u)[0] : null;
+  // until the history loads, the sign on the map stands in
+  const names = lead ? nameOf(lead) : props.s ? props.s.split(" · ") : [];
+  const gap = lead ? gapMap(u).get(lead.first_seen) : undefined;
+  return (
+    <div className="sign lead">
+      <h2>{names[0] ?? t("record.signNotRecorded")}</h2>
+      {names[1] && <p className="sign-alt">{names[1]}</p>}
+      <p className="sign-yrs num">
+        {lead ? t("record.spanNow", { from: lead.listed_before_2016 ? t("record.before2016") : monthYear(lead.first_seen) }) : "\u00a0"}
+        {gap && <small className="gapnote">{t("panel.gapBefore", { n: gap.months })}</small>}
+      </p>
+    </div>
+  );
+}
+
+function EarlierSigns({ u }: { u: UnitDetail }) {
+  const t = useT();
+  const [all, setAll] = useState(false);
+  const listedNow = u.sign_histories.some((h) => h.listed_in_latest_snapshot);
+  const rest = listedNow ? order(u).slice(1) : order(u);
+  if (!rest.length) return null;
+  const gaps = gapMap(u);
+  const EARLIER = earlierShown();
+  const shown = all ? rest : rest.slice(0, EARLIER);
+  return (
+    <div className="signs">
+      <ol className="sign-stack" aria-label={t("panel.shopsHere")}>
+        {shown.map((h, i) => {
+          const names = nameOf(h);
+          const gap = gaps.get(h.first_seen);
+          const from = h.listed_before_2016 ? "≤2016" : yearOf(h.first_seen);
+          return (
+            <li key={h.first_seen + i} className={h.listed_in_latest_snapshot ? "sign now" : "sign"}>
+              <span className="nm">
+                {names[0] ?? t("record.signNotRecorded")}
+                {names[1] && <small>{names[1]}</small>}
+                {gap && <small className="gapnote num">{t("panel.gapBefore", { n: gap.months })}</small>}
+              </span>
+              <span className="yrs num">{h.listed_in_latest_snapshot ? t("record.spanNow", { from }) : t("record.span", { from, to: yearOf(h.last_seen) })}</span>
+            </li>
+          );
+        })}
+      </ol>
+      {rest.length > EARLIER && (
+        <button className="linkbtn sign-more num" aria-expanded={all} onClick={() => setAll(!all)}>
+          {all ? t("common.showFewer") : t("common.showAll", { n: rest.length })}
+        </button>
+      )}
+    </div>
+  );
+}
+
+function CuisineValue({ u, props }: { u: UnitDetail | null; props: UnitProps }) {
   const t = useT();
   const or = u?.openrice;
-  const per = price ? ` · ${t("panel.perPerson", { price })}` : "";
   // OpenRice's own cuisine names are English; in Chinese the cuisine group (worked out from them) stands in
-  if (or && getLang() === "zh" && props.cu && props.cu !== "unknown") return <p className="cuisine num">{cuisineLabel(props.cu)}{per}</p>;
-  if (or) return <p className="cuisine num">{or.cuisines.join(" · ")}{per}</p>;
+  if (or && getLang() === "zh" && props.cu && props.cu !== "unknown") return <>{cuisineLabel(props.cu)}</>;
+  if (or && or.cuisines.length) return <>{or.cuisines.slice(0, 2).join(", ")}</>;
   if (props.cu && props.cu !== "unknown")
     return (
-      <p className="cuisine num">
-        {cuisineLabel(props.cu)} <small>{t("panel.guessed")}</small>
-        {per}
-      </p>
+      <>
+        {cuisineLabel(props.cu)}
+        <small>{t("panel.guessed")}</small>
+      </>
     );
-  return price ? <p className="cuisine num">{t("panel.perPerson", { price })}</p> : null;
+  return <span className="nodata">{t("common.noData")}</span>;
+}
+
+function hereSince(u: UnitDetail) {
+  const now = [...u.sign_histories].reverse().find((h) => h.listed_in_latest_snapshot);
+  if (!now) return lastListed(u);
+  return now.listed_before_2016 ? t("record.before2016") : monthYear(now.first_seen);
 }
 
 const hkd = (n: number) => `$${fmt.num(n)}`;
@@ -280,40 +396,16 @@ function nameOf(h: SignHistory) {
   return [];
 }
 
-function History({ u }: { u: UnitDetail }) {
+function Records({ u }: { u: UnitDetail }) {
   const t = useT();
   const hs = [...u.sign_histories].reverse(); // newest first
-  const gapsByEnd = new Map(u.unlisted_gaps.map((g) => [g.to, g]));
   return (
-    <>
-      <h3>{t("panel.shopsHere")}</h3>
-      <ol className="shops">
-        {hs.map((h, i) => {
-          const names = nameOf(h);
-          const ended = !h.listed_in_latest_snapshot;
-          const gap = gapsByEnd.get(h.first_seen);
-          return (
-            <li key={h.first_seen + i} className={ended ? "ended" : "now"}>
-              <span className="yrs num">
-                {ended
-                  ? t("record.span", { from: h.listed_before_2016 ? "≤2016" : yearOf(h.first_seen), to: yearOf(h.last_seen) })
-                  : t("record.spanNow", { from: h.listed_before_2016 ? "≤2016" : yearOf(h.first_seen) })}
-              </span>
-              <span className="nm">
-                {names[0] ?? t("record.signNotRecorded")}
-                {names[1] && <small>{names[1]}</small>}
-              </span>
-              {gap && <span className="gapnote num">{t("panel.gapBefore", { n: gap.months })}</span>}
-            </li>
-          );
-        })}
-      </ol>
-
-      <details className="t-disc records">
-        <summary>
-          <span>{t("panel.records")}</span>
-          <Icon name="chevron" size={14} />
-        </summary>
+    <details className="t-disc records">
+      <summary>
+        <span>{t("panel.records")}</span>
+        <Icon name="chevron" size={14} />
+      </summary>
+      <div className="t-disc-body">
         <ul className="record-notes">
           {hs.map((h, i) => (
             <RecordNotes key={i} h={h} />
@@ -346,8 +438,8 @@ function History({ u }: { u: UnitDetail }) {
           </table>
         </div>
         <p className="fine">{t("panel.recordSource", { from: monthYear(u.first_file), to: monthYear(u.latest_file) })}</p>
-      </details>
-    </>
+      </div>
+    </details>
   );
 }
 

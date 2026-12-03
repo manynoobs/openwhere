@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { MapView, type PlaceLayerState } from "./map/MapView";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { MapView, MapVeil, type PlaceLayerState } from "./map/MapView";
 import type { MapHandle, MapInsets } from "./map/handle";
 import { Search } from "./components/Search";
 import { Controls } from "./components/Controls";
@@ -20,11 +20,12 @@ import { TOOLS, toolById } from "./tools";
 import type { SheetDetent, ToolContext } from "./tools/types";
 import { brandName, type AreasFile, type BrandsFile } from "./tools/files";
 import { unitKey, useShortlist } from "./shortlist";
-import { openTeams, usePlan } from "./plan";
-import { TeamsSheet } from "./components/TeamsSheet";
+import { openTeams, usePlan, useTeamsSheet } from "./plan";
 import { useAppearance } from "./theme";
 import { cuisineLabel, fmt, namePair, priceBandLabel, stationLabel, t, useLang, useT } from "./i18n";
 import { DEFAULT_FILTERS, normName, YEARS, type Filters, type Meta, type UnitProps } from "./types";
+
+const TeamsSheet = lazy(() => import("./components/TeamsSheet").then((m) => ({ default: m.TeamsSheet })));
 
 type FullMeta = Meta & { district?: string };
 type Hover = { x: number; y: number; props?: UnitProps; lngLat: [number, number] } | null;
@@ -430,7 +431,9 @@ export default function App() {
     ? {
         id: activeTool.id,
         title: activeTool.title,
-        node: ctx ? <activeTool.Component ctx={ctx} /> : <p className="tool-note">{t("app.loadingMap")}</p>,
+        node: <Suspense fallback={<p className="tool-placeholder tool-note" role="status" aria-busy="true">{t("common.loading")}</p>}>
+          {ctx ? <activeTool.Component ctx={ctx} /> : <p className="tool-note">{t("app.loadingMap")}</p>}
+        </Suspense>,
       }
     : null;
 
@@ -537,7 +540,7 @@ export default function App() {
         <span className="where num">{t("app.where")}</span>
       </div>
       <Search
-        district={meta?.district ?? t("common.hongKong")}
+        district={!meta?.district || meta.district === "Hong Kong" ? t("common.hongKong") : meta.district}
         onActive={setSearching}
         onFocusField={() => narrowRef.current && setDetent("full")}
         onPick={(r) => {
@@ -584,6 +587,7 @@ export default function App() {
 
   return (
     <div className={cls} style={{ height: "100%" }}>
+      {!meta && <MapVeil />}
       {meta && (
         <MapView
           year={year}
@@ -593,6 +597,7 @@ export default function App() {
           selectedId={selected?.id ?? null}
           focusIds={pinned}
           pulse={pulse}
+          playing={playing}
           dark={dark}
           showUnits={restaurants}
           places={placeLayers}
@@ -656,7 +661,10 @@ export default function App() {
           onUnpin={(id) => setPinned((p) => p.filter((x) => x !== id))}
           onOpen={(u) => {
             const props = byId.get(u.id);
-            if (props) open(props);
+            if (props) {
+              setCompareOpen(false);
+              open(props);
+            }
           }}
         />
       )}
@@ -716,7 +724,7 @@ export default function App() {
         )}
       </DetailShell>
 
-      <TeamsSheet narrow={narrow} />
+      <LazyTeamsSheet narrow={narrow} />
 
       {hover && !placeHover && !narrow && <Tooltip hover={hover} heat={heat} grid={grid} year={year} priceBands={meta?.price_bands ?? []} />}
       {placeHover && !narrow && (
@@ -780,4 +788,12 @@ function Tooltip({
     );
   }
   return null;
+}
+
+// Keep the loaded sheet mounted so it owns its exit spring and later reopens.
+function LazyTeamsSheet({ narrow }: { narrow: boolean }) {
+  const { open } = useTeamsSheet();
+  const [opened, setOpened] = useState(false);
+  useEffect(() => { if (open) setOpened(true); }, [open]);
+  return open || opened ? <Suspense fallback={null}><TeamsSheet narrow={narrow} /></Suspense> : null;
 }

@@ -1,5 +1,5 @@
 import { NetTable, PairFigure, ShareBars, SplitBars } from "../charts";
-import { Disclosure, Empty, Figure, Group, Locked, Note, Title } from "../common";
+import { Disclosure, Empty, Figure, Group, LockGlyph, Locked, Note, Title } from "../common";
 import { cuisineLabel, fmt as f, getLang, namePair, priceBandLabel, useT } from "../../i18n";
 import { busiestBand, fmt, money, pct, word, YEAR_LABELS, type Area, type AreaStats, type Brand } from "./data";
 
@@ -20,11 +20,14 @@ interface Props {
   /** null when New and gone cannot filter to an area on this plan */
   onFeed: (() => void) | null;
   onBrand: (k: string) => void;
+  onPrint: () => void;
+  printing: boolean;
+  printLocked: boolean;
 }
 
 const LAST3 = [8, 9, 10]; // 2024, 2025, 2026
 
-export function AreaPage({ area, hk, districtName, hold, bands, chains, enterRef, onBack, onShowMap, onFeed, onBrand }: Props) {
+export function AreaPage({ area, hk, districtName, hold, bands, chains, enterRef, onBack, onShowMap, onFeed, onBrand, onPrint, printing, printLocked }: Props) {
   const t = useT();
   const s = area.stats;
   const [main, second] = namePair(area);
@@ -152,6 +155,11 @@ export function AreaPage({ area, hk, districtName, hold, bands, chains, enterRef
       )}
 
       <div className="t-actions aw-end">
+        <button type="button" className="btn" onClick={onPrint} disabled={printing}
+          aria-label={printLocked ? t("areas.printLocked") : undefined} aria-haspopup={printLocked ? "dialog" : undefined}>
+          {printLocked && <LockGlyph size={16} />}
+          {printing ? t("areas.printing") : t("areas.print")}
+        </button>
         <button type="button" className="btn" onClick={onShowMap}>
           {t("areas.showMap")}
         </button>
