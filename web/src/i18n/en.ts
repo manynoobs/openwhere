@@ -149,7 +149,7 @@ export const en = {
   "about.openrice": "; price per person and cuisine from OpenRice.",
   "about.osm": "Branches of some retail chains come from the chains’ own store lists; each place’s card names its source. © OpenStreetMap contributors, available under the Open Database Licence. Basemap by Protomaps.",
 
-  "home.statement": "Every licensed restaurant in Hong Kong since 2016, and the food shops, stores and services around them. The number on a pin counts how often that shop’s sign changed.",
+  "home.statement": "Every licensed restaurant’s sign in Hong Kong since 2016, on one map.",
   "home.try": "Try",
   "home.explore": "Explore",
   "home.layers": "Map layers",
@@ -162,8 +162,7 @@ export const en = {
   "home.fewer": "Fewer",
   "home.more": "{n} more",
   "home.tools": "Tools",
-  "home.foot": "FEHD licence lists, {from} to {to}, via DATA.GOV.HK.",
-  "home.teamsOn": "Teams · unlocked on this device",
+  "home.teamsOn": "Teams is unlocked on this device",
   "home.lock": "Lock",
   "home.example.waterloo": "3B Waterloo Rd",
   "home.example.haufook": "11A Hau Fook",
@@ -349,7 +348,7 @@ export const en = {
   "compare.rivals": "{n} other {n|restaurant|restaurants} listed now within 200 m",
   "compare.rivalsCuisine": "{n} same-cuisine {n|restaurant|restaurants} listed now within 200 m ({cuisine})",
 
-  "feed.summary": "Which signs were first listed and which stopped, month by month",
+  "feed.summary": "Signs first listed and gone, by month",
   "feed.missing": "The monthly list has not been built yet.",
   "feed.whereWhat": "Where and what",
   "feed.allHk": "All Hong Kong",
@@ -401,7 +400,7 @@ export const en = {
   "feed.howChains": "“Chains only” keeps signs that belong to a brand with 3 or more branches.",
   "feed.howPlaceholder": "A sign whose records hold only a placeholder shows as “Name not on record”. The CSV holds the chosen month’s two lists with the filters applied.",
 
-  "site.summary": "What is around a spot: competitors, chains, rent, my own branches",
+  "site.summary": "What is around a spot",
   "site.spotNear": "Near {street}",
   "site.spotAt": "Spot at {lat}, {lon}",
   "site.spotNone": "Spot on the map",
@@ -543,7 +542,7 @@ export const en = {
   "print.printed": "Printed from OpenWhere on {date}. Figures state what the records show; they are not advice.",
   "print.noMap": " The map picture could not be taken in this browser.",
 
-  "shortlist.summary": "Saved candidate sites side by side, to print or export",
+  "shortlist.summary": "Your saved sites side by side",
   "shortlist.empty": "Nothing saved yet. Check a spot on the map or open a shop, save it, and it appears here to compare with others.",
   "shortlist.start": "Start a site check",
   "shortlist.count": "{n} {n|site|sites}{of}, saved on this device.",
@@ -594,7 +593,7 @@ export const en = {
   "brands.retailRowAria": "{name}, {n} {n|branch|branches} on the map now",
   "brands.retailBrands": "Retail brands",
 
-  "brands.summary": "Find restaurant and retail branches, and compare their locations.",
+  "brands.summary": "Where a chain has branches",
   "brands.missing": "Brand data has not been built yet.",
   "brands.searchPlaceholder": "Brand name, English or Chinese",
   "brands.searchLabel": "Find a brand",
@@ -688,7 +687,7 @@ export const en = {
   "brands.how7": "Branches last listed in {months} are not counted as no longer listed yet.",
   "brands.how8": "A station area is the shops within 800 m whose nearest MTR exit belongs to that station. Station areas, restaurants listed now, the three-year share and street rents come from the Areas figures built from the same files.",
 
-  "areas.summary": "How station areas and districts compare on restaurants, turnover and rent",
+  "areas.summary": "Station areas and districts compared",
   "areas.missing": "Area figures have not been built yet.",
   "areas.span": "{from} to {to}",
   "areas.spanLists": "{span}, from the monthly lists",

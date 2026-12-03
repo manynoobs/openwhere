@@ -148,7 +148,7 @@ export const zh: Record<Key, string> = {
   "about.openrice": "；人均消費及菜式來自 OpenRice。",
   "about.osm": "部分零售連鎖的分店取自該連鎖的官方分店列表，各地點的卡片均註明來源。© OpenStreetMap 貢獻者，以開放資料庫授權條款（ODbL）提供。底圖由 Protomaps 製作。",
 
-  "home.statement": "2016 年至今香港每間持牌食肆，以及周邊的食物店、商店和服務設施。標記上的數字，是該舖位更換招牌的次數。",
+  "home.statement": "2016 年至今香港每間持牌食肆的招牌，都在這張地圖上。",
   "home.try": "試試這些",
   "home.explore": "探索",
   "home.layers": "地圖圖層",
@@ -161,8 +161,7 @@ export const zh: Record<Key, string> = {
   "home.fewer": "收起",
   "home.more": "還有 {n} 類",
   "home.tools": "工具",
-  "home.foot": "食環署牌照名單，{from}至{to}，經 DATA.GOV.HK 取得。",
-  "home.teamsOn": "團隊版 · 已在這部裝置解鎖",
+  "home.teamsOn": "團隊版已在這部裝置解鎖",
   "home.lock": "上鎖",
   "home.example.waterloo": "窩打老道 3B 號",
   "home.example.haufook": "厚福街 11A 號",
@@ -348,7 +347,7 @@ export const zh: Record<Key, string> = {
   "compare.rivals": "200 米內另有 {n} 間現時在列食肆",
   "compare.rivalsCuisine": "200 米內另有 {n} 間同類菜式（{cuisine}）食肆現時在列",
 
-  "feed.summary": "每月有哪些招牌首次列出、哪些不再列出",
+  "feed.summary": "每月首次列出及不再列出的招牌",
   "feed.missing": "每月名單尚未建立。",
   "feed.whereWhat": "範圍及菜式",
   "feed.allHk": "全港",
@@ -400,7 +399,7 @@ export const zh: Record<Key, string> = {
   "feed.howChains": "「只顯示連鎖品牌」只保留屬於有 3 間或以上分店品牌的招牌。",
   "feed.howPlaceholder": "紀錄中只有佔位文字的招牌，顯示為「紀錄上沒有名稱」。CSV 包括所選月份的兩份名單，並已套用篩選。",
 
-  "site.summary": "一個地點周圍有甚麼：同類食肆、連鎖品牌、租金、自己的分店",
+  "site.summary": "一個地點周圍有甚麼",
   "site.spotNear": "近{street}",
   "site.spotAt": "地點 {lat}, {lon}",
   "site.spotNone": "地圖上的地點",
@@ -542,7 +541,7 @@ export const zh: Record<Key, string> = {
   "print.printed": "{date}由 OpenWhere 列印。數字只反映紀錄內容，並非建議。",
   "print.noMap": "這個瀏覽器未能擷取地圖圖片。",
 
-  "shortlist.summary": "並排比較已儲存的候選地點，可列印或匯出",
+  "shortlist.summary": "並排比較已儲存的地點",
   "shortlist.empty": "尚未儲存任何地點。在地圖上查看一個地點或打開一個舖位，儲存後會在這裏出現，方便與其他地點比較。",
   "shortlist.start": "開始選址查看",
   "shortlist.count": "{n} 個地點{of}，儲存在這部裝置。",
@@ -595,7 +594,7 @@ export const zh: Record<Key, string> = {
   "brands.retailRowAria": "{name}，地圖上有 {n} 間分店",
   "brands.retailBrands": "零售品牌",
 
-  "brands.summary": "查看食肆及零售品牌的分店，比較分店分佈。",
+  "brands.summary": "連鎖品牌的分店在哪裏",
   "brands.missing": "品牌資料尚未建立。",
   "brands.searchPlaceholder": "品牌名稱（中文或英文）",
   "brands.searchLabel": "搜尋品牌",
@@ -689,7 +688,7 @@ export const zh: Record<Key, string> = {
   "brands.how7": "最後列出於{months}的分店，暫不計作不再列出。",
   "brands.how8": "車站一帶指 800 米內、最近的港鐵站出口屬於該站的店舖。車站一帶、現時在列食肆、三年內不再列出比例及地舖租金，均取自以同一批名單計算的「地區比較」數字。",
 
-  "areas.summary": "比較各車站一帶及地區的食肆數目、不再列出比例及租金",
+  "areas.summary": "比較車站一帶及地區",
   "areas.missing": "地區數字尚未建立。",
   "areas.span": "{from}至{to}",
   "areas.spanLists": "{span}，根據每月名單",

@@ -96,25 +96,19 @@ export function Home(p: Props) {
           {p.tools.map((tool) => (
             <li key={tool.id}>
               <button data-tool={tool.id} onClick={() => p.onTool(tool.id)}>
-                <span className="tool-ic">
+                <span className="tool-ic" aria-hidden="true">
                   <PathIcon d={tool.icon} size={18} />
                 </span>
                 <span className="tool-tx">
                   <b>{tool.title}</b>
                   <small>{tool.summary}</small>
                 </span>
-                <Icon name="chevron" size={16} />
+                <Icon name="chevron" size={14} />
               </button>
             </li>
           ))}
         </ul>
       </section>
-
-      {p.meta && (
-        <p className="fine home-foot num">
-          {t("home.foot", { from: fmt.month(p.meta.first_file), to: fmt.month(p.meta.latest_file) })}
-        </p>
-      )}
 
       {/* one quiet row for the paid plan; nothing else on Home mentions it */}
       <div className="home-teams">
