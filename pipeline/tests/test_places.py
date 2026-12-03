@@ -601,6 +601,129 @@ class PermitNamedPlaces(unittest.TestCase):
         self.assertIsNone(self.fehd.match_named_place(r, parsed, named, self.counts("Tuen Mun")))
 
 
+class PermitLastTries(unittest.TestCase):
+    """fehd.py permits, after every other step: a railway station, a bus terminus or pier named
+    exactly, or a further iGeoCom record or Drug Office row at the written address."""
+
+    @classmethod
+    def setUpClass(cls):
+        sys.path.insert(0, SCRAPER)
+        import fehd  # noqa: E402
+        cls.fehd = fehd
+
+    IG = [{"type": "RSN", "name_en": "Mass Transit Railway Tsim Sha Tsui Station", "lat": "22.2975", "lon": "114.1722"},
+          {"type": "RSN", "name_en": "Mass Transit Railway East Tsim Sha Tsui Station", "lat": "22.2952", "lon": "114.1747"},
+          {"type": "RSN", "name_en": "Mass Transit Railway University Station", "lat": "22.4136", "lon": "114.2101"},
+          {"type": "RSN", "name_en": "Mass Transit Railway Sha Tin Station", "lat": "22.3826", "lon": "114.1873"},
+          {"type": "RSN", "name_en": "Mass Transit Railway Kowloon Station", "lat": "22.3049", "lon": "114.1615"},
+          {"type": "BUS", "name_en": "MONG KOK (PARK AVENUE) BUS TERMINUS", "lat": "22.3205", "lon": "114.1640"},
+          {"type": "BUS", "name_en": "TAI PO CENTRAL BUS TERMINUS", "lat": "22.4442", "lon": "114.1697"},
+          {"type": "BUS", "name_en": "SAMPLE BUS TERMINUS", "lat": "22.30", "lon": "114.17"},
+          {"type": "MIN", "name_en": "SAMPLE BUS TERMINUS", "lat": "22.31", "lon": "114.17"}]
+
+    def counts(self, district, lat, lon, n=5):
+        return self.fehd.DistrictCounts([{"placed_by": "licence", "district": district, "lat": str(lat),
+                                          "lon": str(lon)}] * n)
+
+    def station(self, address):
+        return self.fehd.station_named(address, self.fehd.railway_stations(self.IG))
+
+    def test_station_name_directly_before_station(self):
+        for address, key in (("KIOSK TST 5 AT UNPAID CONCOURSE OF TSIM SHA TSUI MTR STATION, KOWLOON", "TSIMSHATSUI"),
+                             ("SHOP NO. 25, EAST TSIM SHA TSUI STATION, KOWLOON", "EASTTSIMSHATSUI"),
+                             ("SHOP 1, UNPAID CONCOURSE SHATIN KCR STATION, SHA TIN", "SHATIN"),
+                             ("KIOSK NO. TST 12TSIM SHA TSUI MTR STATION, KOWLOON", "TSIMSHATSUI"),
+                             ("SHOP KOW 88, KOWLOON STATION, AIRPORT EXPRESS LINE, TSIM SHA TSUI", "KOWLOON")):
+            self.assertEqual(self.station(address), key, address)
+
+    def test_station_inside_a_longer_name_or_next_to_a_terminus_is_not_read(self):
+        for address in ("CONCESSION NO. HKU 3 AT HONG KONG UNIVERSITY STATION, HONG KONG",
+                        "NEAR STAFF LOUNGE, G/F, WEST KOWLOON STATION BUS TERMINUS, WEST KOWLOON, KOWLOON",
+                        "G/F, UNIVERSITY STATION PUBLIC TRANSPORT INTERCHANGE, SHA TIN",
+                        "SHELL PETROLEUM FILING STATION, 3 SAN TAK STREET, TUEN MUN",
+                        "SHOP TKW 4, MTR TO KWAN WAN STATION, KOWLOON CITY"):   # no such station
+            self.assertIsNone(self.station(address), address)
+
+    def test_station_point_must_be_among_the_districts_licences(self):
+        stations = self.fehd.railway_stations(self.IG)
+        r = {"address_en": "KIOSK TST 5, TSIM SHA TSUI MTR STATION, KOWLOON", "district": "Yau Tsim"}
+        got = self.fehd.match_station(r, stations, self.counts("Yau Tsim", 22.2975, 114.1722))
+        self.assertEqual(got[:3], (22.2975, 114.1722, "building_match"))
+        self.assertIsNone(self.fehd.match_station(r, stations, self.counts("Sha Tin", 22.2975, 114.1722)))
+        self.assertIsNone(self.fehd.match_station(r, stations, self.counts("Yau Tsim", 22.2975, 114.1722, n=2)))
+
+    def test_terminus_named_exactly(self):
+        transport = self.fehd.transport_places(self.IG)
+        near = self.counts("Mong Kok", 22.3205, 114.1640)
+        r = {"address_en": "G/F, MONG KOK (PARK AVENUE) BUS TERMINUS, HOI WANG ROAD", "district": "Mong Kok"}
+        self.assertEqual(self.fehd.match_transport(r, transport, near)[3][2], "MONG KOK (PARK AVENUE) BUS TERMINUS")
+        r = {"address_en": "G/F, MONG KOK (SAI YEE STREET) BUS TERMINUS, MONG KOK", "district": "Mong Kok"}
+        self.assertIsNone(self.fehd.match_transport(r, transport, near))   # the bracket is part of the name
+        r = {"address_en": "TAI PO CENTRAL BUS TERMINUS (OUTSIDE STAFF REST KIOSK), ON PO ROAD", "district": "Tai Po"}
+        got = self.fehd.match_transport(r, transport, self.counts("Tai Po", 22.4442, 114.1697))
+        self.assertEqual(got[:2], (22.4442, 114.1697))                    # a note after the name is not
+        r = {"address_en": "SAMPLE BUS TERMINUS, KOWLOON", "district": "Yau Tsim"}
+        self.assertIsNone(self.fehd.match_transport(r, transport, self.counts("Yau Tsim", 22.30, 114.17)))  # 1 km apart
+
+    def more(self, ig=(), drug=()):
+        refs = self.fehd.more_reference_points(list(ig), list(drug))
+        by_key = {}
+        for i, ref in enumerate(refs):
+            for k in ref["parsed"]["keys"]:
+                by_key.setdefault(k, []).append(i)
+        return refs, by_key
+
+    def match_more(self, address, refs, by_key, district="Kowloon City", lat=22.33, lon=114.19, localities=()):
+        r = {"address_en": address, "address_tc": "", "district": district, "name_en": "", "name_tc": ""}
+        return self.fehd.match_more(r, H.parse(address), refs, by_key, self.fehd.Districts([]),
+                                    self.counts(district, lat, lon), set(localities))
+
+    def test_igeocom_record_at_the_written_street_number(self):
+        refs, by_key = self.more(ig=[{"type": "PFS", "name_en": "Esso", "address_en": "7 Kai Fuk Road, Kowloon Bay",
+                                      "lat": "22.3301", "lon": "114.1952"}])
+        got = self.match_more("ESSO MOBIL STATION, 7 KAI FUK ROAD, KOWLOON BAY, KOWLOON", refs, by_key, "Kwun Tong")
+        self.assertEqual(got[:3], (22.3301, 114.1952, "building_match"))
+        self.assertIsNone(self.match_more("ESSO STATION, 9 KAI FUK ROAD, KOWLOON BAY", refs, by_key, "Kwun Tong"))
+        # Tai Po's licences are far from the point: another district's 7 Kai Fuk Road
+        self.assertIsNone(self.match_more("ESSO MOBIL STATION, 7 KAI FUK ROAD", refs, by_key, "Tai Po", 22.45, 114.17))
+
+    def test_drug_office_row_must_name_the_same_shop(self):
+        refs, by_key = self.more(drug=[{"name_en": "X", "address_en": "SHOP NO. G01, G/F, KO LAI HOUSE, KO WANG COURT",
+                                        "lat": "22.2980", "lon": "114.2360"}])
+        at = ("Kwun Tong", 22.2980, 114.2360)
+        got = self.match_more("SHOP NO. G01, G/F, KO LAI HOUSE, KO WANG COURT, YAU TONG", refs, by_key, *at)
+        self.assertEqual(got[2], "address_match")
+        self.assertIsNone(self.match_more("SHOP NO. G05, G/F, KO LAI HOUSE, KO WANG COURT", refs, by_key, *at))
+
+    def test_generic_area_and_site_names_do_not_count(self):
+        refs, by_key = self.more(
+            ig=[{"type": "CVS", "name_en": "Circle K", "address_en": "Kiosk 1, MTR Station, Kowloon City",
+                 "lat": "22.33", "lon": "114.19", "area_en": "Kowloon City"},
+                {"type": "POB", "name_en": "Box", "address_en": "G/F, Core Building 2, Hong Kong Science Park",
+                 "lat": "22.33", "lon": "114.19"}])
+        localities = self.fehd.locality_keys([{"area_en": "Kowloon City", "district_en": "Kowloon City District"}])
+        self.assertIn("n:KOWLOONCITY", localities)
+        for address in ("SHOP TKW 4, MTR STATION, KOWLOON CITY, KOWLOON",
+                        "G/F, BUILDING 8W, HONG KONG SCIENCE PARK, SHA TIN"):
+            self.assertIsNone(self.match_more(address, refs, by_key, localities=localities), address)
+
+    def test_last_tries_only_when_nothing_else_places(self):
+        from unittest.mock import patch
+        placer = self.fehd.PermitPlacer.__new__(self.fehd.PermitPlacer)
+        placer.named, placer.counts = {}, self.counts("Yau Tsim", 22.2975, 114.1722)
+        placer.refs, placer.by_key, placer.districts = [], {}, self.fehd.Districts([])
+        placer.stations, placer.transport = self.fehd.railway_stations(self.IG), {}
+        placer.more, placer.more_by_key, placer.localities = [], {}, set()
+        permit = {"address_en": "KIOSK TST 5, TSIM SHA TSUI MTR STATION, KOWLOON", "address_tc": "",
+                  "district": "Yau Tsim", "name_en": "", "name_tc": ""}
+        point, entry, key = placer.place(permit, {}, {"missing": 0}, no_lookup=True)
+        self.assertEqual((point, key), ([22.2975, 114.1722, "building_match"], "station"))
+        shop = (22.2990, 114.1720, "address_match", {"en": "KIOSK TST 5", "tc": "", "from": "convenience"})
+        with patch.object(self.fehd, "match_address", return_value=shop):
+            point, _, key = placer.place(permit, {}, {"missing": 0}, no_lookup=True)
+        self.assertEqual((point[2], key), ("address_match", "address_match"))
+
+
 class PermitReferencesIndependent(unittest.TestCase):
     """fehd.py permits must not read its own earlier output: what a permit is matched against is
     built from the collectors' files and FEHD's licences (places.reference_layers), never from the
