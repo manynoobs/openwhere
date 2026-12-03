@@ -29,7 +29,7 @@ export function Legend({ heat, stops, district, year }: { heat: boolean; stops: 
   }
   return (
     <div className="legend glass" aria-live="polite">
-      <div className="cap">{year < YEARS[YEARS.length - 1] ? t("legend.changesTo", { year: String(year) }) : t("legend.changesSince")}</div>
+      <div className="cap">{year === YEARS[0] ? t("legend.changesIn", { year: String(year) }) : year < YEARS[YEARS.length - 1] ? t("legend.changesTo", { year: String(year) }) : t("legend.changesSince")}</div>
       <div className="row legend-pins">
         {[0, 1, 2, 3, 4].map((n) => (
           <PinMark key={n} n={n} size={22} label={n === 4 ? "4+" : undefined} />

@@ -601,10 +601,15 @@ html:lang(zh) .statement { letter-spacing: 0; line-height: 1.5; text-wrap: wrap;
   .narrow.top-open .mapfoot > * { pointer-events: none; }
 
   /* the key sits under the controls; the year bar rides above the sheet's lowest stop */
-  .mapfoot { left: 12px; right: 12px; bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
+  /* rides just above the sheet as it moves (Sidebar sets --ow-sheet-visible), never lower than the
+     sheet's lowest stop; with the sheet at full height it sits under the sheet, out of sight */
+  .mapfoot {
+    left: 12px; right: 12px;
+    bottom: max(calc(96px + env(safe-area-inset-bottom, 0px)), calc(var(--ow-sheet-visible, 0px) + 10px));
+  }
   .legend { position: fixed; top: calc(60px + env(safe-area-inset-top, 0px)); left: 12px; padding: 8px 10px; display: flex; align-items: center; gap: 10px; }
-  /* two even lines in Chinese: "2016 年至今" over "更換招牌次數" */
-  html:lang(zh) .legend .cap { width: 6.3em; }
+  /* two lines in Chinese: "2016 年至今" or "2016–2018" over "年更換招牌次數" */
+  html:lang(zh) .legend .cap { width: 7em; word-break: keep-all; } /* breaks only at the zero-width space after 年 or 至今 */
   .legend .cap { margin: 0; max-width: 92px; line-height: 1.2; }
   .legend .key, .legend .gticks { display: none; }
   .legend .gradient { width: 150px; }

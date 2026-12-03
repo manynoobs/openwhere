@@ -85,8 +85,9 @@ export const zh: Record<Key, string> = {
   "legend.average": "平均 {p}",
   "legend.high": "高 {p}",
   "legend.paler": "顏色越淺，所據店舖越少",
-  "legend.changesSince": "2016 年至今更換招牌次數",
-  "legend.changesTo": "2016–{year} 年更換招牌次數",
+  "legend.changesSince": "2016 年至今​更換招牌次數",
+  "legend.changesIn": "{year} 年​更換招牌次數",
+  "legend.changesTo": "2016–{year} 年​更換招牌次數",
   "legend.white": "白色標記：現時沒有牌照在列",
 
   "bottom.play": "由 2016 年起逐年播放",

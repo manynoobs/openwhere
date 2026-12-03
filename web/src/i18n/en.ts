@@ -87,6 +87,7 @@ export const en = {
   "legend.high": "{p} high",
   "legend.paler": "Paler colour = fewer shops to go on",
   "legend.changesSince": "Store changes since 2016",
+  "legend.changesIn": "Store changes in {year}",
   "legend.changesTo": "Store changes 2016–{year}",
   "legend.white": "White pin: no licence listed now",
 
