@@ -54,6 +54,7 @@ export const FEATURES = {
   "areas.sort": feature("areas.sort", "areas"),
   "areas.vshk": feature("areas.vshk", "areas"),
   "feed.filters": feature("feed.filters", "feed"),
+  "feed.mine": feature("feed.mine", "feed"),
   "feed.csv": feature("feed.csv", "feed"),
   "shortlist.more": feature("shortlist.more", "shortlist"),
   "shortlist.compare": feature("shortlist.compare", "shortlist"),
