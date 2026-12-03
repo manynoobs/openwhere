@@ -1,4 +1,5 @@
 import type { UnitProps } from "../types";
+import type { Period } from "../footfall/data";
 
 // What the map offers to the interface and to tools (through ToolContext.map).
 
@@ -53,6 +54,40 @@ export interface MapView {
   bounds: [[number, number], [number, number]];
 }
 
+/** what the map shows: shops, shop lifespan or footfall */
+export type MapMode = "shops" | "lifespan" | "footfall";
+
+/** the footfall mode as the map shows it */
+export interface FootState {
+  on: boolean;
+  period: Period;
+}
+
+/**
+ * Footfall on the map (see docs/footfall-brief.md, "Map handle additions"). The mode and period are
+ * the app's state (the mode switch, the period switch and the address bar follow them); these calls
+ * ask the app to change them. Lighting is the map's own and is cleared with `clear()`.
+ */
+export interface FootfallHandle {
+  /** switch the map to Footfall (the network ignites from the middle of the view); keeps the period unless one is given */
+  enter(period?: Period): void;
+  /** back to Shops */
+  leave(): void;
+  setPeriod(period: Period): void;
+  state(): FootState;
+  /** called whenever the mode or period changes; returns an unsubscribe function */
+  onChange(fn: (s: FootState) => void): () => void;
+  /**
+   * Frame a street and light it: a streets.json index lights every line of that street (the rest
+   * step back); a bbox [w, s, e, n] only frames it. `fly: false` lights without moving the map.
+   */
+  showStreet(target: number | [number, number, number, number], o?: { fly?: boolean; maxZoom?: number }): void;
+  /** light these lines (tile `id`s, as `around()` and `nearest()` return them), the rest stepping back; null clears */
+  highlightLines(ids: number[] | null): void;
+  /** clear the street and the lines lit by showStreet and highlightLines */
+  clear(): void;
+}
+
 export interface MapHandle {
   flyTo(lon: number, lat: number, o?: { zoom?: number }): void;
   /** frame a set of points (or a bounding box's two corners) clear of the panels */
@@ -68,4 +103,5 @@ export interface MapHandle {
   onViewChange(fn: (v: MapView) => void): () => void;
   /** draw the light basemap whatever the appearance (for a printed map picture); false restores it */
   printLight(on: boolean): void;
+  footfall: FootfallHandle;
 }

@@ -1,0 +1,31 @@
+/* Footfall inside the tools: the street card's swatch, figure and bars (map/footfall/footfall.css),
+   set into the tool panels and the shop card. */
+
+.fft-fig { margin-top: 4px; }
+.fft-fig .ffsw { width: 36px; height: 20px; }
+.fft-fig b { font-size: 15px; }
+.fft-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.fft-head .linkbtn { flex: none; font-size: 13px; }
+.fft-bars { margin-top: 10px; }
+.fft-sides { margin-top: 8px; }
+.fft-line { margin: 8px 0 0; font-size: 13px; color: var(--ink-2); line-height: 1.4; }
+.fft-line b { color: var(--ink); font-weight: 600; }
+
+/* a list row's swatch */
+.fft-rowsw { flex: none; display: inline-flex; }
+.fft-rowsw .ffsw { width: 24px; height: 14px; border-radius: 4px; }
+
+/* streets grouped by district inside one list */
+.fft-dist { margin: 12px 0 0; font-size: 12px; font-weight: 600; color: var(--ink-3); }
+
+/* the shop card's one line */
+.unit-foot { display: flex; align-items: center; gap: 8px; margin: 10px 0 0; font-size: 13px; color: var(--ink-2); line-height: 1.35; }
+.unit-foot .ffsw { width: 24px; height: 14px; border-radius: 4px; }
+.unit-foot > .unit-foot-tx { flex: 1; min-width: 0; }
+.unit-foot b { color: var(--ink); font-weight: 600; }
+.unit-foot .linkbtn { flex: none; font-size: 13px; }
+.unit-foot.none { color: var(--ink-3); }
+
+/* the other language's name, on the same line as the first */
+.fft-second { margin-left: 6px; font-size: 12.5px; font-weight: 400; color: var(--ink-2); }
+.unit-foot .nw { white-space: nowrap; }

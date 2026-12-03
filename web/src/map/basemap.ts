@@ -63,8 +63,89 @@ const DARK: Flavor = {
   roads_label_major_halo: "#1E1F22",
 };
 
-export function basemapStyle(dark: boolean): StyleSpecification {
-  const flavor = dark ? DARK : LIGHT;
+// Night, for the footfall mode: a cool near-black ground with the streets as faint silhouettes, so
+// the pavements read as light. Water sits darker than land, as it does from the air at night.
+const G = "#0D1015";
+const NIGHT: Flavor = {
+  ...DARK,
+  background: G,
+  earth: G,
+  park_a: "#0F1613",
+  park_b: "#0F1613",
+  wood_a: "#0F1613",
+  wood_b: "#0F1613",
+  scrub_a: "#0F1613",
+  scrub_b: "#0F1613",
+  hospital: G,
+  industrial: G,
+  school: G,
+  sand: G,
+  beach: G,
+  zoo: G,
+  military: G,
+  aerodrome: "#101318",
+  runway: "#161A20",
+  glacier: G,
+  water: "#070B11",
+  buildings: "#14181F",
+  pedestrian: "#11151B",
+  pier: "#151920",
+  other: "#161A20",
+  minor_service: "#151920",
+  minor_a: "#171B22",
+  minor_b: "#171B22",
+  link: "#1B2028",
+  major: "#1B2028",
+  highway: "#20252D",
+  minor_service_casing: G,
+  minor_casing: G,
+  link_casing: G,
+  major_casing_early: G,
+  major_casing_late: G,
+  highway_casing_early: G,
+  highway_casing_late: G,
+  tunnel_other_casing: G,
+  tunnel_minor_casing: G,
+  tunnel_link_casing: G,
+  tunnel_major_casing: G,
+  tunnel_highway_casing: G,
+  tunnel_other: "#12161C",
+  tunnel_minor: "#12161C",
+  tunnel_link: "#12161C",
+  tunnel_major: "#12161C",
+  tunnel_highway: "#12161C",
+  bridges_other_casing: G,
+  bridges_minor_casing: G,
+  bridges_link_casing: G,
+  bridges_major_casing: G,
+  bridges_highway_casing: G,
+  bridges_other: "#171B22",
+  bridges_minor: "#171B22",
+  bridges_link: "#1B2028",
+  bridges_major: "#1B2028",
+  bridges_highway: "#20252D",
+  railway: "#191D24",
+  boundaries: "#2A2F38",
+  roads_label_minor: "#5C636E",
+  roads_label_minor_halo: G,
+  roads_label_major: "#707784",
+  roads_label_major_halo: G,
+  ocean_label: "#46505F",
+  subplace_label: "#7A818C",
+  subplace_label_halo: G,
+  city_label: "#A6ACB6",
+  city_label_halo: G,
+  address_label: "#4A505A",
+  address_label_halo: G,
+};
+
+/** the basemap's look: the appearance's, or night while footfall is on */
+export type BaseLook = "light" | "dark" | "night";
+const FLAVORS: Record<BaseLook, Flavor> = { light: LIGHT, dark: DARK, night: NIGHT };
+const lookOf = (l: boolean | BaseLook): BaseLook => (l === true ? "dark" : l === false ? "light" : l);
+
+export function basemapStyle(look: boolean | BaseLook): StyleSpecification {
+  const flavor = FLAVORS[lookOf(look)];
   const base = layers("protomaps", flavor, { lang: "en" }).filter(
     (l) => !l.id.startsWith("pois") && !l.id.includes("landcover") && l.id !== "places_country" && l.id !== "places_region",
   );
@@ -98,16 +179,19 @@ export function basemapStyle(dark: boolean): StyleSpecification {
  * paint and layout values change and the style's 450 ms transition eases them. A full setStyle would
  * drop the shop, place and overlay layers.
  */
-export function applyBasemap(map: MLMap, dark: boolean) {
-  const next = basemapStyle(dark).layers;
-  const prev = new Map(basemapStyle(!dark).layers.map((l) => [l.id, l]));
+export function applyBasemap(map: MLMap, look: boolean | BaseLook) {
+  const now = lookOf(look);
+  const next = basemapStyle(now).layers;
+  const others = (Object.keys(FLAVORS) as BaseLook[]).filter((k) => k !== now).map((k) => new Map(basemapStyle(k).layers.map((l) => [l.id, l])));
   for (const l of next) {
     if (!map.getLayer(l.id)) continue;
-    const was = prev.get(l.id) as { paint?: Record<string, unknown>; layout?: Record<string, unknown> } | undefined;
     const paint = ((l as { paint?: Record<string, unknown> }).paint ?? {}) as Record<string, unknown>;
     const layout = ((l as { layout?: Record<string, unknown> }).layout ?? {}) as Record<string, unknown>;
     for (const [k, v] of Object.entries(paint)) map.setPaintProperty(l.id, k, v);
-    for (const k of Object.keys(was?.paint ?? {})) if (!(k in paint)) map.setPaintProperty(l.id, k, undefined);
+    for (const prev of others) {
+      const was = prev.get(l.id) as { paint?: Record<string, unknown> } | undefined;
+      for (const k of Object.keys(was?.paint ?? {})) if (!(k in paint)) map.setPaintProperty(l.id, k, undefined);
+    }
     for (const [k, v] of Object.entries(layout)) if (k !== "visibility") map.setLayoutProperty(l.id, k, v);
   }
 }

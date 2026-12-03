@@ -6,6 +6,7 @@ import { usePrint } from "../usePrint";
 import { AreaPage } from "./AreaPage";
 import { AreaTable, METRIC_KEYS, type Metric, type Row, type Sort } from "./AreaTable";
 import { HowCounted } from "./HowCounted";
+import { BusiestStreets } from "./BusiestStreets";
 import {
   allAreas,
   brandIndex,
@@ -220,6 +221,7 @@ function Areas({ ctx }: ToolProps) {
           onPrint={onPrint}
           printing={printing}
           printLocked={!can("areas.vshk")}
+          foot={<BusiestStreets ctx={ctx} areaRef={area.ref} />}
         />
       ) : (
         <div ref={enterRef}>

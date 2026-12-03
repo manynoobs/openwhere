@@ -29,6 +29,7 @@ import {
 } from "./model";
 import { currentBranches, isRetailBrand, type CurrentBrand, type CurrentBranch, type RetailBrandsFile, type RetailBranch, type RetailBrand } from "../files";
 import { BrandSearch } from "./Picker";
+import { BusyWithout } from "./BusyWithout";
 
 const NEAR = 200; // metres, for "a branch of the other within"
 const MINS = [50, 100, 200, 400];
@@ -74,7 +75,7 @@ export function BrandView({ ctx, file, brand, byKey, ix, areas, retail }: Props)
   const split = useMemo(() => history ? splitBranches(history, latest, hold) : { now: [], gone: [], pending: [] }, [history, latest, hold]);
   const area = parseArea(P.area);
   const seg = P.seg === "gone" ? "gone" : "now";
-  const show = P.show === "notin" || P.show === "compare" ? P.show : "";
+  const show = P.show === "notin" || P.show === "compare" || P.show === "foot" ? P.show : "";
   const vs = canCompare && P.vs ? byKey.get(P.vs) : undefined;
   const also = canNotIn && P.also ? byKey.get(P.also) : undefined;
   const minRest = MINS.includes(Number(P.min)) ? Number(P.min) : 100;
@@ -377,6 +378,18 @@ export function BrandView({ ctx, file, brand, byKey, ix, areas, retail }: Props)
         )}
       </Disclosure>
 
+      </Locked>
+
+      {/* 5b. busy streets without it, by the footfall estimate */}
+      <Locked feature="brands.footfall" reveal={show === "foot"}>
+      <Disclosure
+        className="br-foot"
+        title={t("ff.br")}
+        open={show === "foot"}
+        onToggle={(o) => set({ show: o ? "foot" : show === "foot" ? null : show })}
+      >
+        {show === "foot" && <BusyWithout ctx={ctx} name={nameA} branches={current} area={P.farea} onArea={(id) => set({ farea: id })} />}
+      </Disclosure>
       </Locked>
 
       {/* 6. compare */}

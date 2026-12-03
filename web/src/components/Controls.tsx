@@ -3,10 +3,12 @@ import { activeFilters, CUISINES, DEFAULT_FILTERS, type Filters, type Meta } fro
 import { Icon, type IconName } from "./Icon";
 import type { Appearance } from "../theme";
 import { cuisineLabel, fmt, getLang, priceBandLabel, setLang, useLang, useT, type Key, type Lang } from "../i18n";
+import type { MapMode } from "../map/handle";
+import { loadMeta as loadFootMeta, type FootMeta } from "../footfall/data";
 
 interface Props {
-  heat: boolean;
-  setHeat: (on: boolean) => void;
+  mode: MapMode;
+  setMode: (m: MapMode) => void;
   filters: Filters;
   setFilters: (f: Filters) => void;
   shown: number;
@@ -65,8 +67,8 @@ function LanguageSwitch() {
   );
 }
 
-// Map controls, top right: what the map shows (Shops or Shop lifespan), Filters, appearance, About.
-export function Controls({ heat, setHeat, filters, setFilters, shown, meta, appearance, setAppearance, toolNote, plan, onPanel }: Props) {
+// Map controls, top right: what the map shows (Shops, Shop lifespan or Footfall), Filters, appearance, About.
+export function Controls({ mode, setMode, filters, setFilters, shown, meta, appearance, setAppearance, toolNote, plan, onPanel }: Props) {
   const t = useT();
   const [open, setOpen] = useState<"filters" | "about" | "look" | null>(null);
   // a closing popover stays a moment to shrink back into its button, the way it came out
@@ -136,8 +138,12 @@ export function Controls({ heat, setHeat, filters, setFilters, shown, meta, appe
   return (
     <div className="topright" ref={box}>
       <div className="segmented glass" role="group" aria-label={t("controls.mapMode")}>
-        <button aria-pressed={!heat} onClick={() => setHeat(false)}>{t("controls.shops")}</button>
-        <button aria-pressed={heat} onClick={() => setHeat(true)} title={t("controls.lifespanTitle")}>{t("controls.lifespan")}</button>
+        <button aria-pressed={mode === "shops"} onClick={() => setMode("shops")}>{t("controls.shops")}</button>
+        <button aria-pressed={mode === "lifespan"} aria-label={t("controls.lifespan")} onClick={() => setMode("lifespan")} title={t("controls.lifespanTitle")}>
+          <span className="long">{t("controls.lifespan")}</span>
+          <span className="short" aria-hidden="true">{t("foot.lifespanShort")}</span>
+        </button>
+        <button aria-pressed={mode === "footfall"} onClick={() => setMode("footfall")} title={t("foot.modeTitle")}>{t("foot.mode")}</button>
       </div>
       <div style={{ position: "relative" }}>
         <button className="iconbtn glass" aria-expanded={open === "filters"} onClick={() => setOpen(open === "filters" ? null : "filters")}>
@@ -326,6 +332,8 @@ function About({ meta, plan, leaving }: { plan: "free" | "teams"; leaving?: bool
         </dl>
       </section>
 
+      <FootAbout />
+
       <p className="about-plan">{plan === "teams" ? t("about.planTeams") : t("about.planFree")}</p>
 
       <section className="about-sources">
@@ -345,5 +353,43 @@ function About({ meta, plan, leaving }: { plan: "free" | "teams"; leaving?: bool
         <p>{t("about.osm")}</p>
       </section>
     </div>
+  );
+}
+
+/** About: how the footfall estimate is made, and how well it does district by district */
+function FootAbout() {
+  const t = useT();
+  const lang = useLang();
+  const [m, setM] = useState<FootMeta | null>(null);
+  useEffect(() => {
+    loadFootMeta().then(setM, () => setM(null));
+  }, []);
+  const agree = (v: number | null) => (v == null ? <span className="nodata">{t("common.noData")}</span> : v.toFixed(2));
+  return (
+    <section className="about-foot">
+      <h3>{t("foot.aboutH")}</h3>
+      <p>{t("foot.about1")}</p>
+      <p>{t("foot.about2")}</p>
+      {m && m.areas.length > 0 && (
+        <table className="ff-agree num">
+          <thead>
+            <tr>
+              <th scope="col">{t("foot.aboutDistrict")}</th>
+              <th scope="col">{t("foot.aboutAgree")}</th>
+              <th scope="col">{t("foot.aboutChecked")}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {m.areas.map((a) => (
+              <tr key={a.id}>
+                <th scope="row">{lang === "zh" ? a.tc || a.en : a.en}</th>
+                <td>{agree(a.agree100)}</td>
+                <td>{a.checked == null ? <span className="nodata">{t("common.noData")}</span> : fmt.pct(a.checked)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </section>
   );
 }

@@ -1,6 +1,8 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { MapView, MapVeil, type PlaceLayerState } from "./map/MapView";
-import type { MapHandle, MapInsets } from "./map/handle";
+import type { FootState, MapHandle, MapInsets, MapMode } from "./map/handle";
+import type { Period } from "./footfall/data";
+import { FootLegend, PeriodBar } from "./components/Footfall";
 import { Search } from "./components/Search";
 import { Controls } from "./components/Controls";
 import { Legend, YearBar } from "./components/Bottom";
@@ -60,9 +62,13 @@ function passes(u: UnitProps, i: number, f: Filters, brandIds: Set<number> | nul
 }
 
 // ---- the address bar ---------------------------------------------------------------------------------
-// #shop=399 opens a shopfront; &mode=lifespan; a tool is #tool=<id>&<its params>, written without
-// "tool=" when one of its params is named after it, so Site check keeps its old form #site=lon,lat,r,cu.
-const RESERVED = new Set(["shop", "mode", "tool"]);
+// #shop=399 opens a shopfront; &mode=lifespan or &mode=footfall (with &when=lunch|eve|weekend); a tool
+// is #tool=<id>&<its params>, written without "tool=" when one of its params is named after it, so Site
+// check keeps its old form #site=lon,lat,r,cu.
+const RESERVED = new Set(["shop", "mode", "tool", "when"]);
+const WHEN: Record<string, Period> = { lunch: "wd_lunch", eve: "wd_eve", weekend: "we_pm" };
+const WHEN_OF: Record<Period, string> = { all: "", wd_lunch: "lunch", wd_eve: "eve", we_pm: "weekend" };
+const modeOf = (q: URLSearchParams): MapMode => (q.get("mode") === "lifespan" ? "lifespan" : q.get("mode") === "footfall" ? "footfall" : "shops");
 function readHash() {
   const q = new URLSearchParams(window.location.hash.slice(1));
   const params: Record<string, string> = {};
@@ -71,17 +77,19 @@ function readHash() {
   const tool = toolById(named)?.id ?? TOOLS.find((t) => t.id in params)?.id ?? null;
   return {
     shop: q.has("shop") ? Number(q.get("shop")) : null,
-    lifespan: q.get("mode") === "lifespan",
+    mode: modeOf(q),
+    period: WHEN[q.get("when") ?? ""] ?? ("all" as Period),
     tool,
     params: tool ? params : {},
   };
 }
-function writeHash(shop: number | null, tool: string | null, params: Record<string, string>, lifespan: boolean) {
+function writeHash(shop: number | null, tool: string | null, params: Record<string, string>, mode: MapMode, period: Period) {
   const q = new URLSearchParams();
   if (shop != null) q.set("shop", String(shop));
   if (tool && !(tool in params)) q.set("tool", tool);
   if (tool) for (const [k, v] of Object.entries(params)) q.set(k, v);
-  if (lifespan) q.set("mode", "lifespan");
+  if (mode !== "shops") q.set("mode", mode);
+  if (mode === "footfall" && WHEN_OF[period]) q.set("when", WHEN_OF[period]);
   // commas stay readable in shared links
   const s = q.toString().replace(/%2C/g, ",");
   return s ? `#${s}` : "";
@@ -118,9 +126,33 @@ function scopeMap(h: MapHandle, tool: string, onLit: (on: boolean) => void) {
     getView: () => h.getView(),
     printLight: (on) => live && h.printLight(on),
     onViewChange: (fn) => h.onViewChange((v) => live && fn(v)),
+    footfall: {
+      enter: (p) => live && h.footfall.enter(p),
+      leave: () => live && h.footfall.leave(),
+      setPeriod: (p) => live && h.footfall.setPeriod(p),
+      state: () => h.footfall.state(),
+      onChange: (fn) => h.footfall.onChange((st) => live && fn(st)),
+      showStreet: (target, o) => {
+        if (!live) return;
+        footLit = true;
+        h.footfall.showStreet(target, o);
+      },
+      highlightLines: (ids) => {
+        if (!live) return;
+        footLit = !!ids?.length;
+        h.footfall.highlightLines(ids);
+      },
+      clear: () => {
+        if (!live) return;
+        footLit = false;
+        h.footfall.clear();
+      },
+    },
   };
+  let footLit = false;
   const dispose = () => {
     if (!live) return;
+    if (footLit) h.footfall.clear();
     for (const id of overlays) h.setOverlay(ns(id), null);
     if (lit) h.highlight(null);
     if (picking) h.pickPoint(null);
@@ -151,6 +183,9 @@ export default function App() {
   const [playing, setPlaying] = useState(false);
   const [pulse, setPulse] = useState(0);
   const [heat, setHeatOn] = useState(false);
+  // footfall: the third map mode, with its period and the "play the week" stepping
+  const [foot, setFoot] = useState<FootState>({ on: false, period: "all" });
+  const [footPlaying, setFootPlaying] = useState(false);
   const [filters, setFilters] = useState<Filters>(DEFAULT_FILTERS);
   const [selected, setSelected] = useState<UnitProps | null>(null);
   const [place, setPlace] = useState<{ props: PlaceProps; at: [number, number] } | null>(null);
@@ -233,6 +268,33 @@ export default function App() {
       setYear(LAST);
     }
   }, []);
+  const mode: MapMode = foot.on ? "footfall" : heat ? "lifespan" : "shops";
+  const setMode = useCallback(
+    (m: MapMode, period?: Period) => {
+      setHeat(m === "lifespan");
+      setFoot((f) => ({ on: m === "footfall", period: period ?? f.period }));
+      if (m === "footfall") setPlaying(false);
+      else setFootPlaying(false);
+    },
+    [setHeat],
+  );
+  const setPeriod = useCallback((period: Period) => setFoot((f) => (f.period === period ? f : { ...f, period })), []);
+  // play the week: weekday lunch, weekday evening, weekend afternoon, once, then stay on the last
+  useEffect(() => {
+    if (!footPlaying) return;
+    const steps: Period[] = ["wd_lunch", "wd_eve", "we_pm"];
+    let i = 0;
+    setPeriod(steps[0]);
+    const id = window.setInterval(() => {
+      i++;
+      if (i >= steps.length) {
+        setFootPlaying(false);
+        return;
+      }
+      setPeriod(steps[i]);
+    }, 1800);
+    return () => window.clearInterval(id);
+  }, [footPlaying, setPeriod]);
 
   // a brand typed into Filters: every unit whose current or last sign contains it
   const brandIds = useMemo(() => {
@@ -403,7 +465,7 @@ export default function App() {
       map: scoped.map,
       filters: mapFilters,
       year,
-      mode: heat ? "lifespan" : "shops",
+      mode,
       dark,
       narrow,
       params: toolParams,
@@ -423,7 +485,7 @@ export default function App() {
       loadFacilities,
       shortlist,
     };
-  }, [scoped, toolId, all, byId, meta, mapFilters, year, heat, dark, narrow, toolParams, open, selected, openTool, goHome, shortlist]);
+  }, [scoped, toolId, all, byId, meta, mapFilters, year, mode, dark, narrow, toolParams, open, selected, openTool, goHome, shortlist]);
 
   const activeTool = toolById(toolId);
   toolOpenRef.current = !!toolId;
@@ -498,7 +560,8 @@ export default function App() {
     if (!all.length || !handle) return;
     const apply = () => {
       const h = readHash();
-      if (h.lifespan) setHeat(true);
+      // the address names the map mode (back and forward step through mode changes)
+      setMode(h.mode, h.mode === "footfall" ? h.period : undefined);
       const u = h.shop != null ? byId.get(h.shop) : undefined;
       if (h.tool) {
         setToolId(h.tool);
@@ -516,9 +579,16 @@ export default function App() {
   }, [all, byId, handle]);
   useEffect(() => {
     if (!hashRead.current) return;
-    const hash = writeHash(selected?.id ?? null, toolId, toolParams, heat);
-    if (hash !== window.location.hash) history.replaceState(null, "", hash || window.location.pathname + window.location.search);
-  }, [selected, toolId, toolParams, heat]);
+    const hash = writeHash(selected?.id ?? null, toolId, toolParams, mode, foot.period);
+    if (hash === window.location.hash) return;
+    // a new map mode or period is a step back can return to; everything else replaces the entry
+    const was = new URLSearchParams(window.location.hash.slice(1));
+    const now = new URLSearchParams(hash.slice(1));
+    const step = (was.get("mode") ?? "") !== (now.get("mode") ?? "") || (was.get("when") ?? "") !== (now.get("when") ?? "");
+    const url = hash || window.location.pathname + window.location.search;
+    if (step && !footPlaying) history.pushState(null, "", url);
+    else history.replaceState(null, "", url);
+  }, [selected, toolId, toolParams, mode, foot.period, footPlaying]);
 
   if (failed) {
     return (
@@ -571,6 +641,11 @@ export default function App() {
       dark={dark}
       tools={TOOLS}
       onTool={(id) => openTool(id)}
+      footOn={foot.on}
+      onFootfall={() => {
+        setMode(foot.on ? "shops" : "footfall");
+        if (narrowRef.current && !foot.on) setDetent("peek");
+      }}
       plan={plan.plan}
       onTeams={() => openTeams()}
       onLock={plan.lock}
@@ -600,6 +675,11 @@ export default function App() {
           playing={playing}
           dark={dark}
           showUnits={restaurants}
+          foot={foot}
+          onFoot={(f) => {
+            setMode(f.on ? "footfall" : heat ? "lifespan" : "shops", f.period);
+            setFootPlaying(false);
+          }}
           places={placeLayers}
           insets={insets}
           onSelect={select}
@@ -630,8 +710,8 @@ export default function App() {
       />
 
       <Controls
-        heat={heat}
-        setHeat={setHeat}
+        mode={mode}
+        setMode={setMode}
         filters={filters}
         setFilters={setFilters}
         shown={shown}
@@ -644,8 +724,17 @@ export default function App() {
       />
 
       <div className="mapfoot">
-        <Legend heat={heat} stops={meta?.heat.stops ?? null} district={meta?.heat.district} year={year} />
-        {!heat && <YearBar year={year} setYear={setYear} playing={playing} setPlaying={setPlaying} />}
+        {foot.on ? (
+          <>
+            <FootLegend />
+            <PeriodBar period={foot.period} setPeriod={setPeriod} playing={footPlaying} setPlaying={setFootPlaying} />
+          </>
+        ) : (
+          <>
+            <Legend heat={heat} stops={meta?.heat.stops ?? null} district={meta?.heat.district} year={year} />
+            {!heat && <YearBar year={year} setYear={setYear} playing={playing} setPlaying={setPlaying} />}
+          </>
+        )}
         {pinned.length > 0 && !compareOpen && (
           <button className="iconbtn glass comparebtn" onClick={() => setCompareOpen(true)}>
             <Icon name="compare" />
@@ -703,6 +792,12 @@ export default function App() {
             onPin={togglePin}
             onClose={closeDetail}
             onCheck={(u) => checkSpot(u.lon!, u.lat!, u.cu && u.cu !== "unknown" ? u.cu : "")}
+            onFootfall={(u) => {
+              // Footfall at this shopfront: the pavement outside, close enough to tap for its card
+              if (narrowRef.current) closeDetail();
+              handle?.flyTo(u.lon!, u.lat!, { zoom: 17.5 });
+              handle?.footfall.enter();
+            }}
             saved={selected ? shortlist.has(unitKey(selected.id)) : false}
             saveLocked={!!selected && shortlist.full && !shortlist.has(unitKey(selected.id))}
             onSave={() => {
@@ -726,7 +821,7 @@ export default function App() {
 
       <LazyTeamsSheet narrow={narrow} />
 
-      {hover && !placeHover && !narrow && <Tooltip hover={hover} heat={heat} grid={grid} year={year} priceBands={meta?.price_bands ?? []} />}
+      {hover && !placeHover && !narrow && !foot.on && <Tooltip hover={hover} heat={heat} grid={grid} year={year} priceBands={meta?.price_bands ?? []} />}
       {placeHover && !narrow && (
         <div className="tooltip glass" style={{ left: placeHover.x, top: placeHover.y }}>
           <div>

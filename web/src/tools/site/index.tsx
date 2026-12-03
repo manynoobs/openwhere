@@ -15,6 +15,8 @@ import { brandName, streetPart, listedNow, nearestExit, network, placesWithin, S
 import { usePrint } from "../usePrint";
 import { SiteCheck, type SiteState } from "./SiteCheck";
 import { ChainsGroup, MyBrandGroup, PlacesGroup, RentGroup } from "./SiteExtras";
+import { FootGroup } from "./FootGroup";
+import { spotFoot, useAsync } from "../footfall";
 import "./site.css";
 
 // Site check: what is around a spot. The address bar keeps #site=lon,lat,radius[,cuisine],
@@ -152,6 +154,10 @@ function SiteTool({ ctx }: ToolProps) {
   const net = useMemo(() => (canMine && brand && site.lon != null && site.lat != null ? network(brand, ctx.unitById, site.lon, site.lat) : null), [canMine, brand, site.lon, site.lat, ctx.unitById]);
   const rent = useRent(ctx, canRent ? site.lon : null, canRent ? site.lat : null, site.radius);
 
+  // footfall at the spot: the class word for everyone; the 300 m figures and the other side only with Teams
+  const canFoot = can("site.footfall");
+  const foot = useAsync(() => spotFoot(site.lon!, site.lat!, canFoot), has ? `${site.lon},${site.lat},${canFoot ? 1 : 0}` : "");
+
   // places: six small files at once; the large food shop file after them (on a phone only when asked)
   const [foodAsked, setFoodAsked] = useState(false);
   const sets = usePlaceSets(ctx, has && canPlaces ? (foodAsked ? SITE_PLACES : OTHERS) : []);
@@ -249,12 +255,15 @@ function SiteTool({ ctx }: ToolProps) {
     mine: canMine ? mine : "",
     retail: myBrands.retail,
     rents: [rent],
+    // printed only with Teams' Footfall outside
+    foot: canFoot ? [foot === undefined ? undefined : foot?.fact ?? null] : undefined,
+    footDetail: true,
   };
   const notes = factNotes(deps, radii, false, !brand);
 
   const onPrint = async () => {
     if (!can("site.print")) return openTeams("site.print");
-    if (!has || printing || (canMine && mine && myBrands.brands === undefined)) return;
+    if (!has || printing || (canMine && mine && myBrands.brands === undefined) || (canFoot && foot === undefined)) return;
     setPrinting(true);
     try {
       const { captureMap } = await import("./print");
@@ -314,6 +323,21 @@ function SiteTool({ ctx }: ToolProps) {
         printing={printing}
         onPrint={onPrint}
         notes={notes}
+        foot={
+          result &&
+          has && (
+            <FootGroup
+              foot={foot}
+              full={canFoot}
+              footOn={ctx.mode === "footfall"}
+              map={map}
+              onShow={() => {
+                map.footfall.enter();
+                if (ctx.narrow) ctx.setSheet("peek");
+              }}
+            />
+          )
+        }
         mine={
           result &&
           has && (

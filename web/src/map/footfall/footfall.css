@@ -1,0 +1,136 @@
+/* Footfall: the swatch of light, the legend, the period switch, the street card and Home's row.
+   The light itself is drawn by the WebGL layer (layer.ts); these pieces echo it on a scrap of night. */
+
+/* ---------- a class of light on night ground ---------- */
+.ffsw {
+  position: relative; display: inline-block; flex: none;
+  width: 36px; height: 18px; border-radius: 5px; overflow: hidden;
+  background: #0e1116;
+}
+.ffsw i {
+  position: absolute; left: 3px; right: 3px; top: 50%;
+  height: max(2px, var(--w)); margin-top: calc(max(2px, var(--w)) / -2); border-radius: 2px;
+  background: var(--c); opacity: calc(0.55 + var(--o) * 0.45);
+  box-shadow: 0 0 var(--g) var(--c);
+}
+.ffsw.wide { width: 100%; border-radius: 0; height: 16px; }
+.ffsw.wide i { left: 0; right: 0; border-radius: 0; }
+
+/* ---------- legend: six steps of light with their words ---------- */
+.fflegend { width: 332px; }
+.ffsteps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(6, 1fr); }
+.ffsteps li { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.ffsteps li:first-child .ffsw { border-radius: 5px 0 0 5px; }
+.ffsteps li:last-child .ffsw { border-radius: 0 5px 5px 0; }
+.ffsteps span { font-size: 11px; line-height: 1.2; color: var(--ink-2); padding: 0 3px 0 1px; text-wrap: balance; }
+html:lang(zh) .ffsteps span { font-size: 11.5px; }
+
+/* ---------- the period switch, where the year bar stands ---------- */
+.periodbar { display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 6px; margin-inline: auto; flex: 0 1 auto; min-width: 0; }
+.ffseg { display: flex; gap: 2px; padding: 2px; border-radius: 10px; background: var(--fill); min-width: 0; }
+.ffseg button {
+  border: 0; background: transparent; padding: 6px 12px; border-radius: 8px; font-size: 13px; font-weight: 500;
+  color: var(--ink-2); white-space: nowrap; min-width: 0;
+  transition: background 200ms var(--ease), color 200ms var(--ease), box-shadow 200ms var(--ease);
+}
+.ffseg button[aria-pressed="true"] { background: var(--glass-solid); color: var(--ink); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.14); }
+.ffseg button:active { scale: 0.97; }
+.ffseg button[aria-pressed="false"]:active { background: var(--fill); }
+.ffseg .short { display: none; }
+
+/* ---------- the street card, grown from the pavement it is about ---------- */
+.ffcard { position: absolute; left: 0; top: 0; z-index: 3; width: 288px; pointer-events: none; will-change: transform; }
+.ffcard-in {
+  pointer-events: auto; padding: 12px 14px 12px;
+  transform-origin: var(--ax, 50%) calc(100% + 16px);
+  animation: ff-in 260ms var(--ease) both;
+}
+.ffcard.below .ffcard-in { transform-origin: var(--ax, 50%) -16px; }
+.ffcard.leaving .ffcard-in { animation: ff-out 160ms var(--ease) forwards; pointer-events: none; }
+@keyframes ff-in { from { opacity: 0; transform: scale(0.86); } }
+@keyframes ff-out { to { opacity: 0; transform: scale(0.86); } }
+.ffc-head { display: flex; gap: 8px; align-items: flex-start; }
+.ffc-names { flex: 1; min-width: 0; }
+.ffc-names h2 { margin: 1px 0 0; font-size: 15px; line-height: 1.25; font-weight: 600; letter-spacing: -0.01em; }
+.ffc-names p { margin: 2px 0 0; font-size: 12.5px; color: var(--ink-3); }
+.ffcard .close { width: 26px; height: 26px; margin: -2px -4px 0 0; }
+.ffc-fig { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
+.ffc-fig > div { display: flex; flex-direction: column; min-width: 0; }
+.ffc-fig b { font-size: 17px; font-weight: 600; line-height: 1.2; letter-spacing: -0.01em; }
+.ffc-fig small { font-size: 12.5px; color: var(--ink-3); margin-top: 1px; }
+.ffc-fig .ffc-when { margin: 0 0 1px; color: var(--ink-2); font-size: 12px; }
+.ffc-fig .ffsw { width: 40px; height: 22px; }
+.ffc-bars { list-style: none; margin: 12px 0 0; padding: 10px 0 0; border-top: 0.5px solid var(--line); display: grid; gap: 7px; }
+.ffc-bars li { display: grid; grid-template-columns: 1fr 60px 54px; align-items: center; gap: 8px; font-size: 12.5px; }
+.ffc-bl { color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ffc-bar { height: 4px; border-radius: 2px; background: var(--fill); overflow: hidden; }
+.ffc-bar i { display: block; height: 100%; border-radius: 2px; background: var(--ink); opacity: 0.45; transition: width 400ms var(--ease), opacity 200ms var(--ease); }
+.ffc-bv { text-align: right; color: var(--ink-2); white-space: nowrap; }
+.ffc-bars li.on .ffc-bl, .ffc-bars li.on .ffc-bv { color: var(--ink); font-weight: 500; }
+.ffc-bars li.on .ffc-bar i { opacity: 1; }
+.ffc-sides { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; margin: 10px 0 0; padding-top: 10px; border-top: 0.5px solid var(--line); font-size: 12.5px; }
+.ffc-sides dt { color: var(--ink-2); }
+.ffc-sides dd { margin: 0; text-align: right; font-weight: 500; }
+.ffc-how { margin: 10px 0 0; font-size: 12px; line-height: 1.4; color: var(--ink-3); }
+
+/* ---------- Home: the one thing to try first ---------- */
+.home-foot {
+  width: 100%; margin-top: 12px; display: flex; align-items: center; gap: 12px;
+  padding: 8px 10px 8px 8px; border: 0; border-radius: 12px; background: var(--fill); color: var(--ink); text-align: left;
+  transition: background 200ms var(--ease);
+}
+.home-foot:hover { background: var(--fill-2); }
+.home-foot:active { scale: 0.985; }
+.home-foot[aria-pressed="true"] { background: var(--fill-2); }
+.home-foot-tx { flex: 1; font-size: 14px; font-weight: 500; line-height: 1.3; }
+.home-foot > svg { color: var(--ink-3); flex: none; }
+/* a scrap of the night map: three streets of light, and a bead running along the busiest on hover */
+.home-foot-art { position: relative; flex: none; width: 44px; height: 32px; border-radius: 8px; overflow: hidden; background: #0e1116; }
+.home-foot-art i { position: absolute; display: block; border-radius: 1px; }
+.home-foot-art i:nth-child(1) { left: -6px; right: -6px; top: 12px; height: 2.4px; background: #ffe7c6; box-shadow: 0 0 5px #ffb45c; transform: rotate(-14deg); }
+.home-foot-art i:nth-child(2) { top: -6px; bottom: -6px; left: 25px; width: 1.6px; background: #f0a04a; box-shadow: 0 0 3px #f0a04a; transform: rotate(16deg); }
+.home-foot-art i:nth-child(3) { left: -4px; right: 14px; bottom: 7px; height: 1px; background: #b35a1c; opacity: 0.9; transform: rotate(4deg); }
+.home-foot-art i:nth-child(1)::after {
+  content: ""; position: absolute; top: -1px; left: 0; width: 7px; height: 4.4px; border-radius: 3px;
+  background: #fffaf0; box-shadow: 0 0 6px #fff3dc; opacity: 0;
+}
+.home-foot:hover .home-foot-art i:nth-child(1)::after { animation: ff-bead 1.6s linear infinite; }
+@keyframes ff-bead { 0% { transform: translateX(0); opacity: 0; } 15% { opacity: 1; } 85% { opacity: 1; } 100% { transform: translateX(50px); opacity: 0; } }
+
+/* ---------- About: agreement by district ---------- */
+.ff-agree { width: 100%; border-collapse: collapse; font-size: 12.5px; margin: 2px 0 10px; }
+.ff-agree th, .ff-agree td { padding: 5px 0; border-bottom: 0.5px solid var(--line); text-align: right; font-weight: 400; color: var(--ink-2); }
+.ff-agree thead th { color: var(--ink-3); font-weight: 600; font-size: 12px; }
+.ff-agree th[scope="row"], .ff-agree thead th:first-child { text-align: left; }
+.ff-agree td { color: var(--ink); font-weight: 500; padding-left: 12px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ffcard-in { animation: fade-in 140ms linear both !important; transform: none !important; }
+  .ffcard.leaving .ffcard-in { animation: fade-out 120ms linear forwards !important; }
+  .home-foot:hover .home-foot-art i:nth-child(1)::after { animation: none; }
+  .ffseg button:active, .home-foot:active { scale: 1; }
+}
+
+/* the mode switch's short label (phone) */
+.topright .segmented .short { display: none; }
+
+/* ---------- phone ---------- */
+@media (max-width: 720px) {
+  .topright .segmented .long { display: none; }
+  .topright .segmented .short { display: inline; }
+  .topright .segmented:not(.langseg) button { font-size: 13px; padding-inline: 4px; }
+  .periodbar { flex: 1 1 auto; margin: 0; gap: 6px; padding: 5px; }
+  .ffseg { flex: 1; }
+  .ffseg button { flex: 1 1 0; padding: 6px 4px; font-size: 13px; overflow: hidden; text-overflow: ellipsis; }
+  .ffseg .long { display: none; }
+  .ffseg .short { display: inline; }
+  .periodbar .play { width: 34px; height: 34px; }
+  /* the key runs under the control row, the whole width, words under the light */
+  .legend.fflegend { right: 12px; width: auto; max-width: none; padding: 7px 10px 6px; flex-direction: column; align-items: stretch; gap: 5px; }
+  .legend.fflegend .cap, html:lang(zh) .legend.fflegend .cap { width: auto; max-width: none; font-size: 11px; line-height: 1.2; }
+  .fflegend .ffsteps { min-width: 0; }
+  .ffsteps span { font-size: 10px; }
+  html:lang(zh) .ffsteps span { font-size: 10.5px; }
+  .ffsw.wide { height: 12px; }
+  .ffcard { width: min(288px, calc(100vw - 24px)); }
+}

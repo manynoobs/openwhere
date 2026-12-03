@@ -54,7 +54,7 @@ export interface ToolContext {
   filters: Filters;
   /** the year bar's year */
   year: number;
-  mode: "shops" | "lifespan";
+  mode: "shops" | "lifespan" | "footfall";
   dark: boolean;
   /** phone layout: the sidebar is a bottom sheet */
   narrow: boolean;

@@ -23,6 +23,8 @@ import {
 } from "./metrics";
 import { isRetailBrand, type CurrentBrand, type RetailBrandsFile } from "../files";
 import type { Loaded } from "./load";
+import { areaName, classTimes, PERIODS, type FootFact } from "../footfall";
+import { times } from "../../footfall/data";
 
 // The figures table shared by the Shortlist compare, its CSV and both printed pages. One column per
 // site; every cell is worked out with the functions in metrics.ts. Nothing is ranked or coloured.
@@ -80,9 +82,14 @@ export interface FactDeps {
   mine?: string;
   retail?: Loaded<RetailBrandsFile>;
   rents: Loaded<RentNear>[];
+  /** the footfall estimate per site (tools/footfall.tsx); the group is left out when absent */
+  foot?: Loaded<FootFact>[];
+  /** with the three times of week, the 300 m rank and how it was estimated (Site check's printed page) */
+  footDetail?: boolean;
 }
 
 const WAIT: Cell = { v: "…", none: true };
+const CONF = ["foot.conf.0", "foot.conf.1", "foot.conf.2"] as const;
 const n = (x: number) => fmt.num(x);
 
 /** "2026-Q3" -> ", 2026 Q3" / "（2026 年第 3 季）" */
@@ -182,6 +189,24 @@ export function factGroups(sites: FactSite[], d: FactDeps, radii: Radii): FactGr
     ],
   });
 
+  if (d.foot) {
+    const foot = d.foot;
+    const cell = (make: (f: FootFact) => Cell) => foot.map((f) => (f === undefined ? WAIT : f ? make(f) : NONE));
+    const rows: FactRow[] = [
+      // a multiple is against a typical pavement in the site's own district: the district is named under it
+      { label: t("ff.r.outside"), cells: cell((f) => ({ v: classTimes(f.level), sub: areaName(f.area) || undefined })) },
+    ];
+    if (d.footDetail) {
+      for (const p of PERIODS) rows.push({ label: t(p.key), cells: cell((f) => ({ v: times(p.of(f)) })) });
+      rows.push({ label: t("ff.r.rank"), cells: cell((f) => (f.within300 == null ? NONE : { v: `${f.within300}%` })) });
+      rows.push({
+        label: t("ff.r.how"),
+        cells: cell((f) => ({ v: t(f.checked ? "foot.how.checked" : "foot.how.model"), sub: t("ff.r.conf", { conf: t(CONF[Math.min(2, f.conf)]) }) })),
+      });
+    }
+    groups.push({ title: t("ff.g"), rows });
+  }
+
   if (d.brand || d.mine) {
     const b = d.brand;
     const nets = b ? sites.map((s) => network(b, d.unitById, s.lon, s.lat)) : [];
@@ -248,6 +273,7 @@ export function factNotes(d: FactDeps, radii: Radii, sameRadii: boolean, straigh
         sourceLabel("igeocom", "Lands Department iGeoCom"), // i18n-ok source name, English fallback of labels.ts
     }),
   ];
+  if (d.foot) notes.push(t("ff.n"));
   if (d.brand && isRetailBrand(d.brand)) {
     const keys = new Set(d.brand.sources);
     const sources = (d.retail?.sources ?? []).filter((s) => keys.has(s.key));

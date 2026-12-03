@@ -88,6 +88,8 @@ export interface UnitLook {
   playing: boolean;
   /** few shops on the map (a brand search): dots at every zoom, no glow */
   sparse: boolean;
+  /** footfall is on: the shops step back to small quiet dots under the light */
+  foot?: boolean;
 }
 const LOOK0: UnitLook = { heat: false, playing: false, sparse: false };
 
@@ -96,14 +98,15 @@ const gone = (year: number, look: UnitLook): ExpressionSpecification | number =>
 const fade = (full: number, year: number, look: UnitLook): ExpressionSpecification => ["*", WAVE, gone(year, look), siteFade(full)];
 
 function dotOpacity(year: number, look: UnitLook, full = 1): ExpressionSpecification {
+  if (look.foot) return ["interpolate", ["linear"], ["zoom"], 13.5, 0, 15, fade(full * 0.32, year, look)];
   if (look.heat) return fade(full * 0.5, year, look);
   if (look.sparse) return fade(full, year, look);
   return ["interpolate", ["linear"], ["zoom"], DOT_IN[0], 0, DOT_IN[1], fade(full, year, look)];
 }
 const badgeOpacity = (year: number, look: UnitLook): ExpressionSpecification | number =>
-  look.heat ? 0 : ["interpolate", ["linear"], ["zoom"], BADGE_FROM, 0, BADGE_FROM + 0.5, fade(1, year, look)];
+  look.heat || look.foot ? 0 : ["interpolate", ["linear"], ["zoom"], BADGE_FROM, 0, BADGE_FROM + 0.5, fade(1, year, look)];
 function glowOpacity(year: number, look: UnitLook): ExpressionSpecification | number {
-  if (look.heat || look.sparse) return 0;
+  if (look.heat || look.sparse || look.foot) return 0;
   // quiet shops are a faint haze; the ones whose sign changed glow brighter, so the churn reads first
   const k = dark ? 1.35 : 1;
   const a: ExpressionSpecification = ["step", changesAt(year), 0.13 * k, 1, 0.24 * k, 2, 0.32 * k];
@@ -326,10 +329,12 @@ export function setUnitLook(map: MLMap, year: number, look: UnitLook) {
   map.setPaintProperty("unit-glow", "circle-opacity", glowOpacity(year, look));
   map.setPaintProperty("unit-badge", "icon-opacity", badgeOpacity(year, look));
   map.setPaintProperty("unit-dot", "circle-opacity", dotOpacity(year, look));
-  map.setPaintProperty("unit-dot", "circle-stroke-opacity", dotOpacity(year, look, look.heat ? 1.2 : 1));
+  map.setPaintProperty("unit-dot", "circle-stroke-opacity", look.foot ? 0 : dotOpacity(year, look, look.heat ? 1.2 : 1));
   map.setPaintProperty(
     "unit-dot",
     "circle-radius",
-    look.heat ? ["interpolate", ["linear"], ["zoom"], 12, 1.2, 16, 3] : DOT_RADIUS(year),
+    look.foot
+      ? ["interpolate", ["linear"], ["zoom"], 14, 1, 17, 2.4]
+      : look.heat ? ["interpolate", ["linear"], ["zoom"], 12, 1.2, 16, 3] : DOT_RADIUS(year),
   );
 }

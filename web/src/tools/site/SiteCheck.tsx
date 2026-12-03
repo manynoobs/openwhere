@@ -34,6 +34,8 @@ interface Props {
   printLocked: boolean;
   printing: boolean;
   onPrint: () => void;
+  /** Footfall outside, the estimate for the pavement at the spot */
+  foot: ReactNode;
   /** My brand, a group after the spot's own facts */
   mine: ReactNode;
   /** chains, places and rent, as disclosures */
@@ -44,7 +46,7 @@ interface Props {
 
 const SHORT = 4; // rows shown before "Show all"
 
-export function SiteCheck({ site, result, turn, mtr, typical, typicalWhere, counts, priceBands, onChange, onOpen, saved, saveLocked, onSave, printLocked, printing, onPrint, mine, more, notes }: Props) {
+export function SiteCheck({ site, result, turn, mtr, typical, typicalWhere, counts, priceBands, onChange, onOpen, saved, saveLocked, onSave, printLocked, printing, onPrint, foot, mine, more, notes }: Props) {
   const t = useT();
   const [showAll, setShowAll] = useState(false);
   const list = result ? (site.cuisine ? result.comp : result.inside) : [];
@@ -184,6 +186,7 @@ export function SiteCheck({ site, result, turn, mtr, typical, typicalWhere, coun
             </dl>
           </Group>
 
+          {foot}
           {mine}
           {more}
           <Prices shops={list} bands={priceBands} cuisine={label} />

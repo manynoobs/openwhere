@@ -8,6 +8,7 @@ import { COMPARE_RADII, factCsv, factGroups, factNotes, type FactSite } from "..
 import { useBrands, useMyBrands, useFacilities, useGrid, usePlaceIndex, usePlaceSets, useRents } from "../site/load";
 import { ANCHORS, brandName } from "../site/metrics";
 import { usePrint } from "../usePrint";
+import { useFootFacts } from "../footfall";
 import type { ToolContext } from "../types";
 import { fmt, useT } from "../../i18n";
 
@@ -27,10 +28,12 @@ export function CompareSheet({ ctx, sites, numbers, onClose }: { ctx: ToolContex
   const [mine] = useMyBrand();
   const brand = !canMine || !mine ? null : myBrands.brands === undefined ? undefined : myBrands.brands?.find((b) => b.k === mine) ?? null;
   const rents = useRents(ctx, sites, COMPARE_RADII.rent);
-  const deps = { units: ctx.units, unitById: ctx.unitById, meta: ctx.meta, grid, facilities, places, placeIndex, brand, mine: canMine ? mine : "", retail: myBrands.retail, rents };
+  // the footfall estimate outside each site: one row in the table and the CSV
+  const foot = useFootFacts(sites);
+  const deps = { units: ctx.units, unitById: ctx.unitById, meta: ctx.meta, grid, facilities, places, placeIndex, brand, mine: canMine ? mine : "", retail: myBrands.retail, rents, foot };
   const groups = factGroups(sites, deps, COMPARE_RADII);
   const notes = factNotes(deps, COMPARE_RADII, true);
-  const ready = (!canMine || !mine || myBrands.brands !== undefined) && grid !== undefined && facilities !== undefined && placeIndex !== undefined && rents.every((r) => r !== undefined) && ANCHORS.every((k) => places[k] !== undefined);
+  const ready = (!canMine || !mine || myBrands.brands !== undefined) && grid !== undefined && facilities !== undefined && placeIndex !== undefined && rents.every((r) => r !== undefined) && foot.every((f) => f !== undefined) && ANCHORS.every((k) => places[k] !== undefined);
   const { print, page } = usePrint();
   const [busy, setBusy] = useState(false);
 

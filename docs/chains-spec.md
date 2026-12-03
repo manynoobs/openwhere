@@ -11,6 +11,7 @@ Branch `chains-product`, worktree `/Users/macbook/Desktop/openwhere/app-chains`.
 
 - Say only what the records show. Never say closed, failed, vacant, operator, tenant. A sign is "listed" or "no longer listed".
 - No scores, grades, predictions or advice. Tools *screen* and *compare* on stated facts ("areas with 40+ restaurants and no branch of this brand within 500 m"), and every number names its source and date.
+- One stated exception (ADDED 2026-12-03): the footfall estimate (`docs/footfall-brief.md`) is the one modelled figure. It is always labelled an estimate, shown as a class word and a multiple of a typical pavement in the same district (never people counts, never compared across districts), says how it was reached, and is still never a score or advice; lists are sorted by the estimate and say so.
 - Unknown is shown as unknown ("No data"), never as zero.
 - The app is a static site that makes no network requests beyond its own files.
 - Interface text is in Traditional Chinese (Hong Kong) and English, plain and short, switched from the control beside Appearance; every string lives in `web/src/i18n/` and the glossary is in `DESIGN.md`. Shop names and addresses are shown in Chinese and English.
@@ -36,15 +37,20 @@ Each tool lives in `web/src/tools/<name>/` and is registered in `web/src/tools/i
 
 | Tool | Folder | Answers |
 | --- | --- | --- |
-| Site check | `site/` (existing SiteCheck moved in) | What is around this spot: competitors, prices, rents, turnover, anchors, and how close my own branches are |
-| Brands | `brands/` | Where a chain is, where it opened and stopped being listed each year, what replaced it, and busy food areas it is not in |
-| Areas | `areas/` | How station areas and districts compare: restaurants now, openings and signs gone per year, turnover, rent, cuisine and price mix, share of chain branches |
+| Site check | `site/` (existing SiteCheck moved in) | What is around this spot: competitors, prices, rents, turnover, anchors, how close my own branches are, and the footfall estimate outside |
+| Brands | `brands/` | Where a chain is, where it opened and stopped being listed each year, what replaced it, busy food areas it is not in, and busy streets (by the footfall estimate) with no branch within 300 m |
+| Areas | `areas/` | How station areas and districts compare: restaurants now, openings and signs gone per year, turnover, rent, cuisine and price mix, share of chain branches, and the busiest streets by the footfall estimate |
 | New and gone | `feed/` | Which signs were first listed and which stopped being listed, month by month, in an area |
-| Shortlist | `shortlist/` | Saved candidate sites side by side, as a table that can be printed or exported as CSV |
+| Shortlist | `shortlist/` | Saved candidate sites side by side, as a table that can be printed or exported as CSV (with a footfall estimate row) |
 
 ## Plans (ADDED 2026-11-30)
 
 Free and Teams. `web/public/plans.json` maps each gated feature key to `"free"` or `"teams"` and lists access-code hashes; `web/src/plan.ts` declares the keys (`FEATURES`) and is the only place that answers "may this visitor use X": a tool calls `usePlan().can(key)` and shows `Locked` (in `tools/common.tsx`) when the answer is no, and must not run the feature's own work (overlays, file loads) while locked. A link that asks for a Teams view while locked opens the tool with the locked row in view, never an error. `ToolContext.shortlist` gains `limit` and `full`; `add()` does nothing at the limit. `web/scripts/check-plans.mjs` (run by `npm run build`) fails when a key used in `web/src` is missing from plans.json. The gate runs in the browser and protects nothing: every data file stays public.
+
+**Footfall in the tools** (ADDED 2026-12-03). Shared pieces in `web/src/tools/footfall.tsx` (the street card's swatch, figure and period bars). Free: the shop card's one line ("Pavement outside: Busy, 2.1× typical (estimate)", Show on map), Site check's class word, Areas' top 3 busiest streets with the share of pavement Busy or above, and the Shortlist compare row and CSV line. Teams:
+- `site.footfall`: Site check "Footfall outside": multiple, three periods, share of same-district pavement within 300 m it is busier than (by length), the other side when both are medium or high confidence, how it was estimated, and the busiest named streets within 300 m (same district, up to 5), lit with `highlightLines` while their list is open and the map shows Footfall. In the printed page.
+- `areas.footfall`: all ten of the area's busiest streets (grouped by district when a station area reaches into two).
+- `brands.footfall`: "Busy streets without this brand": streets at Busy or above (level >= 1.25) with no branch listed now within 300 m of the street's bounding box, one district at a time (picker, default the district with the most), with restaurants listed now matched to the street in `footfall/units.json`. Address bar `show=foot&farea=<area id>`.
 
 ## Data contracts (`web/public/data/`)
 

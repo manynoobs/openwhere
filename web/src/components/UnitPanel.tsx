@@ -5,6 +5,7 @@ import { cuisineLabel, exitLabel, fmt, getLang, licenceTypeLabel, t, tMaybe, use
 import { Icon } from "./Icon";
 import { PinMark } from "./PinMark";
 import { shortAddress } from "./Search";
+import { UnitFootLine } from "../tools/footfall";
 
 /** what ties a shopfront to the tools: its brand, its station area, a liquor licence on record */
 export interface UnitLinks {
@@ -31,12 +32,14 @@ interface Props {
   /** the shortlist is at the plan's limit: Save opens the Teams sheet */
   saveLocked?: boolean;
   onSave: () => void;
+  /** enter Footfall on the map at this shopfront */
+  onFootfall?: (u: UnitProps) => void;
 }
 
 /** a shopfront's card; DetailShell provides the sliding panel around it.
  *  The signs at the address lead, newest first; then the few facts a visitor asks first, the actions,
  *  and everything else behind two disclosures. */
-export function UnitPanel({ id, links, onBrand, onArea, props, pinned, canPin, priceBands, rentMeta, onPin, onClose, onCheck, saved, saveLocked, onSave }: Props) {
+export function UnitPanel({ id, links, onBrand, onArea, props, pinned, canPin, priceBands, rentMeta, onPin, onClose, onCheck, saved, saveLocked, onSave, onFootfall }: Props) {
   const t = useT();
   const lang = getLang();
   const [unit, setUnit] = useState<UnitDetail | null>(null);
@@ -140,6 +143,7 @@ export function UnitPanel({ id, links, onBrand, onArea, props, pinned, canPin, p
                 </dd>
               </div>
             </dl>
+            <UnitFootLine id={props.id} onShow={onFootfall ? () => onFootfall(props) : undefined} />
 
             <div className="actions">
               <button className="btn primary" onClick={() => onCheck(props)}>

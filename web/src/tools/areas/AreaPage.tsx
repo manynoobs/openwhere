@@ -23,11 +23,13 @@ interface Props {
   onPrint: () => void;
   printing: boolean;
   printLocked: boolean;
+  /** Busiest streets, by the footfall estimate */
+  foot?: React.ReactNode;
 }
 
 const LAST3 = [8, 9, 10]; // 2024, 2025, 2026
 
-export function AreaPage({ area, hk, districtName, hold, bands, chains, enterRef, onBack, onShowMap, onFeed, onBrand, onPrint, printing, printLocked }: Props) {
+export function AreaPage({ area, hk, districtName, hold, bands, chains, enterRef, onBack, onShowMap, onFeed, onBrand, onPrint, printing, printLocked, foot }: Props) {
   const t = useT();
   const s = area.stats;
   const [main, second] = namePair(area);
@@ -130,6 +132,8 @@ export function AreaPage({ area, hk, districtName, hold, bands, chains, enterRef
         )}
         {unclear > 0 && <Note>{t("areas.unclear", { n: unclear })}</Note>}
       </Group>
+
+      {foot}
 
       <Disclosure title={t("areas.chainsHere")} aside={chains.length ? fmt(chains.length) : undefined}>
         {chains.length ? (

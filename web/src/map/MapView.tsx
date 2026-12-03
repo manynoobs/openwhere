@@ -3,6 +3,7 @@ import maplibregl, { type Map as MLMap, type MapGeoJSONFeature } from "maplibre-
 import { Protocol } from "pmtiles";
 import "maplibre-gl/dist/maplibre-gl.css";
 import "./map.css";
+import "./footfall/footfall.css";
 import { applyBasemap, basemapStyle } from "./basemap";
 import { registerBadges } from "./badges";
 import {
@@ -13,7 +14,10 @@ import { createLift, type Lift } from "./lift";
 import { LogoMark } from "../components/Logo";
 import { heatUrl, unitsUrl } from "../data";
 import { placeLayerIds, setPlaceCategory, themePlaces } from "./places";
-import type { Highlight, MapHandle, MapInsets, MapView as View, OverlayStyle, PointPick } from "./handle";
+import type { FootState, Highlight, MapHandle, MapInsets, MapView as View, OverlayStyle, PointPick } from "./handle";
+import { FootfallLayer, type FootPick } from "./footfall/layer";
+import { StreetCard } from "./footfall/Card";
+import { loadStreets, type FootStreets } from "../footfall/data";
 import type { PlaceCollection, PlaceProps } from "../places";
 import { YEARS, type Filters, type HeatTile, type UnitProps } from "../types";
 import { useLang, useT } from "../i18n";
@@ -39,6 +43,10 @@ interface Props {
   dark: boolean;
   /** the Restaurants chip */
   showUnits: boolean;
+  /** the footfall mode and its period */
+  foot: FootState;
+  /** a tool asked the map for another footfall mode or period (the app owns that state) */
+  onFoot: (s: FootState) => void;
   places: PlaceLayerState[];
   /** panels over the map, so fly-to and fit keep their target in the open part */
   insets: () => MapInsets;
@@ -96,6 +104,11 @@ export function MapView(p: Props) {
   const forceLight = useRef(false);
   // veil: shown until the basemap first draws, lifting while the map settles, then gone
   const [veil, setVeil] = useState<"on" | "lifting" | "off">("on");
+  // the street card: the pavement it is about, the one across the street, and whether it is leaving
+  const [card, setCard] = useState<{ pick: FootPick; opp: FootPick | null; leaving: boolean } | null>(null);
+  const [streets, setStreets] = useState<FootStreets | null>(null);
+  const footRef = useRef<FootfallLayer | null>(null);
+  const closeCard = useRef<() => void>(() => {});
 
   // create the map once
   useEffect(() => {
@@ -137,6 +150,7 @@ export function MapView(p: Props) {
     if (import.meta.env.DEV) (window as unknown as { __map: MLMap }).__map = map;
 
     let hovered: number | null = null;
+    let baseLook = dark ? "dark" : "light";
     let selected: number | null = null;
     let allIds: number[] = [];
     let hlIds: number[] = [];
@@ -322,7 +336,68 @@ export function MapView(p: Props) {
         forceLight.current = on;
         if (ready.current) sync();
       },
+      footfall: {
+        enter: (period) => latest.current.onFoot({ on: true, period: period ?? latest.current.foot.period }),
+        leave: () => latest.current.onFoot({ on: false, period: latest.current.foot.period }),
+        setPeriod: (period) => latest.current.onFoot({ on: latest.current.foot.on, period }),
+        state: () => ({ ...latest.current.foot }),
+        onChange(fn) {
+          footFns.add(fn);
+          return () => void footFns.delete(fn);
+        },
+        showStreet(target, o = {}) {
+          const layer = ensureFoot();
+          if (typeof target === "number") {
+            layer.setStreet(target);
+            loadStreets()
+              .then((st) => {
+                const s = st.streets[target];
+                if (!s || gone(map) || o.fly === false) return;
+                handle.fitBounds([[s.b[0], s.b[1]], [s.b[2], s.b[3]]], { maxZoom: o.maxZoom ?? 17 });
+              })
+              .catch(() => {});
+          } else if (o.fly !== false) handle.fitBounds([[target[0], target[1]], [target[2], target[3]]], { maxZoom: o.maxZoom ?? 17 });
+        },
+        highlightLines: (ids) => ensureFoot().setLit(ids && ids.length ? ids : null),
+        clear() {
+          footRef.current?.setStreet(-1);
+          footRef.current?.setLit(null);
+        },
+      },
     };
+    const footFns = new Set<(s: FootState) => void>();
+    let footWas: FootState = { ...latest.current.foot };
+    /** the footfall layer, added under the basemap's labels the first time it is needed */
+    function ensureFoot(): FootfallLayer {
+      if (footRef.current) return footRef.current;
+      const layer = new FootfallLayer(() => {
+        const c = map.getCanvas();
+        const i = latest.current.insets();
+        return [i.left + (c.clientWidth - i.left - i.right) / 2, i.top + (c.clientHeight - i.top - i.bottom) / 2];
+      });
+      footRef.current = layer;
+      if (import.meta.env.DEV) (window as unknown as { __foot: FootfallLayer }).__foot = layer;
+      const firstLabel = map.getStyle().layers.find((l) => l.type === "symbol")?.id;
+      map.addLayer(layer, firstLabel);
+      return layer;
+    }
+    function syncFoot() {
+      const f = latest.current.foot;
+      if (f.on || footRef.current) {
+        const layer = ensureFoot();
+        layer.setPeriod(f.period);
+        layer.setOn(f.on);
+      }
+      if (!f.on && cardOpen) closeCard.current();
+      if (f.on !== footWas.on || f.period !== footWas.period) {
+        footWas = { ...f };
+        for (const fn of footFns) fn({ ...f });
+      }
+    }
+    let cardOpen = false;
+    const footOn = () => latest.current.foot.on && !!footRef.current;
+    /** the pavement under a point: a little more room for a finger */
+    const footPick = (pt: maplibregl.Point, touch = false) => (footOn() ? footRef.current!.pick(pt.x, pt.y, touch ? 16 : 9) : null);
 
     // ---- first load: the veil lifts once the basemap has drawn, then the shops arrive in one wave
     const still = reducedMotion();
@@ -399,7 +474,7 @@ export function MapView(p: Props) {
 
     const look = (): UnitLook => {
       const s = latest.current;
-      return { heat: s.heat, playing: !!s.playing && !s.heat, sparse: !!s.filters.brandIds };
+      return { heat: s.heat, playing: !!s.playing && !s.heat, sparse: !!s.filters.brandIds, foot: s.foot.on };
     };
     const pinLift: Lift = createLift(map, () => themed.current);
 
@@ -431,8 +506,38 @@ export function MapView(p: Props) {
       return { f, style: overlays.get(id)! };
     };
 
+    const pickFoot = (pt: maplibregl.Point, touch = false) => footPick(pt, touch);
+    function openCard(fp: FootPick) {
+      const layer = footRef.current!;
+      layer.setSelected(fp);
+      if (!streets) loadStreets().then((st) => !gone(map) && setStreets(st)).catch(() => {});
+      cardOpen = true;
+      setCard({ pick: fp, opp: layer.opposite(fp), leaving: false });
+    }
+    let cardTimer = 0;
+    closeCard.current = () => {
+      cardOpen = false;
+      footRef.current?.setSelected(null);
+      setCard((c) => (c && !c.leaving ? { ...c, leaving: true } : c));
+      window.clearTimeout(cardTimer);
+      cardTimer = window.setTimeout(() => setCard((c) => (c?.leaving ? null : c)), reducedMotion() ? 130 : 170);
+    };
     map.on("mousemove", (e) => {
       if (!ready.current) return;
+      if (footOn()) {
+        // footfall: the pavement under the pointer brightens; the shops are quiet dots and keep still
+        const fp = pickFoot(e.point);
+        footRef.current!.setHover(fp);
+        map.getCanvas().style.cursor = pickFn ? "crosshair" : fp ? "pointer" : "";
+        if (hovered != null) {
+          setState(hovered, "hover", false);
+          hovered = null;
+        }
+        pinLift.hide();
+        latest.current.onHover(null);
+        latest.current.onPlaceHover(null);
+        return;
+      }
       const f = pick(e.point);
       const pl = f ? undefined : pickPlace(e.point);
       latest.current.onPlaceHover(pl ? { x: e.point.x, y: e.point.y, place: pl.properties as PlaceProps } : null);
@@ -459,6 +564,7 @@ export function MapView(p: Props) {
       if ((e as { originalEvent?: Event }).originalEvent) pinLift.hide();
     });
     map.on("mouseout", () => {
+      footRef.current?.setHover(null);
       pinLift.hide();
       setState(hovered, "hover", false);
       hovered = null;
@@ -472,6 +578,14 @@ export function MapView(p: Props) {
       if (pickFn) {
         pickFn(e.lngLat.lng, e.lngLat.lat, f?.properties as UnitProps | undefined);
         return;
+      }
+      if (footOn()) {
+        const fp = pickFoot(e.point, matchMedia("(pointer: coarse)").matches);
+        if (fp) {
+          openCard(fp);
+          return;
+        }
+        closeCard.current();
       }
       if (f) {
         const coords = (f.geometry as GeoJSON.Point).coordinates as [number, number];
@@ -505,10 +619,17 @@ export function MapView(p: Props) {
       // the lifted copy shows the pin as it was drawn; a new year, mode or theme redraws the pins
       pinLift.hide();
       const s = latest.current;
-      const dark = s.dark && !forceLight.current;
+      // footfall dims the map to night whatever the appearance; the shop and place layers take the
+      // dark look with it so they sit quietly on the night ground
+      const night = s.foot.on && !forceLight.current;
+      const dark = (s.dark || night) && !forceLight.current;
+      const base = forceLight.current ? "light" : night ? "night" : dark ? "dark" : "light";
+      if (baseLook !== base) {
+        baseLook = base;
+        applyBasemap(map, base);
+      }
       if (themed.current !== dark) {
         themed.current = dark;
-        applyBasemap(map, dark);
         setDarkTheme(dark);
         registerBadges(map, dark);
         themeUnitLayers(map, s.year, s.filters);
@@ -528,6 +649,7 @@ export function MapView(p: Props) {
       }
       syncFocus();
       applyHighlight(false);
+      syncFoot();
     }
     (map as unknown as { _sync: () => void })._sync = sync;
 
@@ -555,7 +677,7 @@ export function MapView(p: Props) {
     };
     run();
     return () => window.clearTimeout(timer);
-  }, [p.year, p.heat, p.filters, p.selectedId, p.focusIds, p.places, p.showUnits, p.dark, p.playing, lang]);
+  }, [p.year, p.heat, p.filters, p.selectedId, p.focusIds, p.places, p.showUnits, p.dark, p.playing, p.foot.on, p.foot.period, lang]);
 
   // while the year bar plays: one ring blooms from each sign first listed in the year just shown
   useEffect(() => {
@@ -569,6 +691,18 @@ export function MapView(p: Props) {
     <>
       <div id="map" ref={el} role="application" aria-label={t("map.label")} />
       {veil !== "off" && <MapVeil lifting={veil === "lifting"} />}
+      {card && mapRef.current && (
+        <StreetCard
+          map={mapRef.current}
+          pick={card.pick}
+          opp={card.opp}
+          period={p.foot.period}
+          streets={streets}
+          insets={p.insets}
+          leaving={card.leaving}
+          onClose={() => closeCard.current()}
+        />
+      )}
     </>
   );
 }

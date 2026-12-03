@@ -27,6 +27,10 @@ interface Props {
   onTool: (id: string) => void;
   /** the plan in use on this device */
   plan: "free" | "teams";
+  /** footfall is on the map */
+  footOn: boolean;
+  /** switch the map to Footfall (or back) */
+  onFootfall: () => void;
   onTeams: () => void;
   onLock: () => void;
 }
@@ -47,6 +51,14 @@ export function Home(p: Props) {
       <p className="statement">
         {t("home.statement")}
       </p>
+      {/* the one thing to try first: the city's pavements lit by how busy they are */}
+      <button className="home-foot" aria-pressed={p.footOn} onClick={p.onFootfall}>
+        <span className="home-foot-art" aria-hidden="true">
+          <i /><i /><i />
+        </span>
+        <span className="home-foot-tx">{t("foot.home")}</span>
+        <Icon name="chevron" size={14} />
+      </button>
       {p.examples.length > 0 && (
         <div className="examples" aria-label={t("home.try")}>
           {p.examples.map((e) => (
