@@ -23,6 +23,9 @@ export interface WaveItem {
   d: number;
 }
 
+/** MapLibre marks a removed map; after that its style is gone and any call on it throws */
+export const gone = (map: MLMap) => (map as unknown as { _removed?: boolean })._removed === true;
+
 /** hide these shops (feature state) before they are first drawn, so the wave can bring them in */
 export function hideForWave(map: MLMap, source: string, ids: Iterable<number>) {
   for (const id of ids) map.setFeatureState({ source, id }, { [WAVE_KEY]: 0 });
@@ -38,6 +41,7 @@ export function runWave(map: MLMap, source: string, items: WaveItem[]): Promise<
   const k0 = slow();
   return new Promise((resolve) => {
     const frame = (now: number) => {
+      if (gone(map)) return resolve();
       const t = (now - t0) / k0;
       for (let i = tail; i < n; i++) {
         const start = items[i].d * SPREAD;
@@ -85,6 +89,7 @@ export function bloom(map: MLMap, layer: string, onFrame?: () => void): () => vo
   };
   set(0);
   const tick = (now: number) => {
+    if (gone(map)) return;
     if (!t0) {
       waited++;
       // a frame for the filter to reach the worker, then until the tiles are back (at most 450 ms)
@@ -101,6 +106,6 @@ export function bloom(map: MLMap, layer: string, onFrame?: () => void): () => vo
   raf = requestAnimationFrame(tick);
   return () => {
     cancelAnimationFrame(raf);
-    map.setPaintProperty(layer, "circle-stroke-opacity", 0);
+    if (!gone(map) && map.getLayer(layer)) map.setPaintProperty(layer, "circle-stroke-opacity", 0);
   };
 }

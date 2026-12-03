@@ -61,10 +61,11 @@
   to { transform: none; opacity: 1; }
 }
 
-/* reduced motion: the veil still cross-fades (no scale); nothing else moves */
+/* reduced motion: the veil still cross-fades (no scale); nothing else moves, the lifted pin included */
 @media (prefers-reduced-motion: reduce) {
   .ow-veil { transition: opacity 240ms linear !important; }
   .ow-veil.lifting .ow-veil-mark { transform: none; }
   #map.ow-settle .maplibregl-canvas { animation: none !important; }
   .yr-label .yr-roll { animation: none !important; }
+  .ow-lift, .ow-lift * { transition: none !important; }
 }

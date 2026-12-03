@@ -251,7 +251,8 @@ def lookup_point(unit, cache, dmap):
     body = cache.get(query(unit["en"], unit["d"])) if cache else None
     if not body:
         return None
-    sys.path.insert(0, str(ROOT / "hk-catering-scraper"))
+    if str(ROOT / "hk-catering-scraper") not in sys.path:
+        sys.path.insert(0, str(ROOT / "hk-catering-scraper"))
     import fehd  # standard library only
     res = fehd.als_check(body, hkaddress.parse(unit["en"], unit["tc"]), unit["tc"], unit["en"])
     if not res or not fehd.als_accept(res):

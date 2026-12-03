@@ -8,7 +8,7 @@ import { registerBadges } from "./badges";
 import {
   addUnitLayers, bloomFilter, setDarkTheme, setUnitLook, showUnitLayers, SRC, themeUnitLayers, updateUnitLayers, type UnitLook,
 } from "./layers";
-import { bloom, hideForWave, reducedMotion, runWave, showAll, slow, type WaveItem } from "./motion";
+import { bloom, gone, hideForWave, reducedMotion, runWave, showAll, slow, type WaveItem } from "./motion";
 import { createLift, type Lift } from "./lift";
 import { LogoMark } from "../components/Logo";
 import { heatUrl, unitsUrl } from "../data";
@@ -359,6 +359,7 @@ export function MapView(p: Props) {
       setDarkTheme(dark);
       registerBadges(map, dark);
       const data = await unitsData;
+      if (gone(map)) return; // the map went away while the shops downloaded
       const waving = still ? [] : onScreen(data.features);
       map.addSource(SRC, { type: "geojson", data, promoteId: "id" });
       // hidden before their tiles are first drawn; the wave brings them in
@@ -372,6 +373,7 @@ export function MapView(p: Props) {
           // after the veil has started to lift, so the map arrives first and the shops on it
           const wait = Math.max(0, (liftedAt || performance.now()) + 260 * slow() - performance.now());
           window.setTimeout(() => {
+            if (gone(map)) return;
             // the view may have moved while the shops loaded: anything now off screen shows at once
             const now = new Map(onScreen(data.features).map((w) => [w.id, w.d]));
             showAll(map, SRC, waving.filter((w) => !now.has(w.id)).map((w) => w.id));
@@ -500,6 +502,8 @@ export function MapView(p: Props) {
     }
 
     function sync() {
+      // the lifted copy shows the pin as it was drawn; a new year, mode or theme redraws the pins
+      pinLift.hide();
       const s = latest.current;
       const dark = s.dark && !forceLight.current;
       if (themed.current !== dark) {

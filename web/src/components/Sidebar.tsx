@@ -154,6 +154,7 @@ export function Sidebar({ narrow, head, home, tool, onBack, searching, detent, o
       off();
       detach();
       window.removeEventListener("resize", onResize);
+      document.documentElement.style.removeProperty("--ow-sheet-visible");
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [narrow]);
