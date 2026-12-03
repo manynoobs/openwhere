@@ -56,7 +56,10 @@ export function YearBar({ year, setYear, playing, setPlaying }: YearProps) {
       <button className="play" aria-label={playing ? t("bottom.pause") : t("bottom.play")} onClick={() => setPlaying(!playing)}>
         <Icon name={playing ? "pause" : "play"} size={18} />
       </button>
-      <div className="yr-label num" aria-live="polite">{year}</div>
+      <div className="yr-label num" aria-live={playing ? "off" : "polite"}>
+        {/* while playing, each year rises into place: the label counts with the map */}
+        <span key={playing ? year : "still"} className={playing ? "yr-roll" : undefined}>{year}</span>
+      </div>
       <div className="slider">
         <input
           type="range"
