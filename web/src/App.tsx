@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { MapView, type PlaceLayerState } from "./map/MapView";
+import { MapView, MapVeil, type PlaceLayerState } from "./map/MapView";
 import type { MapHandle, MapInsets } from "./map/handle";
 import { Search } from "./components/Search";
 import { Controls } from "./components/Controls";
@@ -587,6 +587,7 @@ export default function App() {
 
   return (
     <div className={cls} style={{ height: "100%" }}>
+      {!meta && <MapVeil />}
       {meta && (
         <MapView
           year={year}
@@ -596,6 +597,7 @@ export default function App() {
           selectedId={selected?.id ?? null}
           focusIds={pinned}
           pulse={pulse}
+          playing={playing}
           dark={dark}
           showUnits={restaurants}
           places={placeLayers}
