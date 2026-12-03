@@ -4,7 +4,9 @@
     python fehd.py history --start 2016-01-01     # archived monthly lists since then
     python fehd.py spans                          # out/fehd_spans.csv from every list on disk
     python fehd.py positions                      # give the licences a map position
-    python fehd.py permits                        # give the permits a map position (after positions)
+    python fehd.py permits                        # give the permits a map position (after positions and the
+                                                  # hk-places-scraper collectors, before pipeline/places.py)
+    python fehd.py permits --no-lookup            # the same from cached address lookups only (no network)
 
 Four public lists are read, each in English and Chinese:
   restaurant   general, light refreshment and marine restaurant licences
@@ -27,11 +29,26 @@ licence at the same written address. Positions are kept from run to run, so a li
 later lapses keeps the one it had. Permits have no published position.
 
 `permits` places the permits the department does not: by matching the written address to a
-licence or a mapped shop already placed (`address_match` when the building and the shop
-number agree, `building_match` when only the building does), then by the government Address
-Lookup Service (`als`), keeping a lookup only when the building or street number it returns
-is the one written and the point lies in the permit's district. Lookups are cached in
-data/als_cache.json, so a rerun asks nothing again.
+licence or a shop already placed (`address_match` when the building and the shop number
+agree, `building_match` when only the building does), then by the government Address Lookup
+Service (`als`), keeping a lookup only when the building or street number it returns is the
+one written and the point lies in the permit's district, and last by a shopping centre or
+market that the address names (`building_match`): the written building name must be that
+place's English name exactly (not a generic one such as "Commercial Complex"), every place of
+that name must lie within 150 m of the others, and at least three licences of the permit's
+district must lie within about a kilometre of it. Lookups are cached in data/als_cache.json,
+so a rerun asks nothing again.
+
+What a permit is matched against never depends on permit positions: FEHD licences with their
+own published position, the restaurant shopfronts (web/public/data/units.geojson), and the
+convenience, supermarket, pharmacy, household, mall and market places that pipeline/places.py builds from
+the other collectors' files (hk-places-scraper/out: the chains' store lists, iGeoCom, the Drug
+Office register, OpenStreetMap, the Housing Authority's shopping centres, FEHD's public
+markets) and FEHD's licences, without the permits (places.reference_layers). The published
+place layers (web/public/data/places/) are not read. So the order is fixed (collectors, then
+`fehd.py permits`, then places.py) and a full run, which places every permit afresh, gives the
+same files every time from the same inputs. `--unplaced-only` keeps earlier positions and
+tries only the rest (not part of the reproducible rebuild).
 
 Standard library only; Python 3.9 or newer.
 """
@@ -160,9 +177,10 @@ def write_csv(path, cols, rows):
         w.writerows(rows)
 
 
-def place(rows):
-    """Fill lat, lon and placed_by from the saved positions."""
-    positions = json.loads(POSITIONS.read_text()) if POSITIONS.exists() else {}
+def place(rows, positions=None):
+    """Fill lat, lon and placed_by from the saved positions (or `positions`)."""
+    if positions is None:
+        positions = json.loads(POSITIONS.read_text()) if POSITIONS.exists() else {}
     written = lambda r: "".join(r["address_tc"].split())
     at_address = {}
     for r in rows:
@@ -375,33 +393,52 @@ class Districts:
         return any((gy + dy, gx + dx) in cells for dy in range(-reach, reach + 1) for dx in range(-reach, reach + 1))
 
 
-def reference_points(rows):
+def reference_layers(rows, places_dir=None, with_locators=True):
+    """The place layers permits are matched against, built by pipeline/places.py from the
+    collectors' files in hk-places-scraper/out (or `places_dir`) and the licences of `rows`,
+    never from permit positions or the published layers (places.reference_layers).
+    `with_locators=False` leaves the chains' store lists out (to place a store list's own rows)."""
+    import places as layers  # pipeline/places.py
+    missing = [k for k in layers.REFERENCE_INPUTS
+               if not os.path.exists(os.path.join(places_dir or layers.PLACES_DIR,
+                                                  os.path.basename(layers.INPUTS[k][0])))]
+    if missing:
+        raise SystemExit("needed to place addresses, missing: " + "; ".join(
+            f"{os.path.basename(layers.INPUTS[k][0])} ({layers.INPUTS[k][1]})" for k in missing))
+    data = {k: layers.read_csv(k, places_dir) for k in layers.REFERENCE_INPUTS}
+    data["locators"] = layers.read_locators(places_dir) if with_locators else {}
+    data["fehd"] = rows
+    return layers.reference_layers(data)
+
+
+def reference_points(rows, cats, site_data=SITE_DATA):
     """Placed things whose written address a permit can be matched to: FEHD licences with a
-    published position, restaurant shopfronts (units.geojson) and the convenience stores,
-    supermarkets and pharmacies of the map's place layers (government registers, not FEHD)."""
+    published position, restaurant shopfronts (units.geojson in `site_data`) and the convenience
+    stores, supermarkets, pharmacies and household stores of `cats` (reference_layers). A place
+    of several rows counts under its own address and under that of the row whose position it
+    shows (a chain's list and the Drug Office often write one shop's address differently; the
+    row that gave the position and its address belong together)."""
     refs = []
     for r in rows:
         if r["placed_by"] == "licence":
             refs.append({"lat": float(r["lat"]), "lon": float(r["lon"]), "en": r["address_en"], "tc": r["address_tc"],
                          "names": name_key(r["name_en"], r["name_tc"]), "from": r["source"]})
-    units = SITE_DATA / "units.geojson"
+    units = Path(site_data) / "units.geojson"
     if units.exists():
         for f in json.loads(units.read_text())["features"]:
             p = f["properties"]
             lon, lat = f["geometry"]["coordinates"][:2]
             refs.append({"lat": lat, "lon": lon, "en": p.get("en", ""), "tc": p.get("tc", ""),
                          "names": name_key(*(p.get("s") or "").split(" · ")), "from": "unit"})
-    for cat in ("convenience", "supermarket", "pharmacy"):
-        path = SITE_DATA / "places" / f"{cat}.geojson"
-        if not path.exists():
-            continue
-        for f in json.loads(path.read_text())["features"]:
-            p = f["properties"]
-            if p.get("src") == "fehd" or not p.get("a"):
+    for cat in ("convenience", "supermarket", "pharmacy", "household"):
+        for p in cats.get(cat, ()):
+            if p["src"] in ("fehd", "fehd_permit"):
                 continue
-            lon, lat = f["geometry"]["coordinates"][:2]
-            refs.append({"lat": lat, "lon": lon, "en": p["a"], "tc": "", "from": cat,
-                         "names": name_key(p.get("en"), p.get("tc"), p.get("b"))})
+            names = name_key(p.get("en"), p.get("tc"), p.get("b"))
+            addrs = [p.get("a")] + [a for a, lat, lon in p.get("_addrs") or ()
+                                    if (round(lat, 5), round(lon, 5)) == (p["lat"], p["lon"])]
+            for a in dict.fromkeys(a for a in addrs if a):
+                refs.append({"lat": p["lat"], "lon": p["lon"], "en": a, "tc": "", "from": cat, "names": names})
     for ref in refs:
         ref["parsed"] = hkaddress.parse(ref["en"], ref["tc"])
     return refs
@@ -425,6 +462,62 @@ def match_address(r, parsed, refs, by_key, districts, spread=150):
     if any(metres(best["lat"], best["lon"], c["lat"], c["lon"]) > spread for c in pool):
         return None   # the key names buildings far apart: not one building
     return best["lat"], best["lon"], "address_match" if premises else "building_match", best
+
+
+NAMED_KINDS = {"mall", "ha_mall", "public_market", "cooked_food", "other_market"}
+GENERIC_PLACE_KEYS = {"n:COMMERCIALCOMPLEX", "n:COMMERCIALCENTRE", "n:SHOPPINGCENTRE", "n:SHOPPINGARCADE",
+                      "n:SHOPPINGMALL", "n:COMMERCIALBUILDING", "n:MARKETBUILDING", "n:COOKEDFOODCENTRE",
+                      "n:COOKEDFOODMARKET", "n:MUNICIPALSERVICESBUILDING"}
+
+
+def named_places(cats):
+    """Shopping centres and markets of `cats` (reference_layers: "mall" and "market"), by
+    building-name key ("n:" + the letters and digits of the English name, as hkaddress.parse
+    keys a written building): key -> [(lat, lon, name, layer)]."""
+    out = {}
+    for layer in ("mall", "market"):
+        for p in cats.get(layer, ()):
+            if p.get("k") not in NAMED_KINDS:
+                continue
+            k = "n:" + re.sub(r"[^A-Z0-9]", "", hkaddress._norm(p.get("en") or ""))
+            if len(k) < 10 or k in GENERIC_PLACE_KEYS:
+                continue
+            out.setdefault(k, []).append((p["lat"], p["lon"], p.get("en") or "", layer))
+    return out
+
+
+class DistrictCounts:
+    """Placed licences per FEHD district on a grid of about 550 m, to ask whether a point lies
+    among a district's licences (Districts.near is true next to a single stray licence)."""
+    CELL = 0.005
+
+    def __init__(self, rows):
+        self.cells = Counter()
+        for r in rows:
+            if r["placed_by"] == "licence" and r["district"]:
+                self.cells[(r["district"], int(float(r["lat"]) / self.CELL), int(float(r["lon"]) / self.CELL))] += 1
+
+    def around(self, district, lat, lon):
+        """Licences of `district` in the 5 x 5 cells around the point (about 1.1 km each way)."""
+        gy, gx = int(lat / self.CELL), int(lon / self.CELL)
+        reach = 2
+        return sum(self.cells[(district, gy + dy, gx + dx)] for dy in range(-reach, reach + 1)
+                   for dx in range(-reach, reach + 1))
+
+
+def match_named_place(r, parsed, named, counts, spread=150, min_licences=3):
+    """(lat, lon, "building_match", place) for a permit whose written building is a shopping
+    centre or market of the map's own layers, else None."""
+    keys = [k for k in parsed["keys"] if k in named]
+    if not keys:
+        return None
+    cands = [c for k in keys for c in named[k]]
+    if any(metres(a[0], a[1], b[0], b[1]) > spread for a in cands for b in cands):
+        return None   # one name for places far apart (zones of a large centre, or two centres)
+    if any(counts.around(r["district"], c[0], c[1]) < min_licences for c in cands):
+        return None   # not among the permit's district's licences
+    best = cands[0]
+    return best[0], best[1], "building_match", best
 
 
 def als_lookup(q, cache, state):
@@ -507,16 +600,19 @@ def als_check(body, parsed, tc, en=""):
             if len(name) >= 2 and n and re.search(pat.format(n=n, name=re.escape(hkaddress._norm(name) if st is es else name)), text):
                 agree.append("number_by_name")
                 break
+    names = []  # the building or estate names that agreed, as written (English as a key)
     for nm in (eng.get("BuildingName"), (eng.get("EngEstate") or {}).get("EstateName")):
         k = re.sub(r"[^A-Z0-9]", "", hkaddress._norm(nm or ""))
         if len(k) >= 8 and ("n:" + k) in parsed["keys"]:
             agree.append("name")
+            names.append(k)
     for nm in (chi.get("BuildingName"), (chi.get("ChiEstate") or {}).get("EstateName")):
         if nm and len(nm) >= 3 and nm in tcs:
             agree.append("name_tc")
+            names.append(nm)
     returned = " ".join(x for x in (eng.get("BuildingName", ""), (eng.get("EngEstate") or {}).get("EstateName", ""),
                                     es.get("BuildingNoFrom", ""), es.get("StreetName", "")) if x)
-    return {"lat": lat, "lon": lon, "score": score, "returned": returned, "agree": agree}
+    return {"lat": lat, "lon": lon, "score": score, "returned": returned, "agree": agree, "names": names}
 
 
 def als_accept(res):
@@ -535,60 +631,89 @@ def save_json(path, obj):
     os.replace(tmp, path)
 
 
+class PermitPlacer:
+    """What permits are placed against (see the module notes): built from `rows` (fehd_latest.csv
+    with licence positions), the collectors' files in `places_dir` and units.geojson in
+    `site_data`; nothing here reads a permit position or the published place layers."""
+
+    def __init__(self, rows, places_dir=None, site_data=SITE_DATA):
+        cats = reference_layers([r for r in rows if r["source"] != "permit"], places_dir)
+        self.districts, self.counts = Districts(rows), DistrictCounts(rows)
+        self.refs = reference_points(rows, cats, site_data)
+        self.by_key = {}
+        for i, ref in enumerate(self.refs):
+            for k in ref["parsed"]["keys"]:
+                self.by_key.setdefault(k, []).append(i)
+        self.named = named_places(cats)
+
+    def place(self, r, cache, state, no_lookup):
+        """(position [lat, lon, method] or None, log entry, count key) for one permit row; a lookup
+        not in `cache` is asked only when `no_lookup` is false (state["missing"] counts the others)."""
+        parsed = hkaddress.parse(r["address_en"], r["address_tc"])
+        m = match_address(r, parsed, self.refs, self.by_key, self.districts)
+        if m:
+            lat, lon, method, ref = m
+            return [lat, lon, method], {"how": method, "ref": ref["en"] or ref["tc"], "from": ref["from"]}, method
+        got, entry = None, None
+        for q in (hkaddress.query_text(r["address_en"]), re.sub(r"\s+", "", r["address_tc"])):
+            if not q:
+                continue
+            if no_lookup and q not in cache:
+                state["missing"] = state.get("missing", 0) + 1
+                continue
+            res = als_check(als_lookup(q, cache, state), parsed, r["address_tc"], r["address_en"])
+            if res and als_accept(res) and self.districts.near(r["district"], res["lat"], res["lon"]):
+                got = dict(res, q=q)
+                break
+            if res:
+                entry = {"how": "", "q": q, "score": res["score"], "returned": res["returned"], "agree": res["agree"]}
+        if got:
+            return [got["lat"], got["lon"], "als"], {"how": "als", "q": got["q"], "score": got["score"],
+                                                     "returned": got["returned"], "agree": got["agree"]}, "als"
+        m = match_named_place(r, parsed, self.named, self.counts)
+        if m:
+            lat, lon, method, place_ = m
+            return [lat, lon, method], {"how": method, "ref": place_[2], "from": place_[3]}, "named_place"
+        return None, entry, ""
+
+
 def cmd_permits(args):
     path = OUT / "fehd_latest.csv"
-    with open(path, encoding="utf-8-sig", newline="") as f:
-        rows = place(list(csv.DictReader(f)))
     positions = json.loads(POSITIONS.read_text()) if POSITIONS.exists() else {}
-    districts = Districts(rows)
-    refs = reference_points(rows)
-    by_key = {}
-    for i, ref in enumerate(refs):
-        for k in ref["parsed"]["keys"]:
-            by_key.setdefault(k, []).append(i)
+    if not args.unplaced_only:
+        positions["permit"] = {}   # a full run places every permit afresh, from nothing earlier runs left
+    with open(path, encoding="utf-8-sig", newline="") as f:
+        rows = place(list(csv.DictReader(f)), positions)
+    placer = PermitPlacer(rows)
     cache = json.loads(ALS_CACHE.read_text()) if ALS_CACHE.exists() else {}
-    state = {"asked": 0, "fails": 0}
+    state = {"asked": 0, "fails": 0, "missing": 0}
     mine = positions.setdefault("permit", {})
-    log, how = {}, Counter()
-    todo = [r for r in rows if r["source"] == "permit" and r["placed_by"] in ("", "address_match", "building_match", "als")]
-    print(f"{len(todo)} permits to place; {len(refs)} placed addresses to match against", flush=True)
+    log = json.loads(PERMIT_LOG.read_text()) if args.unplaced_only and PERMIT_LOG.exists() else {}
+    how = Counter()
+    todo = [r for r in rows if r["source"] == "permit" and r["placed_by"] == ""]
+    print(f"{len(todo)} permits to place; {len(placer.refs)} placed addresses to match against", flush=True)
     try:
         for n, r in enumerate(todo, 1):
             if n % 250 == 0:
                 print(f"  {n}/{len(todo)}  {dict(how)}  ({state['asked']} lookups asked)", flush=True)
             lic = r["licence_no"]
-            parsed = hkaddress.parse(r["address_en"], r["address_tc"])
-            m = match_address(r, parsed, refs, by_key, districts)
-            if m:
-                lat, lon, method, ref = m
-                mine[lic] = [lat, lon, method]
-                log[lic] = {"how": method, "ref": ref["en"] or ref["tc"], "from": ref["from"]}
-                how[method] += 1
-                continue
-            got = None
-            for q in (hkaddress.query_text(r["address_en"]), re.sub(r"\s+", "", r["address_tc"])):
-                if not q or args.no_lookup and q not in cache:
-                    continue
-                res = als_check(als_lookup(q, cache, state), parsed, r["address_tc"], r["address_en"])
-                if res and als_accept(res) and districts.near(r["district"], res["lat"], res["lon"]):
-                    got = dict(res, q=q)
-                    break
-                if got is None and res:
-                    log[lic] = {"how": "", "q": q, "score": res["score"], "returned": res["returned"],
-                                "agree": res["agree"]}
-            if got:
-                mine[lic] = [got["lat"], got["lon"], "als"]
-                log[lic] = {"how": "als", "q": got["q"], "score": got["score"], "returned": got["returned"],
-                            "agree": got["agree"]}
-                how["als"] += 1
+            at, entry, key = placer.place(r, cache, state, args.no_lookup)
+            how[key] += 1
+            if at:
+                mine[lic] = at
             else:
                 mine.pop(lic, None)
-                how[""] += 1
+            if entry:
+                log[lic] = entry
+            else:
+                log.pop(lic, None)
     finally:
-        save_json(ALS_CACHE, cache)
-        POSITIONS.write_text(json.dumps(positions))
+        if state["asked"]:
+            save_json(ALS_CACHE, cache)
+        save_json(POSITIONS, positions)
         save_json(PERMIT_LOG, log)
-    print(f"permits: {dict(how)}; {state['asked']} new lookups")
+    print(f"permits: {dict(how)}; {state['asked']} new lookups"
+          + (f"; {state['missing']} lookups not in the cache and not asked (--no-lookup)" if state["missing"] else ""))
     with open(path, encoding="utf-8-sig", newline="") as f:
         rows = place(list(csv.DictReader(f)))
     write_csv(path, LATEST_COLS, rows)
@@ -602,6 +727,7 @@ def main():
     sub.add_parser("positions").set_defaults(fn=cmd_positions)
     pp = sub.add_parser("permits")
     pp.add_argument("--no-lookup", action="store_true", help="use cached lookups only, ask the service nothing")
+    pp.add_argument("--unplaced-only", action="store_true", help="try again only the permits without a position")
     pp.set_defaults(fn=cmd_permits)
     for name, fn in (("latest", cmd_latest), ("history", cmd_history), ("spans", cmd_spans)):
         p = sub.add_parser(name)

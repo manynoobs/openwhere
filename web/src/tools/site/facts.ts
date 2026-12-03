@@ -216,8 +216,14 @@ export function factNotes(d: FactDeps, radii: Radii, sameRadii: boolean, straigh
   const m = d.meta;
   const rent = d.rents.find((x) => x?.since);
   const srcs = new Map<string, string>();
+  // the chains' own store lists are many and alike: one entry for all of them, each place's card names its own
+  const chainLists = new Map<string, string>();
   for (const k of ANCHORS)
-    for (const s of d.placeIndex?.categories.find((c) => c.key === k)?.sources ?? []) srcs.set(sourceLabel(s.key, s.name), s.date);
+    for (const s of d.placeIndex?.categories.find((c) => c.key === k)?.sources ?? []) {
+      if (s.key.startsWith("loc_")) chainLists.set(s.key, s.date);
+      else srcs.set(sourceLabel(s.key, s.name), s.date);
+    }
+  if (chainLists.size) srcs.set(t("site.n.chainLists", { n: String(chainLists.size) }), [...chainLists.values()].sort().pop() ?? "");
   const sl = straightLine ? t("site.n.straight") : "";
   const notes = [
     sameRadii

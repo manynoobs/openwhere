@@ -252,6 +252,8 @@ details.records[open] summary svg { transform: rotate(90deg); }
   animation: rise 320ms var(--ease);
 }
 .compare-open .mapfoot { opacity: 0; pointer-events: none; }
+/* the histories panel stands on the credit strip, so the sidebar's last few pixels would show beneath it: end the sidebar where the panel ends */
+.wide.compare-open .sidebar { clip-path: inset(0 0 calc(var(--credit-h, 18px) + 2px) 0 round var(--radius)); }
 .compare-open .mapfoot > * { pointer-events: none; }
 .mapfoot { transition: opacity 200ms var(--ease), right 340ms var(--ease), bottom 340ms var(--ease); }
 .panel-open .sheet { left: 12px; transform: none; width: calc(100vw - min(400px, 100vw - 24px) - 36px); }

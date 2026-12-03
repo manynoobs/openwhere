@@ -1,6 +1,7 @@
 """Build the "How long shops last" heat surface.
 
-    python pipeline/heat.py      # after export.py
+    python pipeline/heat.py                    # after export.py or extend.py: reads web/public/data/units
+    python pipeline/heat.py --from histories   # reads data/histories.jsonl (histories.py's output) instead
 
 For every street-level sign history that started after the first 2016 file (so its start is
 known), take how long it stayed listed. Histories still listed today are censored: they count
@@ -20,6 +21,7 @@ Hong Kong is cut into 4 km tiles. Writes one image per tile with shops,
 web/public/data/heat/<col>_<row>.png, a sparse heat/grid.json for hover readouts, and the
 tile bounds and colour stops into meta.json.
 """
+import argparse
 import json
 import math
 import warnings
@@ -60,10 +62,24 @@ def months_between(a, b):
     return (b.year - a.year) * 12 + (b.month - a.month)
 
 
-def load():
+def histories_records(path=None):
+    """histories.py's output, one unit a line."""
+    for line in open(path or ROOT / "data" / "histories.jsonl"):
+        yield json.loads(line)
+
+
+def unit_records(units_dir=None):
+    """The published unit files (export.py writes them from histories.jsonl; extend.py updates them).
+
+    Read in id order, which is the order export.py wrote them in from histories.jsonl."""
+    units_dir = units_dir or OUT / "units"
+    for p in sorted(units_dir.glob("*.json"), key=lambda p: int(p.stem)):
+        yield json.load(open(p))
+
+
+def load(records):
     xs, ys, dur, event, shop_xy = [], [], [], [], []
-    for line in open(ROOT / "data" / "histories.jsonl"):
-        r = json.loads(line)
+    for r in records:
         if r["dist"] not in DISTRICTS or r["lat"] is None or not r["street_level"]:
             continue
         x, y = merc(r["lon"], r["lat"])
@@ -113,8 +129,15 @@ def estimate(P, hx, hy, onehot, deaths_by_t, T):
     return surv3, median, n_eff
 
 
-def main():
-    hx, hy, dur, event, shops = load()
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--from", dest="source", choices=("units", "histories"), default="units")
+    a = ap.parse_args(argv)
+    build(unit_records() if a.source == "units" else histories_records(), OUT)
+
+
+def build(records, out):
+    hx, hy, dur, event, shops = load(records)
     print(f"{len(dur)} new sign histories, {event.sum()} no longer listed, {len(shops)} street-level shops")
     T = int(dur.max()) + 1
     onehot = np.zeros((len(dur), T))
@@ -162,7 +185,7 @@ def main():
         im = Image.fromarray(a.astype(np.float32), mode="F")
         return np.array(im.resize((SIZE, SIZE), Image.BILINEAR))
 
-    heat_dir = OUT / "heat"
+    heat_dir = out / "heat"
     heat_dir.mkdir(parents=True, exist_ok=True)
     for old in heat_dir.glob("*.png"):
         old.unlink()
@@ -201,7 +224,7 @@ def main():
             continue
         img = np.dstack([rgb.clip(0, 255).astype(np.uint8), (alpha * 255).astype(np.uint8)])
         name = f"heat/{c}_{r}.png"
-        Image.fromarray(img, "RGBA").save(OUT / name, optimize=True)
+        Image.fromarray(img, "RGBA").save(out / name, optimize=True)
         nw, se = unmerc(x0, y1), unmerc(x0 + TILE, y1 - TILE)
         out_tiles.append({"image": name,
                           "bounds": [[nw[0], nw[1]], [se[0], nw[1]], [se[0], se[1]], [nw[0], se[1]]]})
@@ -228,7 +251,7 @@ def main():
             "v": [readout[i][0] for i in keys], "median": [readout[i][1] for i in keys], "n": [readout[i][2] for i in keys]}
     json.dump(grid, open(heat_dir / "grid.json", "w"), separators=(",", ":"))
 
-    meta = json.load(open(OUT / "meta.json"))
+    meta = json.load(open(out / "meta.json"))
     meta["heat"] = {
         "metric": "lifespan",
         "tiles": out_tiles,
@@ -240,7 +263,7 @@ def main():
         "min_shops": N_MIN,
         "full_shops": N_FULL,
     }
-    json.dump(meta, open(OUT / "meta.json", "w"), ensure_ascii=False, indent=1)
+    json.dump(meta, open(out / "meta.json", "w"), ensure_ascii=False, indent=1)
     print(f"{len(out_tiles)} tile images, {len(keys)} readout cells; stops {stops}")
 
 
