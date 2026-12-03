@@ -620,7 +620,9 @@ function NotInTable(p: { rows: Station[]; cu: string; cuLabel: string; hk: Areas
 function tallyCurrent(rows: CurrentBranch[], keyOf: (r: CurrentBranch) => string | null) {
   const counts = new Map<string, number>();
   rows.forEach((r) => { const key = keyOf(r); if (key != null) counts.set(key, (counts.get(key) ?? 0) + 1); });
-  return [...counts].map(([key, n]) => ({ key, n })).sort((a, b) => b.n - a.n || a.key.localeCompare(b.key));
+  // Rows with no district or station come last, whatever their count.
+  const unknown = (key: string) => (key === "unknown" || key === "" ? 1 : 0);
+  return [...counts].map(([key, n]) => ({ key, n })).sort((a, b) => unknown(a.key) - unknown(b.key) || b.n - a.n || a.key.localeCompare(b.key));
 }
 function RetailBranchList({ rows, ctx }: { rows: RetailBranch[]; ctx: ToolContext }) {
   const [all, setAll] = useState(false);
