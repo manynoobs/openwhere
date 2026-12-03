@@ -69,6 +69,19 @@ function LanguageSwitch() {
 export function Controls({ heat, setHeat, filters, setFilters, shown, meta, appearance, setAppearance, toolNote, plan, onPanel }: Props) {
   const t = useT();
   const [open, setOpen] = useState<"filters" | "about" | "look" | null>(null);
+  // a closing popover stays a moment to shrink back into its button, the way it came out
+  const [leaving, setLeaving] = useState<typeof open>(null);
+  const was = useRef(open);
+  useEffect(() => {
+    const prev = was.current;
+    was.current = open;
+    if (!prev || prev === open) return;
+    setLeaving(prev);
+    const id = window.setTimeout(() => setLeaving((l) => (l === prev ? null : l)), 170);
+    return () => window.clearTimeout(id);
+  }, [open]);
+  const shows = (k: NonNullable<typeof open>) => open === k || leaving === k;
+  const out = (k: NonNullable<typeof open>) => open !== k && leaving === k;
   const box = useRef<HTMLDivElement>(null);
   const active = activeFilters(filters);
 
@@ -88,7 +101,7 @@ export function Controls({ heat, setHeat, filters, setFilters, shown, meta, appe
   useEffect(() => {
     if (!open) return;
     const trigger = box.current?.querySelector<HTMLElement>('button[aria-expanded="true"]');
-    const panel = box.current?.querySelector<HTMLElement>('[role="dialog"], [role="menu"]');
+    const panel = box.current?.querySelector<HTMLElement>('[role="dialog"]:not(.leaving), [role="menu"]:not(.leaving)');
     const first = panel?.querySelector<HTMLElement>('input:not(:disabled), select:not(:disabled), button:not(:disabled), [href]');
     if (panel && trigger?.matches(":focus-visible")) {
       panel.tabIndex = -1;
@@ -132,8 +145,8 @@ export function Controls({ heat, setHeat, filters, setFilters, shown, meta, appe
           {t("controls.filters")}
           {active > 0 && <span className="count num">{active}</span>}
         </button>
-        {open === "filters" && (
-          <div className="popover glass" role="dialog" aria-label={t("controls.filters")}>
+        {shows("filters") && (
+          <div className={`popover glass${out("filters") ? " leaving" : ""}`} role="dialog" aria-label={t("controls.filters")} {...(out("filters") ? { inert: "", "aria-hidden": true } : {})}>
             {toolNote && (
               <p className="ftool">
                 {t("controls.toolNote", { tool: toolNote })}
@@ -235,8 +248,8 @@ export function Controls({ heat, setHeat, filters, setFilters, shown, meta, appe
         >
           <Icon name={LOOKS.find((l) => l[0] === appearance)![2]} />
         </button>
-        {open === "look" && (
-          <div className="popover glass menu" role="menu" aria-label={t("controls.appearance")}>
+        {shows("look") && (
+          <div className={`popover glass menu${out("look") ? " leaving" : ""}`} role="menu" aria-label={t("controls.appearance")} {...(out("look") ? { inert: "", "aria-hidden": true } : {})}>
             {LOOKS.map(([key, label, icon]) => (
               <button
                 key={key}
@@ -259,13 +272,13 @@ export function Controls({ heat, setHeat, filters, setFilters, shown, meta, appe
         <button className="iconbtn glass square" aria-label={t("about.button")} aria-expanded={open === "about"} onClick={() => setOpen(open === "about" ? null : "about")}>
           <Icon name="info" />
         </button>
-        {open === "about" && meta && <About meta={meta} plan={plan} />}
+        {shows("about") && meta && <About meta={meta} plan={plan} leaving={open !== "about"} />}
       </div>
     </div>
   );
 }
 
-function About({ meta, plan }: { plan: "free" | "teams"; meta: Meta & { district?: string; district_detail?: string; street_units_total?: number; street_units_mapped?: number; gap_threshold_months?: number } }) {
+function About({ meta, plan, leaving }: { plan: "free" | "teams"; leaving?: boolean; meta: Meta & { district?: string; district_detail?: string; street_units_total?: number; street_units_mapped?: number; gap_threshold_months?: number } }) {
   const t = useT();
   const lang = useLang();
   const coverage = meta.street_units_total ? Math.round((100 * (meta.street_units_mapped ?? 0)) / meta.street_units_total) : null;
@@ -275,7 +288,7 @@ function About({ meta, plan }: { plan: "free" | "teams"; meta: Meta & { district
   const to = fmt.month(meta.latest_file);
   const rent = meta.rent;
   return (
-    <div className="about glass" role="dialog" aria-label={t("about.title")}>
+    <div className={`about glass${leaving ? " leaving" : ""}`} role="dialog" aria-label={t("about.title")} {...(leaving ? { inert: "", "aria-hidden": true } : {})}>
       <h2>{t("about.title")}</h2>
 
       <section>

@@ -77,8 +77,15 @@ export function CompareSheet({ ids, facts, onClose, onUnpin, onOpen }: Props) {
   const empty = Math.max(0, 3 - ids.length);
   const sheet = useRef<HTMLElement>(null);
   const back = useRef(document.activeElement as HTMLElement | null);
-  const close = useRef(onClose);
-  close.current = onClose;
+  // it leaves the way it came, down toward the button that opened it, then unmounts
+  const [leaving, setLeaving] = useState(false);
+  const leave = (then: () => void) => {
+    if (leaving) return;
+    setLeaving(true);
+    window.setTimeout(then, 200);
+  };
+  const close = useRef(() => leave(onClose));
+  close.current = () => leave(onClose);
   useEffect(() => {
     sheet.current?.focus({ preventScroll: true });
     const onKey = (e: KeyboardEvent) => {
@@ -107,12 +114,12 @@ export function CompareSheet({ ids, facts, onClose, onUnpin, onOpen }: Props) {
     };
   }, []);
   return (
-    <section ref={sheet} tabIndex={-1} role="dialog" aria-modal="true" className="sheet glass" aria-label={t("compare.aria")}>
+    <section ref={sheet} tabIndex={-1} role="dialog" aria-modal="true" className={`sheet glass${leaving ? " leaving" : ""}`} aria-label={t("compare.aria")}>
       <header className="sheet-head">
         <h2>{t("compare.title")}</h2>
         <span className="sheet-count num">{t("compare.count", { n: ids.length })}</span>
         <span className="sheet-spacer" />
-        <button className="close" aria-label={t("compare.close")} onClick={onClose}>
+        <button className="close" aria-label={t("compare.close")} onClick={() => close.current()}>
           <Icon name="close" size={16} />
         </button>
       </header>
@@ -126,7 +133,7 @@ export function CompareSheet({ ids, facts, onClose, onUnpin, onOpen }: Props) {
           </div>
         </div>
         {units.map((u) => (
-          <Lane key={u.id} u={u} f={facts[u.id]} onOpen={() => onOpen(u)} onUnpin={() => onUnpin(u.id)} />
+          <Lane key={u.id} u={u} f={facts[u.id]} onOpen={() => leave(() => onOpen(u))} onUnpin={() => onUnpin(u.id)} />
         ))}
         {Array.from({ length: empty }, (_, i) => (
           <div className="cmp-lane cmp-empty" key={`e${i}`}>
