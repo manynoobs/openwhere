@@ -724,6 +724,119 @@ class PermitLastTries(unittest.TestCase):
         self.assertEqual((point[2], key), ("address_match", "address_match"))
 
 
+class PermitVenues(unittest.TestCase):
+    """fehd.py permits, the very last try: a venue (theme park, racecourse, airport terminal,
+    campus, club, school, park, market ...) named exactly as iGeoCom names it gives the permit the
+    venue's point, method `venue`."""
+
+    @classmethod
+    def setUpClass(cls):
+        sys.path.insert(0, SCRAPER)
+        import fehd  # noqa: E402
+        cls.fehd = fehd
+
+    IG = [{"type": "AMK", "name_en": "Ocean Park Hong Kong", "lat": "22.24486", "lon": "114.17644"},
+          {"type": "CPO", "name_en": "OCEAN PARK", "lat": "22.24821", "lon": "114.17468"},
+          {"type": "AMK", "name_en": "Hong Kong Disneyland", "lat": "22.31274", "lon": "114.04212"},
+          {"type": "HTL", "name_en": "DISNEY'S HOLLYWOOD HOTEL", "lat": "22.30895", "lon": "114.03704"},
+          {"type": "RCO", "name_en": "Hong Kong Jockey Club Sha Tin Racecourse", "lat": "22.40115", "lon": "114.2063"},
+          {"type": "AIR", "name_en": "Hong Kong International Airport", "lat": "22.30895", "lon": "113.916"},
+          {"type": "TEI", "name_en": "The Chinese University of Hong Kong", "lat": "22.41951", "lon": "114.20516"},
+          {"type": "SCM", "name_en": "The Chinese University of Hong Kong Shaw College", "lat": "22.42291",
+           "lon": "114.20157"},
+          {"type": "TEI", "name_en": "The Hong Kong University of Science and Technology", "lat": "22.33681",
+           "lon": "114.26405"},
+          {"type": "PRS", "name_en": "S.K.H. CHU YAN PRIMARY SCHOOL", "lat": "22.36111", "lon": "114.12104"},
+          {"type": "MKT", "name_en": "Ching Long Market", "lat": "22.33146", "lon": "114.20334"},
+          {"type": "PAR", "name_en": "Tsim Sha Tsui Promenade", "lat": "22.29748", "lon": "114.17864"},
+          {"type": "PAR", "name_en": "Central Park", "lat": "22.28", "lon": "114.16"},
+          {"type": "PAR", "name_en": "Sample Garden", "lat": "22.30", "lon": "114.17"},
+          {"type": "BUS", "name_en": "Sample Garden", "lat": "22.32", "lon": "114.17"}]
+
+    def counts(self, district, lat, lon, n=5):
+        return self.fehd.DistrictCounts([{"placed_by": "licence", "district": district, "lat": str(lat),
+                                          "lon": str(lon)}] * n)
+
+    def venue(self, address, district, lat, lon, n=5):
+        r = {"address_en": address, "district": district}
+        return self.fehd.match_venue(r, self.fehd.venue_names(self.IG), self.counts(district, lat, lon, n))
+
+    def test_theme_parks_racecourse_and_campus_by_their_names(self):
+        for address, district, at, name, kind in (
+                ("K10M1, HEADLAND, OCEAN PARK, SOUTHERN, HONG KONG", "Southern", (22.24486, 114.17644),
+                 "Ocean Park Hong Kong", "theme park"),
+                ("VENDING CART (F4), FANTASYLAND, HONG KONG DISNEYLAND RESORT, LANTAU ISLAND", "Islands",
+                 (22.31274, 114.04212), "Hong Kong Disneyland", "theme park"),
+                ("3/F., SHA TIN CLUBHOUSE, GRANDSTAND I & II, SHATIN RACECOURSE, SHA TIN", "Sha Tin",
+                 (22.40115, 114.2063), "Hong Kong Jockey Club Sha Tin Racecourse", "racecourse"),
+                ("GRANDSTAND I, THE HONG KONG JOCKEY CLUB, SHA TIN RACE COURSE, SHA TIN", "Sha Tin",
+                 (22.40115, 114.2063), "Hong Kong Jockey Club Sha Tin Racecourse", "racecourse"),
+                ("G/F, KUO MOU HALL, SHAW COLLEGE, THE CHINESE UNIVERSITY OF HONG KONG, SHA TIN", "Sha Tin",
+                 (22.42291, 114.20157), "The Chinese University of Hong Kong Shaw College", "campus"),
+                ("SHOP 14, BENJAMIN FRANKLIN CENTRE, CHINESE UNIVERSITY OF HONG KONG, SHA TIN", "Sha Tin",
+                 (22.41951, 114.20516), "The Chinese University of Hong Kong", "campus"),
+                ("SHOP 2, LG 7, THE HONG KONG UNIVERSITY OF SCIENCE & TECHNOLOGY, CLEAR WATER BAY", "Sai Kung",
+                 (22.33681, 114.26405), "The Hong Kong University of Science and Technology", "campus"),
+                ("TUCK SHOP OF SKH CHU YAN PRIMARY SCHOOL, AREA 10, TSING YI", "Kwai Tsing",
+                 (22.36111, 114.12104), "S.K.H. CHU YAN PRIMARY SCHOOL", "school"),
+                ("STALL NO. M19, 1/F, CHING LONG MARKET, CHING LONG SHOPPING CENTRE, KAI TAK", "Kowloon City",
+                 (22.33146, 114.20334), "Ching Long Market", "market"),
+                ("UNIT 7T044, LEVEL 7, TERMINAL 1, HONG KONG INTERNATIONAL AIRPORT, LANTAU", "Islands",
+                 (22.30895, 113.916), "Hong Kong International Airport", "airport")):
+            got = self.venue(address, district, *at)
+            self.assertEqual(got, (at[0], at[1], "venue", (at[0], at[1], name, kind)), address)
+
+    def test_the_most_specific_named_venue_decides(self):
+        got = self.venue("FOOD CART DHH1, DISNEY'S HOLLYWOOD HOTEL, HONG KONG DISNEYLAND RESORT, LANTAU", "Islands",
+                         22.30895, 114.03704)
+        self.assertEqual(got[3][2:], ("DISNEY'S HOLLYWOOD HOTEL", "hotel"))
+
+    def test_only_the_parts_of_a_site_its_point_stands_for(self):
+        for address, at in (
+                ("SPACE A, G/F, TEAM DISNEY TWO BUILDING, HONG KONG DISNEYLAND RESORT, LANTAU", (22.31274, 114.04212)),
+                ("OUTSIDE PANTRY, LEVEL 1 OF WATER WORLD, OCEAN PARK, TAI SHUE WAN, ABERDEEN", (22.24486, 114.17644)),
+                ("RMA304, LEVEL 3, OFFICE BLOCK CATHAY PACIFIC CARGO TERMINAL, HONG KONG INTERNATIONAL AIRPORT",
+                 (22.30895, 113.916)),
+                ("UNIT NO. 6MC151A, MIDFIELD CONCOURSE, TERMINAL 1, HONG KONG INTERNATIONAL AIRPORT",
+                 (22.30895, 113.916)),
+                ("AREA B, HONG KONG INTERNATIONAL AIRPORT, CHEK LAP KOK", (22.30895, 113.916))):
+            self.assertIsNone(self.venue(address, "Islands", *at), address)
+
+    def test_names_that_are_not_one_place_are_not_read(self):
+        for address, at in (
+                ("STALL NO. 1, TSIM SHA TSUI PROMENADE, TSIM SHA TSUI", (22.29748, 114.17864)),  # a line
+                ("KIOSK, CENTRAL PARK, HONG KONG", (22.28, 114.16)),                             # generic words
+                ("KIOSK, SAMPLE GARDEN, KOWLOON", (22.30, 114.17)),                       # same name 2 km apart
+                ("KIOSK, SHA TIN CLUBHOUSE, SHA TIN", (22.40115, 114.2063)),              # no such venue
+                ("CONCESSION, CHINESE UNIVERSITY STATION, SHA TIN", (22.41951, 114.20516))):  # part of a part
+            self.assertIsNone(self.venue(address, "Yau Tsim", *at), address)
+
+    def test_venue_point_must_be_among_the_districts_licences(self):
+        address = "K10M1, HEADLAND, OCEAN PARK, SOUTHERN, HONG KONG"
+        self.assertIsNotNone(self.venue(address, "Southern", 22.24486, 114.17644))
+        self.assertIsNone(self.venue(address, "Southern", 22.24486, 114.17644, n=2))
+        r = {"address_en": address, "district": "Southern"}
+        self.assertIsNone(self.fehd.match_venue(r, self.fehd.venue_names(self.IG),
+                                                self.counts("Wan Chai", 22.24486, 114.17644)))
+
+    def test_venue_only_when_nothing_else_places(self):
+        placer = self.fehd.PermitPlacer.__new__(self.fehd.PermitPlacer)
+        placer.named, placer.counts = {}, self.counts("Sha Tin", 22.41951, 114.20516)
+        placer.refs, placer.by_key, placer.districts = [], {}, self.fehd.Districts([])
+        placer.stations = self.fehd.railway_stations([{"type": "RSN", "name_en": "MTR University Station",
+                                                       "lat": "22.4136", "lon": "114.2101"}])
+        placer.transport, placer.more, placer.more_by_key, placer.localities = {}, [], {}, set()
+        placer.venues = self.fehd.venue_names(self.IG)
+        permit = {"address_en": "SHOP 1, G/F, BENJAMIN FRANKLIN CENTRE, THE CHINESE UNIVERSITY OF HONG KONG, SHA TIN",
+                  "address_tc": "", "district": "Sha Tin", "name_en": "", "name_tc": ""}
+        point, entry, key = placer.place(permit, {}, {"missing": 0}, no_lookup=True)
+        self.assertEqual((point, key), ([22.41951, 114.20516, "venue"], "venue"))
+        self.assertEqual((entry["how"], entry["kind"]), ("venue", "campus"))
+        permit = dict(permit, address_en="KIOSK 1, UNIVERSITY STATION, THE CHINESE UNIVERSITY OF HONG KONG")
+        point, _, key = placer.place(permit, {}, {"missing": 0}, no_lookup=True)
+        self.assertEqual((point[2], key), ("building_match", "station"))
+
+
 class PermitReferencesIndependent(unittest.TestCase):
     """fehd.py permits must not read its own earlier output: what a permit is matched against is
     built from the collectors' files and FEHD's licences (places.reference_layers), never from the
