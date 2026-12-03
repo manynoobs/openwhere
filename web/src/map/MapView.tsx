@@ -112,9 +112,10 @@ export function MapView(p: Props) {
       ...camera,
       minZoom: 9.5,
       maxZoom: 18.5,
+      // roomy enough north and south that a tall phone, with its sheet up, can still frame the whole city
       maxBounds: [
-        [113.7, 22.1],
-        [114.5, 22.6],
+        [113.6, 21.85],
+        [114.6, 22.8],
       ],
       attributionControl: { compact: window.innerWidth < 720 },
       dragRotate: false,
