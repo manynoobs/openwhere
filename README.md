@@ -19,7 +19,7 @@ It reports what the records show, with the source and date beside every figure. 
 
 **Tools** (one tap from Home; every view is in the address bar, so a link reopens it)
 - **Site check**: click any spot, choose a cuisine and radius. Same-cuisine shops listed now, nearest first; the count around a typical restaurant in the district; the three-year share no longer listed nearby beside Hong Kong's; licences, MTR exit; **my brand** (nearest branch and how many within 500 m and 1 km); chains nearby; shops and services in the radius; rent medians with their sample size. Save to the shortlist or print an A4 page.
-- **Brands**: 1,772 restaurant brands (a name listed at three or more places since 2016). Branches listed now and since 2016, first listed and no longer listed by year, where it is by district and station area, every branch with what is listed there now, station areas without a branch (with a second brand to exclude), and a comparison with another brand.
+- **Brands**: 1,771 restaurant brands (a name listed at three or more places since 2016). Branches listed now and since 2016, first listed and no longer listed by year, where it is by district and station area, every branch with what is listed there now, station areas without a branch (with a second brand to exclude), and a comparison with another brand.
 - **Areas**: 96 MTR station areas and 19 districts in a table you sort yourself (alphabetical by default), with Hong Kong pinned for reference. An area shows change by year, four figures beside Hong Kong's (three-year share no longer listed, median street rent, chain share, typical price), its cuisine mix and the chains there.
 - **New and gone**: signs first listed and no longer listed, month by month for 24 months, filtered by area, cuisine or chains only, exported as CSV.
 - **Shortlist**: sites saved from Site check or a shop's card, kept in the browser, with a name and note each. Compare two to five side by side (surroundings, stability, cost, access, own network, anchors), print the table or export it as CSV.
@@ -145,7 +145,7 @@ The panel shows:
 - the median asking rent of units advertised now within 300 m;
 - the Rating and Valuation Department's latest average for the shop's area (Hong Kong Island, Kowloon or the New Territories), to read the street against.
 
-Only these medians reach the app, never a single lease. **12,256 of the 20,036 shopfronts (61%)** have five or more leases nearby; Centaline's records are densest in the main shopping streets. Street-level medians run from $17 to $433 per square foot, with $65 the middle shopfront; upstairs, from $16 to $80, with $33 in the middle.
+Only these medians reach the app, never a single lease. **12,209 of the 20,036 shopfronts (61%)** have five or more leases nearby; Centaline's records are densest in the main shopping streets. Street-level medians run from $17 to $433 per square foot, with $65 the middle shopfront; upstairs, from $16 to $80, with $33 in the middle.
 
 ### Brands, areas and the monthly feed
 
@@ -165,8 +165,8 @@ Only these medians reach the app, never a single lease. **12,256 of the 20,036 s
 | New street-level shops since 2016 still listed after 3 years | 76% (shop lifespan tiles, 30 Nov 2026 list) |
 | Current shops with a cuisine label | 12,719 of 14,920 (85%), from OpenRice or the name |
 | Current shops with an OpenRice price per person | 10,870 of 14,744 named shops (74%) |
-| Shopfronts with a rent median nearby | 12,256 of 20,036 (61%) |
-| Restaurant brands (3+ places) | 1,772 |
+| Shopfronts with a rent median nearby | 12,209 of 20,036 (61%) |
+| Restaurant brands (3+ places) | 1,771 |
 | Station areas, districts | 96, 19 |
 | Places | 16,321 food shops, 1,716 convenience stores, 1,298 supermarkets, 2,418 pharmacies and health and beauty, 351 household and variety stores, 1,492 hotels and guesthouses, 5,337 schools, 859 malls, 362 markets, 1,002 entertainment, 2,714 transport, 430 hair and beauty, 163 gyms |
 
@@ -189,6 +189,7 @@ python cuisine.py                      # cuisine guessed from current signs
 python openrice.py                     # optional: match OpenRice listings
 python export.py                       # web/public/data
 python facilities.py                   # MTR exits and their distance
+python relocate.py                     # shopfronts drawn in another district (needs igeocom_places.csv; see below)
 python heat.py                         # shop lifespan tiles, from web/public/data/units
 python rents.py                        # rent medians (needs hk-rent-scraper/out)
 python places.py                       # places layers (needs hk-places-scraper/out, hk-catering-scraper/out; see below)
@@ -218,9 +219,12 @@ The current retail brand index can also be rebuilt without collector files or ne
 
 To add a newer licence list without the full rebuild (for example FEHD's own `LP_Restaurants_EN.XML` and `_TC.XML` as `hk-catering-scraper/fehd.py` saves them), `extend.py` keeps the published units, positions, rents and OpenRice matches and reruns only the licence part: `ingest.py`'s spans over every file in `data/raw/` plus the new one, then `histories.py`'s link and store-change rules. A licence not on the map joins the shopfront filed under the same address, or one within 150 m that its address names as the same premises; otherwise it becomes a new shopfront at FEHD's position. A shopfront whose current sign changes loses its OpenRice match and gets a cuisine guessed from the new name; price is "No data". New shopfronts have no rent median.
 
+`relocate.py` (offline, run after `export.py` or `extend.py` and before `heat.py`) moves a shopfront whose point lies in another district than its FEHD district code to the building its address names in its own district. The unit step used to accept a lookup answer with the right street and number in any district, so dozens of Castle Peak Road licences of Tsuen Wan, Tuen Mun, Yuen Long and Kwai Chung were drawn in Cheung Sha Wan. A shopfront moves only when the iGeoCom records around its point put it in another district, few shopfronts of its own code on other streets are nearby, no place its address names is in another district, and an iGeoCom record or three shopfronts of its district with the same building name or street number agree on a point at least 1 km away. The rest are listed in `data/relocate.log`. A moved shopfront gets its nearest MTR exit again and loses its rent median until `rents.py` runs; rerunning changes nothing. Its rules are in the module's docstring and `pipeline/tests/test_relocate.py`.
+
 ```bash
 python extend.py --check                                   # rebuild the published histories from data/raw; must report no differences
 python extend.py --add EN.xml TC.xml                       # the new list becomes the latest file
+python relocate.py                                         # shopfronts drawn in another district
 python heat.py                                             # shop lifespan tiles from the updated unit files
 python derive.py
 ```
