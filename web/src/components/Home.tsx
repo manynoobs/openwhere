@@ -6,6 +6,7 @@ import type { Meta, UnitProps } from "../types";
 import { Icon, PathIcon } from "./Icon";
 import { PinMark } from "./PinMark";
 import { AskExamples } from "../ask/AskStrip";
+import { OPEN_TO_ALL } from "../plan";
 
 // Home: what the map shows, a couple of places to start, the Explore chips and the tools.
 
@@ -127,7 +128,7 @@ export function Home(p: Props) {
       </section>
 
       {/* one quiet row for the paid plan; nothing else on Home mentions it */}
-      <div className="home-teams">
+      {!OPEN_TO_ALL && <div className="home-teams">
         {p.plan === "teams" ? (
           <>
             <button className="home-teams-main" onClick={p.onTeams} aria-haspopup="dialog">
@@ -143,7 +144,7 @@ export function Home(p: Props) {
             <Icon name="chevron" size={14} />
           </button>
         )}
-      </div>
+      </div>}
     </div>
   );
 }

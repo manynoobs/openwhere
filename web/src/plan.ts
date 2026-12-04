@@ -251,7 +251,10 @@ if (typeof window !== "undefined") {
   });
 }
 
-const planOf = (e: Entitlement | null): Plan => (e?.plan === "teams" ? "teams" : "free");
+/** Teams is open to every visitor (the hackathon demo): no access code, nothing locked. Set false to sell it. */
+export const OPEN_TO_ALL = true;
+
+const planOf = (e: Entitlement | null): Plan => (OPEN_TO_ALL || e?.plan === "teams" ? "teams" : "free");
 
 /** may this visitor use the feature (outside React) */
 export function can(feature: Feature): boolean {
