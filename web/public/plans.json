@@ -13,6 +13,7 @@
     "site.print": "teams",
     "site.footfall": "teams",
     "site.lease": "teams",
+    "site.similar": "teams",
     "brands.notin": "teams",
     "brands.compare": "teams",
     "brands.footfall": "teams",

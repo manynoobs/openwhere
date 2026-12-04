@@ -1,0 +1,1326 @@
+{
+ "ran": "2026-12-04T06:17:08.583Z",
+ "model": "deepseek-chat",
+ "exact": 26,
+ "total": 30,
+ "fields": {
+  "tool": {
+   "right": 19,
+   "of": 22
+  },
+  "params": {
+   "right": 18,
+   "of": 22
+  },
+  "mode": {
+   "right": 3,
+   "of": 3
+  },
+  "lease": {
+   "right": 4,
+   "of": 4
+  },
+  "filters": {
+   "right": 3,
+   "of": 4
+  },
+  "places": {
+   "right": 1,
+   "of": 1
+  },
+  "unsupported": {
+   "right": 30,
+   "of": 30
+  }
+ },
+ "medianMs": 627,
+ "rows": [
+  {
+   "q": "旺角有冇地舖放租，以前做過餐廳，每呎 100 蚊以下",
+   "lang": "zh",
+   "status": 200,
+   "ms": 1320,
+   "ok": true,
+   "groups": {
+    "unsupported": true,
+    "tool": true,
+    "params": true,
+    "lease": true
+   },
+   "expected": {
+    "tool": "lease",
+    "params": {
+     "d": "62",
+     "fl": "street",
+     "lic": "1",
+     "sort": "psf"
+    },
+    "lease": {
+     "floor": "street"
+    }
+   },
+   "got": {
+    "view": {
+     "tool": "lease",
+     "params": {
+      "d": "62",
+      "fl": "street",
+      "lic": "1",
+      "sort": "psf"
+     },
+     "lease": {
+      "floor": "street"
+     }
+    },
+    "chips": [
+     {
+      "key": "tool",
+      "label": "放租舖位"
+     },
+     {
+      "key": "p.d",
+      "label": "旺角"
+     },
+     {
+      "key": "p.fl",
+      "label": "地舖"
+     },
+     {
+      "key": "p.lic",
+      "label": "曾有持牌餐廳"
+     },
+     {
+      "key": "p.sort",
+      "label": "每呎叫價租金，由低至高"
+     },
+     {
+      "key": "lease",
+      "label": "放租"
+     }
+    ],
+    "note": "地圖冇每呎租金上限篩選，已按呎價由低至高排，只列以前有餐廳牌照的地舖。"
+   }
+  },
+  {
+   "q": "where is Tamjai Samgor and where isn't it in Sha Tin",
+   "lang": "en",
+   "status": 200,
+   "ms": 958,
+   "ok": true,
+   "groups": {
+    "unsupported": true,
+    "tool": true,
+    "params": true
+   },
+   "expected": {
+    "tool": "brands",
+    "params": {
+     "brand": "譚仔三哥米線",
+     "area": "d:97",
+     "show": "notin"
+    }
+   },
+   "got": {
+    "view": {
+     "tool": "brands",
+     "params": {
+      "brand": "譚仔三哥米線",
+      "area": "d:97",
+      "show": "notin"
+     }
+    },
+    "chips": [
+     {
+      "key": "tool",
+      "label": "Brands"
+     },
+     {
+      "key": "p.brand",
+      "label": "TamJai SamGor Mixian"
+     },
+     {
+      "key": "p.area",
+      "label": "Sha Tin"
+     },
+     {
+      "key": "p.show",
+      "label": "Where it is not"
+     }
+    ]
+   }
+  },
+  {
+   "q": "比較灣仔同銅鑼灣",
+   "lang": "zh",
+   "status": 200,
+   "ms": 933,
+   "ok": true,
+   "groups": {
+    "unsupported": true,
+    "tool": true,
+    "params": true
+   },
+   "expected": {
+    "tool": "areas",
+    "params": {
+     "view": "st",
+     "only": "st:91,st:5"
+    }
+   },
+   "got": {
+    "view": {
+     "tool": "areas",
+     "params": {
+      "view": "st",
+      "only": "st:91,st:5"
+     }
+    },
+    "chips": [
+     {
+      "key": "tool",
+      "label": "地區比較"
+     },
+     {
+      "key": "p.only",
+      "label": "灣仔站一帶、銅鑼灣站一帶"
+     }
+    ]
+   }
+  },
+  {
+   "q": "new cafés that opened last month in Central",
+   "lang": "en",
+   "status": 200,
+   "ms": 511,
+   "ok": true,
+   "groups": {
+    "unsupported": true,
+    "tool": true,
+    "params": true
+   },
+   "expected": {
+    "tool": "feed",
+    "params": {
+     "area": "st:6",
+     "cu": "cafe"
+    }
+   },
+   "got": {
+    "view": {
+     "tool": "feed",
+     "params": {
+      "area": "st:6",
+      "cu": "cafe"
+     }
+    },
+    "chips": [
+     {
+      "key": "tool",
+      "label": "New and gone"
+     },
+     {
+      "key": "p.area",
+      "label": "Central station area"
+     },
+     {
+      "key": "p.cu",
+      "label": "Coffee, dessert & bakery"
+     }
+    ]
+   }
+  },
+  {
+   "q": "尖沙咀人多嘅街",
+   "lang": "zh",
+   "status": 200,
+   "ms": 627,
+   "ok": true,
+   "groups": {
+    "unsupported": true,
+    "tool": true,
+    "params": true,
+    "mode": true
+   },
+   "expected": {
+    "tool": "areas",
+    "params": {
+     "area": "st:84"
+    },
+    "mode": "footfall"
+   },
+   "got": {
+    "view": {
+     "tool": "areas",
+     "params": {
+      "area": "st:84"
+     },
+     "mode": "footfall"
+    },
+    "chips": [
+     {
+      "key": "tool",
+      "label": "地區比較"
+     },
+     {
+      "key": "p.area",
+      "label": "尖沙咀站一帶"
+     },
+     {
+      "key": "mode",
+      "label": "人流"
+     }
+    ]
+   }
+  },
+  {
+   "q": "Where are the 7-Eleven stores in Mong Kok?",
+   "lang": "en",
+   "status": 200,
+   "ms": 595,
+   "ok": true,
+   "groups": {
+    "unsupported": true,
+    "tool": true,
+    "params": true
+   },
+   "expected": {
+    "tool": "brands",
+    "params": {
+     "brand": "retail:7-eleven",
+     "area": "d:62"
+    }
+   },
+   "got": {
+    "view": {
+     "tool": "brands",
+     "params": {
+      "brand": "retail:7-eleven",
+      "area": "d:62"
+     }
+    },
+    "chips": [
+     {
+      "key": "tool",
+      "label": "Brands"
+     },
+     {
+      "key": "p.brand",
+      "label": "7-Eleven"
+     },
+     {
+      "key": "p.area",
+      "label": "Mong Kok"
+     }
+    ]
+   }
+  },
+  {
+   "q": "元氣壽司執咗邊幾間分店",
+   "lang": "zh",
+   "status": 200,
+   "ms": 504,
+   "ok": true,
+   "groups": {
+    "unsupported": true,
+    "tool": true,
+    "params": true
+   },
+   "expected": {
+    "tool": "brands",
+    "params": {
+     "brand": "genkisushi",
+     "seg": "gone"
+    }
+   },
+   "got": {
+    "view": {
+     "tool": "brands",
+     "params": {
+      "brand": "genkisushi",
+      "seg": "gone"
+     }
+    },
+    "chips": [
+     {
+      "key": "tool",
+      "label": "品牌"
+     },
+     {
+      "key": "p.brand",
+      "label": "元氣壽司"
+     },
+     {
+      "key": "p.seg",
+      "label": "不再列出"
+     }
+    ]
+   }
+  },
+  {
+   "q": "Compare Yoshinoya with McDonald's",
+   "lang": "en",
+   "status": 200,
+   "ms": 560,
+   "ok": true,
+   "groups": {
+    "unsupported": true,
+    "tool": true,
+    "params": true
+   },
+   "expected": {
+    "tool": "brands",
+    "params": {
+     "brand": "吉野家",
+     "vs": "mcdonalds",
+     "show": "compare"
+    }
+   },
+   "got": {
+    "view": {
+     "tool": "brands",
+     "params": {
+      "brand": "吉野家",
+      "vs": "mcdonalds",
+      "show": "compare"
+     }
+    },
+    "chips": [
+     {
+      "key": "tool",
+      "label": "Brands"
+     },
+     {
+      "key": "p.brand",
+      "label": "Yoshinoya"
+     },
+     {
+      "key": "p.vs",
+      "label": "Compared with McDonald's"
+     }
+    ]
+   }
+  },
+  {
+   "q": "深水埗最近新開咗咩餐廳",
+   "lang": "zh",
+   "status": 200,
+   "ms": 725,
+   "ok": true,
+   "groups": {
+    "unsupported": true,
+    "tool": true,
+    "params": true
+   },
+   "expected": {
+    "tool": "feed",
+    "params": {
+     "area": "d:63"
+    }
+   },
+   "got": {
+    "view": {
+     "tool": "feed",
+     "params": {
+      "area": "d:63"
+     }
+    },
+    "chips": [
+     {
+      "key": "tool",
+      "label": "新舊招牌"
+     },
+     {
+      "key": "p.area",
+      "label": "深水埗"
+     }
+    ]
+   }
+  },
+  {
+   "q": "Which districts have the highest street rent per square foot?",
+   "lang": "en",
+   "status": 200,
+   "ms": 521,
+   "ok": true,
+   "groups": {
+    "unsupported": true,
+    "tool": true,
+    "params": true
+   },
+   "expected": {
+    "tool": "areas",
+    "params": {
+     "view": "d",
+     "sort": "psf"
+    }
+   },
+   "got": {
+    "view": {
+     "tool": "areas",
+     "params": {
+      "view": "d",
+      "sort": "psf"
+     }
+    },
+    "chips": [
+     {
+      "key": "tool",
+      "label": "Areas"
+     },
+     {
+      "key": "p.view",
+      "label": "Districts"
+     },
+     {
+      "key": "p.sort",
+      "label": "Street rent per sq ft a month, high to low"
+     }
+    ]
+   }
+  },
+  {
+   "q": "上環站附近開咖啡店，300 米內有幾多同類",
+   "lang": "zh",
+   "status": 200,
+   "ms": 485,
+   "ok": true,
+   "groups": {
+    "unsupported": true,
+    "tool": true,
+    "params": true
+   },
+   "expected": {
+    "tool": "site",
+    "params": {
+     "site": "114.15284,22.28652,300,cafe"
+    }
+   },
+   "got": {
+    "view": {
+     "tool": "site",
+     "params": {
+      "site": "114.15284,22.28652,300,cafe"
+     }
+    },
+    "chips": [
+     {
+      "key": "tool",
+      "label": "選址查看"
+     },
+     {
+      "key": "p.site",
+      "label": "上環站"
+     },
+     {
+      "key": "p.site.r",
+      "label": "300 米 範圍內"
+     },
+     {
+      "key": "p.site.cu",
+      "label": "咖啡、甜品及麵包"
+     }
+    ]
+   }
+  },
+  {
+   "q": "Show pharmacies and gyms on the map",
+   "lang": "en",
+   "status": 200,
+   "ms": 845,
+   "ok": true,
+   "groups": {
+    "unsupported": true,
+    "places": true
+   },
+   "expected": {
+    "places": [
+     "pharmacy",
+     "gym"
+    ]
+   },
+   "got": {
+    "view": {
+     "places": [
+      "pharmacy",
+      "gym"
+     ]
+    },
+    "chips": [
+     {
+      "key": "pl.pharmacy",
+      "label": "Pharmacies and health and beauty"
+     },
+     {
+      "key": "pl.gym",
+      "label": "Gyms"
+     }
+    ]
+   }
+  },
+  {
+   "q": "睇吓邊度啲餐廳捱唔過三年",
+   "lang": "zh",
+   "status": 200,
+   "ms": 685,
+   "ok": false,
+   "groups": {
+    "unsupported": true,
+    "tool": false,
+    "params": false,
+    "mode": true
+   },
+   "expected": {
+    "mode": "lifespan"
+   },
+   "got": {
+    "view": {
+     "tool": "areas",
+     "params": {
+      "view": "st",
+      "sort": "gone3"
+     },
+     "mode": "lifespan"
+    },
+    "chips": [
+     {
+      "key": "tool",
+      "label": "地區比較"
+     },
+     {
+      "key": "p.view",
+      "label": "車站一帶"
+     },
+     {
+      "key": "p.sort",
+      "label": "三年內不再列出，由高至低"
+     },
+     {
+      "key": "mode",
+      "label": "招牌存續"
+     }
+    ]
+   }
+  },
+  {
+   "q": "Upstairs shops for lease in Causeway Bay under 500 sq ft",
+   "lang": "en",
+   "status": 200,
+   "ms": 846,
+   "ok": true,
+   "groups": {
+    "unsupported": true,
+    "tool": true,
+    "params": true,
+    "lease": true
+   },
+   "expected": {
+    "tool": "lease",
+    "params": {
+     "d": "12",
+     "fl": "upstairs",
+     "sz": "s"
+    },
+    "lease": {
+     "floor": "upstairs",
+     "size": "s"
+    }
+   },
+   "got": {
+    "view": {
+     "tool": "lease",
+     "params": {
+      "d": "12",
+      "fl": "upstairs",
+      "sz": "s"
+     },
+     "lease": {
+      "floor": "upstairs",
+      "size": "s"
+     }
+    },
+    "chips": [
+     {
+      "key": "tool",
+      "label": "Shops for lease"
+     },
+     {
+      "key": "p.d",
+      "label": "Wan Chai"
+     },
+     {
+      "key": "p.fl",
+      "label": "Upstairs"
+     },
+     {
+      "key": "p.sz",
+      "label": "Under 500 sq ft"
+     },
+     {
+      "key": "lease",
+      "label": "For lease"
+     }
+    ]
+   }
+  },
+  {
+   "q": "黃大仙最近有咩連鎖店新開",
+   "lang": "zh",
+   "status": 200,
+   "ms": 820,
+   "ok": true,
+   "groups": {
+    "unsupported": true,
+    "tool": true,
+    "params": true
+   },
+   "expected": {
+    "tool": "feed",
+    "params": {
+     "area": "d:53",
+     "chains": "1"
+    }
+   },
+   "got": {
+    "view": {
+     "tool": "feed",
+     "params": {
+      "area": "d:53",
+      "chains": "1"
+     }
+    },
+    "chips": [
+     {
+      "key": "tool",
+      "label": "新舊招牌"
+     },
+     {
+      "key": "p.area",
+      "label": "黃大仙"
+     },
+     {
+      "key": "p.chains",
+      "label": "只顯示連鎖品牌"
+     }
+    ]
+   }
+  },
+  {
+   "q": "Korean restaurants around Tsim Sha Tsui",
+   "lang": "en",
+   "status": 200,
+   "ms": 629,
+   "ok": false,
+   "groups": {
+    "unsupported": true,
+    "tool": false,
+    "params": false,
+    "filters": false
+   },
+   "expected": {
+    "tool": "areas",
+    "params": {
+     "area": "st:84"
+    },
+    "filters": {
+     "cuisine": "korean"
+    }
+   },
+   "got": {
+    "view": {
+     "tool": "site",
+     "params": {
+      "site": "114.17230,22.29759,200,korean"
+     }
+    },
+    "chips": [
+     {
+      "key": "tool",
+      "label": "Site check"
+     },
+     {
+      "key": "p.site",
+      "label": "At Tsim Sha Tsui station"
+     },
+     {
+      "key": "p.site.r",
+      "label": "Within 200\\u00a0m"
+     },
+     {
+      "key": "p.site.cu",
+      "label": "Korean"
+     }
+    ]
+   }
+  },
+  {
+   "q": "沙田區嘅餐廳整體情況",
+   "lang": "zh",
+   "status": 200,
+   "ms": 848,
+   "ok": true,
+   "groups": {
+    "unsupported": true,
+    "tool": true,
+    "params": true
+   },
+   "expected": {
+    "tool": "areas",
+    "params": {
+     "area": "d:97"
+    }
+   },
+   "got": {
+    "view": {
+     "tool": "areas",
+     "params": {
+      "area": "d:97"
+     }
+    },
+    "chips": [
+     {
+      "key": "tool",
+      "label": "地區比較"
+     },
+     {
+      "key": "p.area",
+      "label": "沙田"
+     }
+    ]
+   }
+  },
+  {
+   "q": "Shops for lease in Kwun Tong listed in the last month",
+   "lang": "en",
+   "status": 200,
+   "ms": 528,
+   "ok": true,
+   "groups": {
+    "unsupported": true,
+    "tool": true,
+    "params": true,
+    "lease": true
+   },
+   "expected": {
+    "tool": "lease",
+    "params": {
+     "d": "51",
+     "new": "1"
+    },
+    "lease": {}
+   },
+   "got": {
+    "view": {
+     "tool": "lease",
+     "params": {
+      "d": "51",
+      "new": "1"
+     },
+     "lease": {}
+    },
+    "chips": [
+     {
+      "key": "tool",
+      "label": "Shops for lease"
+     },
+     {
+      "key": "p.d",
+      "label": "Kwun Tong"
+     },
+     {
+      "key": "p.new",
+      "label": "New in the last 30 days"
+     },
+     {
+      "key": "lease",
+      "label": "For lease"
+     }
+    ]
+   }
+  },
+  {
+   "q": "週末下晝邊度人多",
+   "lang": "zh",
+   "status": 200,
+   "ms": 510,
+   "ok": false,
+   "groups": {
+    "unsupported": true,
+    "tool": false,
+    "params": false,
+    "mode": true
+   },
+   "expected": {
+    "mode": "footfall",
+    "when": "weekend"
+   },
+   "got": {
+    "view": {
+     "tool": "areas",
+     "params": {
+      "view": "st",
+      "sort": "now"
+     },
+     "mode": "footfall",
+     "when": "weekend"
+    },
+    "chips": [
+     {
+      "key": "tool",
+      "label": "地區比較"
+     },
+     {
+      "key": "p.view",
+      "label": "車站一帶"
+     },
+     {
+      "key": "p.sort",
+      "label": "現時在列食肆，由高至低"
+     },
+     {
+      "key": "mode",
+      "label": "人流"
+     },
+     {
+      "key": "when",
+      "label": "週末下午"
+     }
+    ]
+   }
+  },
+  {
+   "q": "Restaurants that changed hands at least 5 times",
+   "lang": "en",
+   "status": 200,
+   "ms": 588,
+   "ok": true,
+   "groups": {
+    "unsupported": true,
+    "filters": true
+   },
+   "expected": {
+    "filters": {
+     "minChanges": 5
+    }
+   },
+   "got": {
+    "view": {
+     "filters": {
+      "minChanges": 5
+     }
+    },
+    "chips": [
+     {
+      "key": "f.minChanges",
+      "label": "5 or more store changes"
+     }
+    ]
+   }
+  },
+  {
+   "q": "有露天座位嘅西餐廳",
+   "lang": "zh",
+   "status": 200,
+   "ms": 602,
+   "ok": true,
+   "groups": {
+    "unsupported": true,
+    "filters": true
+   },
+   "expected": {
+    "filters": {
+     "cuisine": "western",
+     "seat": true
+    }
+   },
+   "got": {
+    "view": {
+     "filters": {
+      "cuisine": "western",
+      "seat": true
+     }
+    },
+    "chips": [
+     {
+      "key": "f.cuisine",
+      "label": "西餐"
+     },
+     {
+      "key": "f.seat",
+      "label": "曾記錄露天座位"
+     }
+    ]
+   }
+  },
+  {
+   "q": "Where has Pacific Coffee closed branches?",
+   "lang": "en",
+   "status": 200,
+   "ms": 601,
+   "ok": true,
+   "groups": {
+    "unsupported": true,
+    "tool": true,
+    "params": true
+   },
+   "expected": {
+    "tool": "brands",
+    "params": {
+     "brand": "pacificcoffee",
+     "seg": "gone"
+    }
+   },
+   "got": {
+    "view": {
+     "tool": "brands",
+     "params": {
+      "brand": "pacificcoffee",
+      "seg": "gone"
+     }
+    },
+    "chips": [
+     {
+      "key": "tool",
+      "label": "Brands"
+     },
+     {
+      "key": "p.brand",
+      "label": "Pacific Coffee"
+     },
+     {
+      "key": "p.seg",
+      "label": "No longer listed"
+     }
+    ]
+   }
+  },
+  {
+   "q": "元朗同屯門邊度餐廳多啲",
+   "lang": "zh",
+   "status": 200,
+   "ms": 547,
+   "ok": false,
+   "groups": {
+    "unsupported": true,
+    "tool": true,
+    "params": false
+   },
+   "expected": {
+    "tool": "areas",
+    "params": {
+     "view": "d",
+     "only": "d:94,d:93"
+    }
+   },
+   "got": {
+    "view": {
+     "tool": "areas",
+     "params": {
+      "view": "d",
+      "only": "d:94,d:93",
+      "sort": "now"
+     }
+    },
+    "chips": [
+     {
+      "key": "tool",
+      "label": "地區比較"
+     },
+     {
+      "key": "p.only",
+      "label": "元朗、屯門"
+     },
+     {
+      "key": "p.sort",
+      "label": "現時在列食肆，由高至低"
+     }
+    ]
+   }
+  },
+  {
+   "q": "Which busy streets have no Starbucks nearby?",
+   "lang": "en",
+   "status": 200,
+   "ms": 495,
+   "ok": true,
+   "groups": {
+    "unsupported": true,
+    "tool": true,
+    "params": true
+   },
+   "expected": {
+    "tool": "brands",
+    "params": {
+     "brand": "starbuckscoffee",
+     "show": "foot"
+    }
+   },
+   "got": {
+    "view": {
+     "tool": "brands",
+     "params": {
+      "brand": "starbuckscoffee",
+      "show": "foot"
+     }
+    },
+    "chips": [
+     {
+      "key": "tool",
+      "label": "Brands"
+     },
+     {
+      "key": "p.brand",
+      "label": "Starbucks"
+     },
+     {
+      "key": "p.show",
+      "label": "Busy streets without this brand"
+     }
+    ]
+   }
+  },
+  {
+   "q": "搵 1500 呎以上、月租八萬以上嘅地舖",
+   "lang": "zh",
+   "status": 200,
+   "ms": 510,
+   "ok": true,
+   "groups": {
+    "unsupported": true,
+    "tool": true,
+    "params": true,
+    "lease": true
+   },
+   "expected": {
+    "tool": "lease",
+    "params": {
+     "fl": "street",
+     "sz": "l",
+     "rt": "l"
+    },
+    "lease": {
+     "floor": "street",
+     "size": "l",
+     "rent": "l"
+    }
+   },
+   "got": {
+    "view": {
+     "tool": "lease",
+     "params": {
+      "fl": "street",
+      "sz": "l",
+      "rt": "l"
+     },
+     "lease": {
+      "floor": "street",
+      "size": "l",
+      "rent": "l"
+     }
+    },
+    "chips": [
+     {
+      "key": "tool",
+      "label": "放租舖位"
+     },
+     {
+      "key": "p.fl",
+      "label": "地舖"
+     },
+     {
+      "key": "p.sz",
+      "label": "1,500 以上 平方呎"
+     },
+     {
+      "key": "p.rt",
+      "label": "叫價租金 HK$80,000 以上"
+     },
+     {
+      "key": "lease",
+      "label": "放租"
+     }
+    ]
+   }
+  },
+  {
+   "q": "light refreshment places only, under $50 a head",
+   "lang": "en",
+   "status": 200,
+   "ms": 571,
+   "ok": true,
+   "groups": {
+    "unsupported": true,
+    "filters": true
+   },
+   "expected": {
+    "filters": {
+     "price": 0,
+     "type": "RR"
+    }
+   },
+   "got": {
+    "view": {
+     "filters": {
+      "price": 0,
+      "type": "RR"
+     }
+    },
+    "chips": [
+     {
+      "key": "f.price",
+      "label": "Under $50 per person"
+     },
+     {
+      "key": "f.type",
+      "label": "Light only"
+     }
+    ]
+   }
+  },
+  {
+   "q": "旺角邊個位開舖最旺最賺錢？",
+   "lang": "zh",
+   "status": 200,
+   "ms": 813,
+   "ok": true,
+   "groups": {
+    "unsupported": true
+   },
+   "expected": {
+    "unsupported": true
+   },
+   "got": {
+    "view": {
+     "tool": "areas",
+     "params": {
+      "area": "d:62"
+     },
+     "mode": "footfall"
+    },
+    "chips": [
+     {
+      "key": "tool",
+      "label": "地區比較"
+     },
+     {
+      "key": "p.area",
+      "label": "旺角"
+     },
+     {
+      "key": "mode",
+      "label": "人流"
+     }
+    ],
+    "unsupported": true,
+    "reason": "地圖不會評分、預測人流或利潤，只顯示紀錄；可看旺角的人流或店舖轉手情況。"
+   }
+  },
+  {
+   "q": "What's the monthly revenue of McDonald's in Mong Kok?",
+   "lang": "en",
+   "status": 200,
+   "ms": 914,
+   "ok": true,
+   "groups": {
+    "unsupported": true
+   },
+   "expected": {
+    "unsupported": true
+   },
+   "got": {
+    "view": {
+     "tool": "brands",
+     "params": {
+      "brand": "mcdonalds",
+      "area": "d:62"
+     }
+    },
+    "chips": [
+     {
+      "key": "tool",
+      "label": "Brands"
+     },
+     {
+      "key": "p.brand",
+      "label": "McDonald's"
+     },
+     {
+      "key": "p.area",
+      "label": "Mong Kok"
+     }
+    ],
+    "unsupported": true,
+    "reason": "The map cannot show revenue or sales, only licence and listing records."
+   }
+  },
+  {
+   "q": "Who is the landlord of 100 Portland Street?",
+   "lang": "en",
+   "status": 200,
+   "ms": 681,
+   "ok": true,
+   "groups": {
+    "unsupported": true
+   },
+   "expected": {
+    "unsupported": true
+   },
+   "got": {
+    "view": {
+     "tool": "site",
+     "params": {
+      "site": "114.16933,22.31957,200"
+     }
+    },
+    "chips": [
+     {
+      "key": "tool",
+      "label": "Site check"
+     },
+     {
+      "key": "p.site",
+      "label": "At Mong Kok station"
+     },
+     {
+      "key": "p.site.r",
+      "label": "Within 200\\u00a0m"
+     }
+    ],
+    "unsupported": true,
+    "reason": "The map does not record landlords or owners, only licence and listing records."
+   }
+  },
+  {
+   "q": "澳門有冇譚仔？",
+   "lang": "zh",
+   "status": 200,
+   "ms": 739,
+   "ok": true,
+   "groups": {
+    "unsupported": true
+   },
+   "expected": {
+    "unsupported": true
+   },
+   "got": {
+    "view": {
+     "tool": "brands",
+     "params": {
+      "brand": "譚仔雲南米線"
+     }
+    },
+    "chips": [
+     {
+      "key": "tool",
+      "label": "品牌"
+     },
+     {
+      "key": "p.brand",
+      "label": "譚仔雲南米線"
+     }
+    ],
+    "unsupported": true,
+    "reason": "地圖只涵蓋香港，無法顯示澳門的分店。"
+   }
+  }
+ ]
+}

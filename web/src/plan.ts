@@ -51,6 +51,7 @@ export const FEATURES = {
   "site.print": feature("site.print", "site"),
   "site.footfall": feature("site.footfall", "site"),
   "site.lease": feature("site.lease", "site"),
+  "site.similar": feature("site.similar", "site"),
   "brands.notin": feature("brands.notin", "brands"),
   "brands.compare": feature("brands.compare", "brands"),
   "brands.footfall": feature("brands.footfall", "brands"),

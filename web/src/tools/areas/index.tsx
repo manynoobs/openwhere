@@ -25,7 +25,7 @@ import {
   type BrandsFile,
   type FeedFile,
 } from "./data";
-import { districtLabel, nameOf, useLang, useT } from "../../i18n";
+import { districtLabel, fmt, nameOf, useLang, useT } from "../../i18n";
 import "./areas.css";
 
 // Areas: how station areas and districts compare, and how one area has changed.
@@ -90,9 +90,14 @@ function Areas({ ctx }: ToolProps) {
     return { c, hk, span, range };
   }, [feed, units, ctx.unitById, lang]);
 
+  // &only=st:91,st:5: the table narrowed to the areas asked about (Ask the map writes it); "Show all" clears it
+  const only = useMemo(() => {
+    const refs = (p.only ?? "").split(",").filter((r) => areas.some((a) => a.ref === r && a.kind === kind));
+    return refs.length ? new Set(refs) : null;
+  }, [p.only, areas, kind]);
   const rows: Row[] = useMemo(
-    () => areas.filter((a) => a.kind === kind).map((a) => ({ area: a, en: a.en, tc: a.tc, stats: a.stats, new12: new12.c.get(a.ref) ?? 0 })),
-    [areas, kind, new12],
+    () => areas.filter((a) => a.kind === kind && (!only || only.has(a.ref))).map((a) => ({ area: a, en: a.en, tc: a.tc, stats: a.stats, new12: new12.c.get(a.ref) ?? 0 })),
+    [areas, kind, new12, only],
   );
   const hkRow: Row | null = data ? { area: null, en: "Hong Kong", tc: "香港", stats: data.hk, new12: new12.hk } : null; // i18n-ok: the reference row's names as recorded
 
@@ -171,6 +176,14 @@ function Areas({ ctx }: ToolProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [area, data, kind, visibleRefs, centroids, ctx.map, lang]);
 
+  // the areas asked about, framed together
+  useEffect(() => {
+    if (area || !only || !centroids.size) return;
+    const pts = [...only].map((r) => centroids.get(r)).filter((c): c is [number, number] => !!c);
+    if (pts.length) ctx.map.fitBounds(pts, { maxZoom: 15 });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [area, only, centroids, ctx.map]);
+
   useEffect(
     () => () => {
       ctx.map.setOverlay("areas-points", null);
@@ -231,6 +244,14 @@ function Areas({ ctx }: ToolProps) {
         />
       ) : (
         <div ref={enterRef}>
+          {only && (
+            <p className="aw-only tool-note">
+              {t("ask.only", { names: fmt.list(rows.map((r) => (r.area ? nameOf(r.area) : r.en))) })}{" "}
+              <button type="button" className="linkbtn" onClick={() => set({ only: null })}>
+                {t("ask.onlyAll")}
+              </button>
+            </p>
+          )}
           <AreaTable
             kind={kind}
             rows={rows}
@@ -243,7 +264,7 @@ function Areas({ ctx }: ToolProps) {
             monthsSpan={new12.span || t("areas.spanFallback")}
             onKind={(k) => {
               setQuery("");
-              set({ view: k });
+              set({ view: k, only: null });
             }}
             onCols={(c) => set({ cols: c.join(",") === DEFAULT_COLS.join(",") ? null : c.join(","), ...(sort !== "name" && !c.includes(sort as Metric) ? { sort: null, dir: null } : {}) })}
             onSort={(s) => {

@@ -39,6 +39,9 @@ jobs:
         working-directory: web
       - run: npm run build
         working-directory: web
+        env:
+          # "Ask the map": the worker's address (repository variable ASK_URL); unset hides the feature
+          VITE_ASK_URL: ${{ vars.ASK_URL }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: web/dist

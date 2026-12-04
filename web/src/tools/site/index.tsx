@@ -17,6 +17,7 @@ import { SiteCheck, type SiteState } from "./SiteCheck";
 import { ChainsGroup, MyBrandGroup, PlacesGroup, RentGroup } from "./SiteExtras";
 import { FootGroup } from "./FootGroup";
 import { SiteLease } from "../../listings/LeaseGroups";
+import { SimilarGroup } from "./SimilarGroup";
 import { spotFoot, useAsync } from "../footfall";
 import "./site.css";
 
@@ -344,6 +345,23 @@ function SiteTool({ ctx }: ToolProps) {
           has && (
             <Locked feature="site.lease">
               <SiteLease ctx={ctx} lon={site.lon!} lat={site.lat!} />
+            </Locked>
+          )
+        }
+        similar={
+          result &&
+          has && (
+            <Locked feature="site.similar">
+              <SimilarGroup
+                ctx={ctx}
+                lon={site.lon!}
+                lat={site.lat!}
+                names={meta?.district_names}
+                onCheck={(lon, lat) => {
+                  setSite((s) => ({ ...s, lon, lat }));
+                  map.flyTo(lon, lat);
+                }}
+              />
             </Locked>
           )
         }

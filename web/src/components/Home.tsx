@@ -5,10 +5,13 @@ import type { ToolDef } from "../tools/types";
 import type { Meta, UnitProps } from "../types";
 import { Icon, PathIcon } from "./Icon";
 import { PinMark } from "./PinMark";
+import { AskExamples } from "../ask/AskStrip";
 
 // Home: what the map shows, a couple of places to start, the Explore chips and the tools.
 
 interface Props {
+  /** Ask the map, when the worker's address is set: three questions to try */
+  onAsk?: (q: string) => void;
   meta: Meta | null;
   examples: { label: string; unit: UnitProps }[];
   /** one chain, opened in Brands */
@@ -48,6 +51,7 @@ export function Home(p: Props) {
   const hidden = p.categories.length - cats.length;
   return (
     <div className="home">
+      {p.onAsk && <AskExamples onAsk={p.onAsk} />}
       <p className="statement">
         {t("home.statement")}
       </p>

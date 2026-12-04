@@ -23,11 +23,13 @@ import { metres } from "./map/geo";
 import { kindLabel, placeHue, loadFacilities, loadPlaceCategory, loadPlaceIndex, type PlaceCategory, type PlaceCollection, type PlaceProps } from "./places";
 import { TOOLS, toolById } from "./tools";
 import type { SheetDetent, ToolContext } from "./tools/types";
-import { brandName, type AreasFile, type BrandsFile } from "./tools/files";
+import { brandName, type AreasFile, type BrandsFile, type RetailBrandsFile } from "./tools/files";
+import { ASK_URL, askMap, chipsOf, cleanView, isEmptyView, withoutChip, type AskError, type AskView, type Known } from "./ask/ask";
+import { AskStrip, type AskState } from "./ask/AskStrip";
 import { spotKey, unitKey, useShortlist } from "./shortlist";
 import { openTeams, usePlan, useTeamsSheet } from "./plan";
 import { useAppearance } from "./theme";
-import { cuisineLabel, districtLabel, fmt, namePair, priceBandLabel, stationLabel, t, useLang, useT } from "./i18n";
+import { cuisineLabel, districtLabel, fmt, getLang, namePair, priceBandLabel, stationLabel, t, useLang, useT } from "./i18n";
 import { DEFAULT_FILTERS, normName, YEARS, type Filters, type Meta, type UnitProps } from "./types";
 
 const TeamsSheet = lazy(() => import("./components/TeamsSheet").then((m) => ({ default: m.TeamsSheet })));
@@ -637,6 +639,91 @@ export default function App() {
     [categories],
   );
 
+  // ---- Ask the map: a question becomes one of the app's own views ---------------------------------------
+  // The worker (worker/ask) reads the question and returns a view; it is checked again here against what
+  // the app has, opened like any other view (mode, For lease, Filters, place layers, a tool and its params),
+  // and shown as chips. Taking a chip away opens the view without that part.
+  const [ask, setAsk] = useState<AskState | null>(null);
+  const askSeq = useRef(0);
+  const knownRef = useRef<Known | null>(null);
+  const loadKnown = useCallback(async (): Promise<Known> => {
+    const quiet = <T,>(p: Promise<T | null>) => p.catch(() => null);
+    const [areasF, brandsF, retailF] = await Promise.all([
+      quiet(loadOptional<AreasFile>("areas.json")),
+      quiet(loadOptional<BrandsFile>("brands.json")),
+      quiet(loadOptional<RetailBrandsFile>("retail_brands.json")),
+    ]);
+    return {
+      districts: meta?.district_names ?? {},
+      stations: new Map((areasF?.stations ?? []).map((s) => [s.id, { en: s.en, tc: s.tc, d: s.d, lon: s.lon, lat: s.lat }])),
+      brands: new Map([...(brandsF?.brands ?? []), ...(retailF?.brands ?? [])].map((b) => [b.k, { en: b.en, tc: b.tc }])),
+      places: new Map(categories.map((c) => [c.key, c.label])),
+      priceBands: meta?.price_bands ?? [],
+    };
+  }, [meta, categories]);
+  /** exactly these place layers on, loading any not loaded yet */
+  const showPlaces = useCallback(
+    (want: string[]) => {
+      setPlacesOn(new Set(want));
+      for (const key of want) {
+        if (placeData[key] || loadingPlaces.has(key)) continue;
+        setLoadingPlaces((s) => new Set(s).add(key));
+        loadPlaceCategory(key)
+          .then((fc) => setPlaceData((d) => ({ ...d, [key]: fc })))
+          .catch(() => setPlacesOn((s) => (s.delete(key), new Set(s))))
+          .finally(() => setLoadingPlaces((s) => (s.delete(key), new Set(s))));
+      }
+    },
+    [placeData, loadingPlaces],
+  );
+  const applyView = useCallback(
+    (v: AskView) => {
+      closeDetail();
+      const m: MapMode = v.mode ?? "shops";
+      setMode(m, m === "footfall" ? WHEN[v.when ?? ""] ?? "all" : undefined);
+      setLease(v.lease && m === "shops" ? { on: true, floor: v.lease.floor ?? "all", size: v.lease.size ?? "any", rent: v.lease.rent ?? "any" } : LEASE_OFF);
+      const f = v.filters ?? {};
+      setFilters({ ...DEFAULT_FILTERS, cuisine: f.cuisine ?? "", price: f.price ?? -1, type: f.type ?? "all", streetOnly: !f.allFloors, seat: !!f.seat, prevOnly: !!f.prev, minChanges: f.minChanges ?? 0 });
+      showPlaces(v.places ?? []);
+      if (v.tool) openTool(v.tool, v.params ?? {});
+      else {
+        goHome();
+        if (narrowRef.current) setDetent("peek");
+      }
+    },
+    [closeDetail, setMode, showPlaces, openTool, goHome, setDetent],
+  );
+  const runAsk = useCallback(
+    async (q: string) => {
+      const seq = ++askSeq.current;
+      setAsk({ q, status: "loading" });
+      if (narrowRef.current) setDetent("half");
+      try {
+        const [reply, known] = await Promise.all([askMap(q, getLang()), loadKnown()]);
+        if (seq !== askSeq.current) return;
+        knownRef.current = known;
+        const view = cleanView(reply.view, known);
+        const notes = [
+          reply.note,
+          reply.unmatched?.brand ? t("ask.noBrand", { name: reply.unmatched.brand }) : "",
+          reply.unmatched?.vs ? t("ask.noBrand", { name: reply.unmatched.vs }) : "",
+        ].filter((x): x is string => !!x);
+        const apply = !reply.unsupported && !isEmptyView(view);
+        if (apply) applyView(view);
+        setAsk({ q, status: "done", view, applied: apply, unsupported: !!reply.unsupported, reason: reply.reason, notes });
+      } catch (e) {
+        if (seq !== askSeq.current) return;
+        setAsk({ q, status: "error", error: typeof e === "string" ? (e as AskError) : "unavailable" });
+      }
+    },
+    [loadKnown, applyView, setDetent],
+  );
+  const askChips = useMemo(
+    () => (ask?.status === "done" && knownRef.current ? chipsOf(ask.view, knownRef.current, lang) : []),
+    [ask, lang],
+  );
+  const onAsk = ASK_URL ? runAsk : undefined;
+
   const examples = useMemo(
     () => EXAMPLE_SHOPS.map((e) => ({ label: t(e.label), unit: all.find((u) => u.en.startsWith(e.start))! })).filter((e) => e.unit),
     [all, lang],
@@ -730,12 +817,36 @@ export default function App() {
           if (props) open(props);
           if (narrowRef.current) setDetent("peek");
         }}
+        onAsk={onAsk}
       />
+      {ask && (
+        <AskStrip
+          state={ask}
+          chips={askChips}
+          onRemove={(key) => {
+            if (ask.status !== "done") return;
+            const view = withoutChip(ask.view, key);
+            if (ask.applied) applyView(view);
+            setAsk({ ...ask, view });
+          }}
+          onOpen={() => {
+            if (ask.status !== "done") return;
+            applyView(ask.view);
+            setAsk({ ...ask, applied: true });
+          }}
+          onRetry={() => runAsk(ask.q)}
+          onClose={() => {
+            askSeq.current++;
+            setAsk(null);
+          }}
+        />
+      )}
     </>
   );
 
   const home = (
     <Home
+      onAsk={onAsk}
       meta={meta}
       examples={examples}
       brandExample={{ label: t(EXAMPLE_BRAND.label), open: () => openTool("brands", { brand: EXAMPLE_BRAND.key }) }}

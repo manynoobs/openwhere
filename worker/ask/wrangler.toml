@@ -1,0 +1,22 @@
+# Cloudflare Worker for OpenWhere's "Ask the map" (see README.md).
+#   npx wrangler deploy
+#   npx wrangler secret put DEEPSEEK_API_KEY
+name = "openwhere-ask"
+main = "worker.js"
+compatibility_date = "2026-11-01"
+
+# catalogue.json is imported by worker.js; wrangler bundles it with the worker
+
+[vars]
+# the sites allowed to call /ask (comma list)
+ALLOWED_ORIGINS = "https://manynoobs.github.io,http://localhost:5183,http://localhost:5173"
+
+# Free per-IP rate limit: 15 questions a minute per visitor IP (period must be 10 or 60 seconds).
+# namespace_id is any positive integer unique in your account. The worker still runs without it.
+[[ratelimits]]
+name = "RATE_LIMITER"
+namespace_id = "1501"
+
+  [ratelimits.simple]
+  limit = 15
+  period = 60
