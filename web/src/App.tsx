@@ -24,7 +24,7 @@ import { kindLabel, placeHue, loadFacilities, loadPlaceCategory, loadPlaceIndex,
 import { TOOLS, toolById } from "./tools";
 import type { SheetDetent, ToolContext } from "./tools/types";
 import { brandName, type AreasFile, type BrandsFile } from "./tools/files";
-import { unitKey, useShortlist } from "./shortlist";
+import { spotKey, unitKey, useShortlist } from "./shortlist";
 import { openTeams, usePlan, useTeamsSheet } from "./plan";
 import { useAppearance } from "./theme";
 import { cuisineLabel, districtLabel, fmt, namePair, priceBandLabel, stationLabel, t, useLang, useT } from "./i18n";
@@ -898,6 +898,23 @@ export default function App() {
             dark={dark}
             onOpenShop={listing.unit != null && byId.has(listing.unit) ? () => open(byId.get(listing.unit!)!) : null}
             onClose={closeDetail}
+            saved={shortlist.has(spotKey(listing.lon, listing.lat))}
+            saveLocked={shortlist.full && !shortlist.has(spotKey(listing.lon, listing.lat))}
+            onSave={() => {
+              const key = spotKey(listing.lon, listing.lat);
+              if (shortlist.has(key)) shortlist.remove(key);
+              else if (shortlist.full) openTeams("shortlist.more");
+              else {
+                const [main] = namePair(listing.addr);
+                shortlist.add({
+                  key,
+                  kind: "spot",
+                  lon: listing.lon,
+                  lat: listing.lat,
+                  label: `${main || t("lease.card")} · ${listing.rent != null ? t("lease.askingRentShort", { rent: fmt.money(listing.rent) }) : t("lease.askingRentShort", { rent: t("common.noData") })}`,
+                });
+              }
+            }}
           />
         ) : (
           <UnitPanel

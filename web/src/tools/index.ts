@@ -51,6 +51,17 @@ export const TOOLS: ToolDef[] = [
     Component: lazy(() => import("./feed")),
   },
   {
+    id: "lease",
+    get title() {
+      return t("tool.lease");
+    },
+    get summary() {
+      return t("lease.summary");
+    },
+    icon: "M3.5 8.5 5 4h10l1.5 4.5M3.5 8.5a2.2 2.2 0 0 0 4.3 0 2.2 2.2 0 0 0 4.4 0 2.2 2.2 0 0 0 4.3 0M5 10.5V16h10v-5.5",
+    Component: lazy(() => import("./lease")),
+  },
+  {
     id: "shortlist",
     get title() {
       return t("tool.shortlist");

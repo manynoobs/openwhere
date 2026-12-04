@@ -35,9 +35,13 @@ interface Props {
   onOpenShop: (() => void) | null;
   onClose: () => void;
   dark: boolean;
+  saved: boolean;
+  /** the shortlist is at the plan's limit: Save opens the Teams sheet */
+  saveLocked: boolean;
+  onSave: () => void;
 }
 
-export function ListingCard({ listing: l, district, sources, onOpenShop, onClose, dark }: Props) {
+export function ListingCard({ listing: l, district, sources, onOpenShop, onClose, dark, saved, saveLocked, onSave }: Props) {
   const t = useT();
   useEffect(() => {
     // Escape closes the card unless something above it took it first
@@ -93,13 +97,24 @@ export function ListingCard({ listing: l, district, sources, onOpenShop, onClose
 
         {l.unit != null ? <UnitFootLine id={l.unit} /> : <SpotFootLine lon={l.lon} lat={l.lat} />}
 
-        {onOpenShop && (
-          <div className="actions">
+        <div className="actions">
+          {onOpenShop && (
             <button className="btn primary" onClick={onOpenShop}>
               {t("lease.openShop")}
             </button>
-          </div>
-        )}
+          )}
+          {saveLocked ? (
+            <button className="btn" onClick={onSave} aria-haspopup="dialog" aria-label={t("lease.saveLockedAria")} title={t("lease.saveLockedTitle")}>
+              <Icon name="lock" size={16} />
+              {t("lease.save")}
+            </button>
+          ) : (
+            <button className="btn" onClick={onSave} aria-pressed={saved}>
+              <Icon name={saved ? "bookmarkFilled" : "bookmark"} size={16} />
+              {saved ? t("lease.saved") : t("lease.save")}
+            </button>
+          )}
+        </div>
 
         <ul className="lease-links">
           {l.links.map((k) => (

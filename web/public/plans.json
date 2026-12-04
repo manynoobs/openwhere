@@ -23,6 +23,7 @@
     "feed.filters": "teams",
     "feed.mine": "teams",
     "feed.csv": "teams",
+    "lease.list": "teams",
     "shortlist.more": "teams",
     "shortlist.compare": "teams"
   }

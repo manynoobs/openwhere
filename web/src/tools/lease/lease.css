@@ -1,0 +1,8 @@
+/* Shops for lease tool: the filter row comes from feed.css and tools.css. */
+.ls-checks { display: grid; gap: 8px; margin-top: 12px; }
+.ls-checks .fd-toggle { margin-left: 0; justify-content: space-between; }
+.ls-sort { display: flex; align-items: center; gap: 8px; margin: 4px 0 8px; }
+.ls-sort-l { font-size: 13px; color: var(--ink-2); }
+.ls-dir { height: 32px; padding: 0 12px; font-size: 13px; font-weight: 500; }
+.ls-list .t-row { align-items: flex-start; }
+.ls-list .lease-dot { margin-top: 4px; }

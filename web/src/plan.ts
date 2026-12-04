@@ -25,7 +25,7 @@ export type Plan = "free" | "teams";
  * The words for a feature (tool, title, what it answers, the question it settles) are messages:
  * plan.<feature>.title / .says / .question in the catalogue, read in the language in force.
  */
-function feature(id: string, tool: "site" | "brands" | "areas" | "feed" | "shortlist") {
+function feature(id: string, tool: "site" | "brands" | "areas" | "feed" | "shortlist" | "lease") {
   return {
     toolId: tool,
     get tool() {
@@ -61,6 +61,7 @@ export const FEATURES = {
   "feed.filters": feature("feed.filters", "feed"),
   "feed.mine": feature("feed.mine", "feed"),
   "feed.csv": feature("feed.csv", "feed"),
+  "lease.list": feature("lease.list", "lease"),
   "shortlist.more": feature("shortlist.more", "shortlist"),
   "shortlist.compare": feature("shortlist.compare", "shortlist"),
 } as const;

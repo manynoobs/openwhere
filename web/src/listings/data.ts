@@ -59,7 +59,7 @@ export const LEASE_OFF: LeaseState = { on: false, floor: "all", size: "any", ren
 export const SIZE_EDGES: [number, number] = [500, 1500];
 export const RENT_EDGES: [number, number] = [30000, 80000];
 
-const inBand = (v: number | null, b: Band, [lo, hi]: [number, number]) =>
+export const inBand = (v: number | null, b: Band, [lo, hi]: [number, number]) =>
   b === "any" || (v != null && (b === "s" ? v < lo : b === "m" ? v >= lo && v <= hi : v > hi));
 
 export const passes = (l: Listing, s: LeaseState) =>
