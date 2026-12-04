@@ -14,6 +14,7 @@ import "./listings.css";
 const FLOOR: Record<Listing["floor"], Key> = {
   street: "lease.fl.street",
   upstairs: "lease.fl.upstairs",
+  basement: "lease.fl.basement",
   mall: "lease.fl.mall",
   other: "lease.fl.other",
 };

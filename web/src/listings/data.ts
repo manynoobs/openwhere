@@ -5,7 +5,7 @@ import { metres } from "../map/geo";
 // filters, and the small helpers the card, the Site check and the Area page share. Only what the
 // records show: asking rents, never a verdict.
 
-export type Floor = "street" | "upstairs" | "mall" | "other";
+export type Floor = "street" | "upstairs" | "basement" | "mall" | "other";
 export interface Listing {
   id: string;
   lat: number;

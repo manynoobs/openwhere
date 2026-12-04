@@ -14,7 +14,7 @@ import "./listings.css";
 
 const NEAR_M = 300;
 const NEAREST = 8;
-const FLOOR: Record<Floor, Key> = { street: "lease.fl.street", upstairs: "lease.fl.upstairs", mall: "lease.fl.mall", other: "lease.fl.other" };
+const FLOOR: Record<Floor, Key> = { street: "lease.fl.street", upstairs: "lease.fl.upstairs", basement: "lease.fl.basement", mall: "lease.fl.mall", other: "lease.fl.other" };
 
 export function SiteLease({ ctx, lon, lat }: { ctx: ToolContext; lon: number; lat: number }) {
   const t = useT();

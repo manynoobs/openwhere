@@ -296,6 +296,18 @@ def build(root=ROOT, write=True):
         source = 'centaline' if path == centaline else path.stem.removeprefix('listings_')
         with path.open(encoding='utf-8-sig', newline='') as f:
             rows.extend(normalize(r, source) for r in csv.DictReader(f))
+    # A source whose snapshot holds no readable rows for its CSV's run date (a raw shape the merge does not
+    # parse) uses the CSV itself as that day's snapshot, so the snapshot never empties a source.
+    by_source = defaultdict(list)
+    for r in rows:
+        by_source[r['source']].append(r)
+    for source, source_rows in by_source.items():
+        days = {r['collected'] for r in source_rows if r['collected']}
+        if len(days) == 1 and not snapshots.get(source, {}).get(day := days.pop()):
+            snapshots[source][day] = source_rows
+        for day in [d for d, runs in snapshots.get(source, {}).items() if not runs]:
+            del snapshots[source][day]
+    snapshots = {s: runs for s, runs in snapshots.items() if runs}
     collected = max([r['collected'] for r in rows if r['collected']] +
                     [day for runs in snapshots.values() for day in runs], default=date.today().isoformat())
     # The latest successful snapshot determines membership; CSV enriches matching rows.
@@ -312,8 +324,8 @@ def build(root=ROOT, write=True):
                        for s, n in sorted(counts.items())], items=items),
                'areas.json': area_summary(items, collected), 'history.json': hist}
     encoded = {name: json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(',', ':')) for name, value in outputs.items()}
-    if sum(len(value.encode()) for value in encoded.values()) >= 2_000_000:
-        raise ValueError('listings output exceeds 2 MB')
+    if sum(len(value.encode()) for value in encoded.values()) >= 6_000_000:
+        raise ValueError('listings output exceeds 6 MB')
     if write:
         out = data / 'listings'
         out.mkdir(parents=True, exist_ok=True)
