@@ -49,6 +49,9 @@ def normalize(row, source, collected=''):
                               'mall' if floor == 'Shopping Mall' else 'basement' if floor == 'Basement' else 'other'))
         slug = re.sub(r'[^a-z0-9]+', '-', '-'.join(str(r.get(k) or '') for k in ('zone', 'district', 'name_en')).lower()).strip('-')
         r['url'] = r.get('url') or f"https://oir.centanet.com/en/lease/retail/{slug}/detail/{r['id']}/"
+        # Centaline numbers units within each department: two listings of one unit share these
+        no = r.get('property_no') or r.get('ibsPropertyNo')
+        r['unit_key'] = f"{r.get('dept') or r.get('ibsDept') or ''}|{no}" if no else ''
     r = {k: ('' if v is None else v) for k, v in r.items()}
     r.update(source=source, id=str(r.get('id', '')), collected=r.get('collected') or collected)
     return r
@@ -142,6 +145,9 @@ def identity(r):
 def duplicate(a, b):
     if a.get('floor_class', '') != b.get('floor_class', ''):
         return False
+    # one source lists each unit once unless it says otherwise: within a source, only the same unit merges
+    if a['source'] == b['source']:
+        return bool(a.get('unit_key')) and a.get('unit_key') == b.get('unit_key')
     if not (a['unit'] is not None and a['unit'] == b['unit']) and distance(a['at'], b['at']) > 15:
         return False
     for key, tolerance in (('size_sqft', .08), ('rent', .10)):

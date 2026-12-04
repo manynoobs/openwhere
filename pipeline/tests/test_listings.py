@@ -43,6 +43,15 @@ def test_duplicates_and_unknown_values():
         assert len(L.merge([a, {**b, **change}], {})) == 2
 
 
+def test_one_source_merges_only_the_same_unit():
+    places = L.Places([feature()])
+    a = places.place(row(lat=22.3, lon=114.17))
+    b = {**a, 'id': 'b', 'url': 'https://example.org/b'}
+    assert len(L.merge([a, b], {})) == 2
+    a, b = {**a, 'unit_key': 'Retail|7'}, {**b, 'unit_key': 'Retail|7'}
+    assert len(L.merge([a, b], {})) == 1
+
+
 def test_snapshots_first_seen_gone_and_reappearance(tmp_path):
     places = L.Places([feature()])
     snapshots = {'link': {'2026-08-01': [row('old')], '2026-08-02': [],
