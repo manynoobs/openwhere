@@ -1,0 +1,54 @@
+/* Shops for lease: the legend panel, the card and the groups in Site check and Areas. */
+
+.lease-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; flex: none; box-shadow: 0 0 0 1.5px var(--glass-solid); }
+
+/* ---- the legend panel ---- */
+.leaselegend { width: 332px; max-width: calc(100vw - 24px); display: grid; gap: 10px; }
+.leaselegend .cap { margin: 0; font-weight: 600; color: var(--ink); }
+.ll-head { display: flex; align-items: baseline; gap: 10px; }
+.ll-count { flex: 1; min-width: 0; font-size: 12.5px; color: var(--ink-2); }
+.ll-more { flex: none; font-size: 12.5px; }
+.ll-key { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--ink-2); }
+.ll-key li { display: inline-flex; align-items: center; gap: 6px; }
+.ll-group h3 { margin: 0 0 6px; font-size: 12px; font-weight: 500; color: var(--ink-2); }
+.leaselegend .frow { gap: 10px; }
+.leaselegend .frow .site-field span { display: block; }
+.leaselegend .frow select { min-width: 0; width: 100%; }
+.ll-src { margin: 0; font-size: 11.5px; line-height: 1.4; color: var(--ink-3); }
+@media (max-width: 720px) {
+  .leaselegend { position: fixed; top: calc(60px + env(safe-area-inset-top, 0px)); left: 12px; display: grid; gap: 8px; padding: 10px 12px; width: calc(100vw - 24px); max-width: 332px; }
+  .leaselegend .cap { max-width: none; width: auto; }
+}
+
+/* ---- the card ---- */
+.lease-kicker { margin: 0; flex: 1; display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-2); }
+.lease-head h2 { margin-top: 8px; }
+.lease-body .factrow dd { white-space: normal; }
+.lease-note { margin: 10px 0 0; font-size: 12.5px; color: var(--ink-3); line-height: 1.4; }
+.lease-links { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 2px; }
+.lease-links a {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 40px; padding: 0 2px;
+  color: var(--ink); font-size: 14px; font-weight: 500; text-decoration: none; border-top: 0.5px solid var(--line);
+}
+.lease-links li:first-child a { border-top: 0; }
+.lease-links a:hover { color: var(--ink-2); }
+.lease-links a svg { flex: none; color: var(--ink-3); }
+.lease-teams { margin-top: 12px; padding-top: 4px; }
+.lease-teams h3 { margin: 12px 0 4px; }
+.lease-teams p { margin: 0; font-size: 14px; line-height: 1.4; }
+.lease-teams .nodata { color: var(--ink-3); font-size: 13px; }
+.lease-sub { display: block; font-size: 12px; font-weight: 400; color: var(--ink-3); }
+.lease-body .t-locked { margin-top: 14px; }
+
+/* ---- Site check and Areas ---- */
+.lease-by { margin-bottom: 4px; }
+.lease-row-end { text-align: right; white-space: nowrap; }
+.lease-row-end small { display: block; font-size: 12px; color: var(--ink-3); }
+
+/* ---- the For lease button (top right, beside Filters) ---- */
+.iconbtn[aria-pressed="true"] { box-shadow: inset 0 0 0 1.5px var(--ink); }
+@media (max-width: 480px) {
+  /* one more icon in the row: slightly narrower buttons keep the mode switch readable */
+  .topright:has(.leasebtn) { gap: 6px; }
+  .topright:has(.leasebtn) .iconbtn { width: 38px; }
+}

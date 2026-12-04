@@ -315,8 +315,19 @@ export function withBold(msg: string, value: string) {
  * A shopfront with no entry in units.json says "No data".
  */
 export function UnitFootLine({ id, onShow }: { id: number; onShow?: () => void }) {
-  const t = useT();
   const f = useAsync(() => unitFact(id), String(id));
+  return <FootLine f={f} onShow={onShow} />;
+}
+
+/** the same line for any spot (a listing with no shopfront): the nearest pavement within 40 m */
+export function SpotFootLine({ lon, lat, onShow }: { lon: number; lat: number; onShow?: () => void }) {
+  const s = useAsync(() => spotFoot(lon, lat, false), `${lon},${lat}`);
+  return <FootLine f={s === undefined ? undefined : s?.fact ?? null} onShow={onShow} />;
+}
+
+/** undefined while loading, null when there is no estimate */
+function FootLine({ f, onShow }: { f: FootFact | null | undefined; onShow?: () => void }) {
+  const t = useT();
   if (f === undefined) return <p className="unit-foot none" aria-busy="true">{t("ff.outsideLabel")}…</p>;
   if (f === null)
     return (

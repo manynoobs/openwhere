@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { DataNote, useToolData } from "../common";
+import { DataNote, Locked, useToolData } from "../common";
 import { openTeams, usePlan } from "../../plan";
 import type { ToolProps } from "../types";
 import { usePrint } from "../usePrint";
@@ -7,6 +7,7 @@ import { AreaPage } from "./AreaPage";
 import { AreaTable, METRIC_KEYS, type Metric, type Row, type Sort } from "./AreaTable";
 import { HowCounted } from "./HowCounted";
 import { BusiestStreets } from "./BusiestStreets";
+import { AreaLease } from "../../listings/LeaseGroups";
 import {
   allAreas,
   brandIndex,
@@ -222,6 +223,11 @@ function Areas({ ctx }: ToolProps) {
           printing={printing}
           printLocked={!can("areas.vshk")}
           foot={<BusiestStreets ctx={ctx} areaRef={area.ref} />}
+          lease={
+            <Locked feature="areas.lease">
+              <AreaLease kind={area.kind} keyId={area.key} lon={area.lon} lat={area.lat} />
+            </Locked>
+          }
         />
       ) : (
         <div ref={enterRef}>

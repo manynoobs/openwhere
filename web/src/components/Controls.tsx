@@ -24,6 +24,8 @@ interface Props {
    * is open; `restore` is false when the sheet was touched to close it, so it stays where the finger put it.
    */
   onPanel?: (open: boolean, restore: boolean) => void;
+  /** "For lease": on, the number shown, and the toggle. Only offered while the map shows Shops. */
+  lease: { on: boolean; shown: number | null; toggle: () => void };
 }
 
 const LOOKS: [Appearance, Key, IconName][] = [
@@ -68,7 +70,7 @@ function LanguageSwitch() {
 }
 
 // Map controls, top right: what the map shows (Shops, Shop lifespan or Footfall), Filters, appearance, About.
-export function Controls({ mode, setMode, filters, setFilters, shown, meta, appearance, setAppearance, toolNote, plan, onPanel }: Props) {
+export function Controls({ mode, setMode, filters, setFilters, shown, meta, appearance, setAppearance, toolNote, plan, onPanel, lease }: Props) {
   const t = useT();
   const [open, setOpen] = useState<"filters" | "about" | "look" | null>(null);
   // a closing popover stays a moment to shrink back into its button, the way it came out
@@ -145,6 +147,13 @@ export function Controls({ mode, setMode, filters, setFilters, shown, meta, appe
         </button>
         <button aria-pressed={mode === "footfall"} onClick={() => setMode("footfall")} title={t("foot.modeTitle")}>{t("foot.mode")}</button>
       </div>
+      {mode === "shops" && (
+        <button className="iconbtn glass leasebtn" aria-pressed={lease.on} title={t("lease.buttonTitle")} onClick={lease.toggle}>
+          <Icon name="lease" />
+          {t("lease.button")}
+          {lease.on && lease.shown != null && <span className="count num">{fmt.num(lease.shown)}</span>}
+        </button>
+      )}
       <div style={{ position: "relative" }}>
         <button className="iconbtn glass" aria-expanded={open === "filters"} onClick={() => setOpen(open === "filters" ? null : "filters")}>
           <Icon name="filter" />

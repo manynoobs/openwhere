@@ -5,6 +5,9 @@ import type { Period } from "./footfall/data";
 import { FootLegend, PeriodBar } from "./components/Footfall";
 import { Search } from "./components/Search";
 import { Controls } from "./components/Controls";
+import { LeaseLegend } from "./listings/Legend";
+import { ListingCard } from "./listings/ListingCard";
+import { LEASE_OFF, loadListings, passes as leasePasses, toCollection, type Band, type LeaseState, type Listing, type ListingsFile } from "./listings/data";
 import { Legend, YearBar } from "./components/Bottom";
 import { UnitPanel, type UnitLinks } from "./components/UnitPanel";
 import { CompareSheet } from "./components/Compare";
@@ -24,7 +27,7 @@ import { brandName, type AreasFile, type BrandsFile } from "./tools/files";
 import { unitKey, useShortlist } from "./shortlist";
 import { openTeams, usePlan, useTeamsSheet } from "./plan";
 import { useAppearance } from "./theme";
-import { cuisineLabel, fmt, namePair, priceBandLabel, stationLabel, t, useLang, useT } from "./i18n";
+import { cuisineLabel, districtLabel, fmt, namePair, priceBandLabel, stationLabel, t, useLang, useT } from "./i18n";
 import { DEFAULT_FILTERS, normName, YEARS, type Filters, type Meta, type UnitProps } from "./types";
 
 const TeamsSheet = lazy(() => import("./components/TeamsSheet").then((m) => ({ default: m.TeamsSheet })));
@@ -65,10 +68,23 @@ function passes(u: UnitProps, i: number, f: Filters, brandIds: Set<number> | nul
 // #shop=399 opens a shopfront; &mode=lifespan or &mode=footfall (with &when=lunch|eve|weekend); a tool
 // is #tool=<id>&<its params>, written without "tool=" when one of its params is named after it, so Site
 // check keeps its old form #site=lon,lat,r,cu.
-const RESERVED = new Set(["shop", "mode", "tool", "when"]);
+const RESERVED = new Set(["shop", "mode", "tool", "when", "lease", "lf", "ls", "lr"]);
 const WHEN: Record<string, Period> = { lunch: "wd_lunch", eve: "wd_eve", weekend: "we_pm" };
 const WHEN_OF: Record<Period, string> = { all: "", wd_lunch: "lunch", wd_eve: "eve", we_pm: "weekend" };
 const modeOf = (q: URLSearchParams): MapMode => (q.get("mode") === "lifespan" ? "lifespan" : q.get("mode") === "footfall" ? "footfall" : "shops");
+/** &lease=1 turns "For lease" on (Shops mode), with &lf=street|upstairs and &ls=s|m|l, &lr=s|m|l when filters are set */
+const BANDS: Band[] = ["s", "m", "l"];
+function leaseOf(q: URLSearchParams): LeaseState {
+  const f = q.get("lf");
+  const sz = q.get("ls") as Band;
+  const rt = q.get("lr") as Band;
+  return {
+    on: q.get("lease") === "1" && modeOf(q) === "shops",
+    floor: f === "street" || f === "upstairs" ? f : "all",
+    size: BANDS.includes(sz) ? sz : "any",
+    rent: BANDS.includes(rt) ? rt : "any",
+  };
+}
 function readHash() {
   const q = new URLSearchParams(window.location.hash.slice(1));
   const params: Record<string, string> = {};
@@ -79,17 +95,24 @@ function readHash() {
     shop: q.has("shop") ? Number(q.get("shop")) : null,
     mode: modeOf(q),
     period: WHEN[q.get("when") ?? ""] ?? ("all" as Period),
+    lease: leaseOf(q),
     tool,
     params: tool ? params : {},
   };
 }
-function writeHash(shop: number | null, tool: string | null, params: Record<string, string>, mode: MapMode, period: Period) {
+function writeHash(shop: number | null, tool: string | null, params: Record<string, string>, mode: MapMode, period: Period, lease: LeaseState) {
   const q = new URLSearchParams();
   if (shop != null) q.set("shop", String(shop));
   if (tool && !(tool in params)) q.set("tool", tool);
   if (tool) for (const [k, v] of Object.entries(params)) q.set(k, v);
   if (mode !== "shops") q.set("mode", mode);
   if (mode === "footfall" && WHEN_OF[period]) q.set("when", WHEN_OF[period]);
+  if (lease.on && mode === "shops") {
+    q.set("lease", "1");
+    if (lease.floor !== "all") q.set("lf", lease.floor);
+    if (lease.size !== "any") q.set("ls", lease.size);
+    if (lease.rent !== "any") q.set("lr", lease.rent);
+  }
   // commas stay readable in shared links
   const s = q.toString().replace(/%2C/g, ",");
   return s ? `#${s}` : "";
@@ -188,6 +211,10 @@ export default function App() {
   const [footPlaying, setFootPlaying] = useState(false);
   const [filters, setFilters] = useState<Filters>(DEFAULT_FILTERS);
   const [selected, setSelected] = useState<UnitProps | null>(null);
+  // shops for lease: the layer's switch and filters, the listings file (undefined until asked for, null if it failed) and the open listing
+  const [lease, setLease] = useState<LeaseState>(LEASE_OFF);
+  const [listings, setListings] = useState<ListingsFile | null | undefined>(undefined);
+  const [listing, setListing] = useState<Listing | null>(null);
   const [place, setPlace] = useState<{ props: PlaceProps; at: [number, number] } | null>(null);
   const [pinned, setPinned] = useState<number[]>([]);
   const [compareOpen, setCompareOpen] = useState(false);
@@ -273,6 +300,8 @@ export default function App() {
     (m: MapMode, period?: Period) => {
       setHeat(m === "lifespan");
       setFoot((f) => ({ on: m === "footfall", period: period ?? f.period }));
+      // For lease belongs to Shops: Lifespan and Footfall turn it off
+      if (m !== "shops") setLease((l) => (l.on ? { ...l, on: false } : l));
       if (m === "footfall") setPlaying(false);
       else setFootPlaying(false);
     },
@@ -346,6 +375,7 @@ export default function App() {
     (u: UnitProps, fly = true) => {
       detailOpen.current = true;
       setPlace(null);
+      setListing(null);
       // the open shop is always drawn (lifted above the rest), so Filters stay as the user set them
       setSelected(u);
       if (fly && u.lon != null && u.lat != null) handle?.flyTo(u.lon, u.lat);
@@ -359,6 +389,7 @@ export default function App() {
     detailOpen.current = false;
     setSelected(null);
     setPlace(null);
+    setListing(null);
   }, [setDetent]);
   const select = useCallback(
     (id: number | null, props?: UnitProps) => {
@@ -424,7 +455,7 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dark]);
 
-  const panelOpen = selected != null || place != null;
+  const panelOpen = selected != null || place != null || listing != null;
   const togglePin = () => {
     if (!selected) return;
     setPinned((p) => (p.includes(selected.id) ? p.filter((x) => x !== selected.id) : p.length >= 3 ? p : [...p, selected.id]));
@@ -446,6 +477,85 @@ export default function App() {
   const [toolLit, setToolLit] = useState(false);
   const scoped = useMemo(() => (handle && toolId ? scopeMap(handle, toolId, setToolLit) : null), [handle, toolId]);
   useEffect(() => () => scoped?.dispose(), [scoped]);
+
+  // ---- shops for lease ---------------------------------------------------------------------------------
+  // the file loads the first time the layer is on; the layer is one overlay above the shop pins (which step back)
+  useEffect(() => {
+    if (!lease.on || listings !== undefined) return;
+    loadListings().then(setListings, () => setListings(null));
+  }, [lease.on, listings]);
+  const leaseShown = useMemo(() => (listings ? listings.items.filter((l) => leasePasses(l, lease)) : []), [listings, lease]);
+  const leaseShownRef = useRef(leaseShown);
+  leaseShownRef.current = leaseShown;
+  const openListing = useCallback(
+    (l: Listing) => {
+      detailOpen.current = true;
+      setPlace(null);
+      setSelected(null);
+      setListing(l);
+      handle?.flyTo(l.lon, l.lat, { zoom: 17.5 });
+    },
+    [handle],
+  );
+  const openListingRef = useRef(openListing);
+  openListingRef.current = openListing;
+  const openListingById = useCallback(
+    (id: string) => {
+      loadListings().then(
+        (f) => {
+          const l = f?.items.find((x) => x.id === id);
+          if (!l) return;
+          setListings(f);
+          // from a tool: the layer comes on (in Shops) so the pin the card is about is on the map
+          setMode("shops");
+          setLease((s) => ({ ...s, on: true }));
+          openListingRef.current(l);
+        },
+        () => {},
+      );
+    },
+    [setMode],
+  );
+  const leaseLayer = lease.on && !!listings;
+  useEffect(() => {
+    if (!handle) return;
+    if (!leaseLayer) return handle.setOverlay("lease", null);
+    handle.setOverlay("lease", toCollection(leaseShown, dark), {
+      circle: { radius: 6, strokeWidth: 2 },
+      priority: true,
+      onClick: (p) => {
+        const l = leaseShownRef.current.find((x) => x.id === p.id);
+        if (l) openListingRef.current(l);
+      },
+    });
+  }, [handle, leaseLayer, leaseShown, dark]);
+  // a ring around the open listing, even when the filters would hide its pin
+  useEffect(() => {
+    if (!handle) return;
+    if (!listing || !lease.on) return handle.setOverlay("lease-open", null);
+    handle.setOverlay(
+      "lease-open",
+      { type: "FeatureCollection", features: [{ type: "Feature", geometry: { type: "Point", coordinates: [listing.lon, listing.lat] }, properties: {} }] },
+      { circle: { radius: 11, opacity: 0, strokeColor: dark ? "#f2f2f5" : "#1d1d1f", strokeWidth: 2 } },
+    );
+  }, [handle, listing, lease.on, dark]);
+  // the shop pins step back while the layer is on (a tool that lights its own set takes the map's highlight first)
+  const leaseDim = useRef(false);
+  useEffect(() => {
+    if (!handle || toolLit) return;
+    if (leaseLayer) {
+      handle.highlight({ context: [-1] });
+      leaseDim.current = true;
+    } else if (leaseDim.current) {
+      handle.highlight(null);
+      leaseDim.current = false;
+    }
+  }, [handle, leaseLayer, toolLit]);
+  // the card closes when the layer goes off
+  useEffect(() => {
+    if (!lease.on && listing) closeDetail();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lease.on]);
 
   const checkSpot = useCallback(
     (lon: number, lat: number, cuisine: string) => {
@@ -474,6 +584,7 @@ export default function App() {
         const u = byId.get(id);
         if (u) open(u);
       },
+      openListing: openListingById,
       selectedUnitId: selected?.id ?? null,
       openTool,
       goHome,
@@ -485,7 +596,7 @@ export default function App() {
       loadFacilities,
       shortlist,
     };
-  }, [scoped, toolId, all, byId, meta, mapFilters, year, mode, dark, narrow, toolParams, open, selected, openTool, goHome, shortlist]);
+  }, [scoped, toolId, all, byId, meta, mapFilters, year, mode, dark, narrow, toolParams, open, selected, openTool, goHome, shortlist, openListingById]);
 
   const activeTool = toolById(toolId);
   toolOpenRef.current = !!toolId;
@@ -562,6 +673,7 @@ export default function App() {
       const h = readHash();
       // the address names the map mode (back and forward step through mode changes)
       setMode(h.mode, h.mode === "footfall" ? h.period : undefined);
+      setLease(h.lease);
       const u = h.shop != null ? byId.get(h.shop) : undefined;
       if (h.tool) {
         setToolId(h.tool);
@@ -579,7 +691,7 @@ export default function App() {
   }, [all, byId, handle]);
   useEffect(() => {
     if (!hashRead.current) return;
-    const hash = writeHash(selected?.id ?? null, toolId, toolParams, mode, foot.period);
+    const hash = writeHash(selected?.id ?? null, toolId, toolParams, mode, foot.period, lease);
     if (hash === window.location.hash) return;
     // a new map mode or period is a step back can return to; everything else replaces the entry
     const was = new URLSearchParams(window.location.hash.slice(1));
@@ -588,7 +700,7 @@ export default function App() {
     const url = hash || window.location.pathname + window.location.search;
     if (step && !footPlaying) history.pushState(null, "", url);
     else history.replaceState(null, "", url);
-  }, [selected, toolId, toolParams, mode, foot.period, footPlaying]);
+  }, [selected, toolId, toolParams, mode, foot.period, footPlaying, lease]);
 
   if (failed) {
     return (
@@ -692,6 +804,7 @@ export default function App() {
           onPlaceClick={(props, at) => {
             detailOpen.current = true;
             setSelected(null);
+            setListing(null);
             setPlace({ props, at });
           }}
         />
@@ -720,6 +833,7 @@ export default function App() {
         setAppearance={setAppearance}
         plan={plan.plan}
         toolNote={toolLit && activeTool ? activeTool.title : null}
+        lease={{ on: lease.on, shown: listings ? leaseShown.length : null, toggle: () => setLease((l) => ({ ...l, on: !l.on })) }}
         onPanel={onTopPanel}
       />
 
@@ -731,7 +845,11 @@ export default function App() {
           </>
         ) : (
           <>
-            <Legend heat={heat} stops={meta?.heat.stops ?? null} district={meta?.heat.district} year={year} />
+            {lease.on ? (
+              <LeaseLegend state={lease} set={setLease} data={listings} shown={leaseShown.length} dark={dark} narrow={narrow} />
+            ) : (
+              <Legend heat={heat} stops={meta?.heat.stops ?? null} district={meta?.heat.district} year={year} />
+            )}
             {!heat && <YearBar year={year} setYear={setYear} playing={playing} setPlaying={setPlaying} />}
           </>
         )}
@@ -758,7 +876,7 @@ export default function App() {
         />
       )}
 
-      <DetailShell open={panelOpen} tucked={topPanel} narrow={narrow} label={place ? t("app.place") : t("app.shopfront")} onClose={closeDetail}>
+      <DetailShell open={panelOpen} tucked={topPanel} narrow={narrow} label={place ? t("app.place") : listing ? t("lease.card") : t("app.shopfront")} onClose={closeDetail}>
         {place ? (
           <PlaceCard
             place={place.props}
@@ -771,6 +889,15 @@ export default function App() {
             onShowBrand={() => setBrandShown((b) => (b === place.props.b ? null : place.props.b ?? null))}
             onClose={closeDetail}
             onCheck={() => checkSpot(place.at[0], place.at[1], "")}
+          />
+        ) : listing ? (
+          <ListingCard
+            listing={listing}
+            district={districtLabel(listing.d, meta?.district_names?.[listing.d] ?? listing.d)}
+            sources={listings?.sources ?? []}
+            dark={dark}
+            onOpenShop={listing.unit != null && byId.has(listing.unit) ? () => open(byId.get(listing.unit!)!) : null}
+            onClose={closeDetail}
           />
         ) : (
           <UnitPanel

@@ -66,6 +66,8 @@ export interface ToolContext {
 
   /** open a shopfront's card on the right, flying to it */
   openUnit(id: number): void;
+  /** open a shop for lease's card, flying to it and turning the For lease layer on */
+  openListing(id: string): void;
   selectedUnitId: number | null;
   openTool(id: string, params?: Record<string, string>): void;
   /** back to Home */

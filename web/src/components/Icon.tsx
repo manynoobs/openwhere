@@ -11,6 +11,7 @@ const paths = {
   target: <><circle cx="10" cy="10" r="6.5" /><circle cx="10" cy="10" r="2" /><path d="M10 1.5v3M10 15.5v3M1.5 10h3M15.5 10h3" /></>,
   places: <><path d="M10 17s-5-4.6-5-8.5a5 5 0 0 1 10 0c0 3.9-5 8.5-5 8.5z" /><circle cx="10" cy="8.5" r="1.8" /></>,
   pin: <><path d="M10 17v-4.2" /><path d="M6.2 12.8h7.6l-1.3-3.1V4.5h-5v5.2z" /></>,
+  lease: <><path d="M3.5 4.5v5l7 7 6-6-7-7h-5z" /><circle cx="7" cy="8" r="1" fill="currentColor" stroke="none" /></>,
   check: <path d="M5 10.5 8.5 14 15 6.5" />,
   back: <path d="M12 5.5 7.5 10l4.5 4.5" />,
   bookmark: <path d="M6 3.5h8a1 1 0 0 1 1 1v12l-5-3.2-5 3.2v-12a1 1 0 0 1 1-1z" />,

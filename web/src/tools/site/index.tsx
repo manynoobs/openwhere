@@ -16,6 +16,7 @@ import { usePrint } from "../usePrint";
 import { SiteCheck, type SiteState } from "./SiteCheck";
 import { ChainsGroup, MyBrandGroup, PlacesGroup, RentGroup } from "./SiteExtras";
 import { FootGroup } from "./FootGroup";
+import { SiteLease } from "../../listings/LeaseGroups";
 import { spotFoot, useAsync } from "../footfall";
 import "./site.css";
 
@@ -336,6 +337,14 @@ function SiteTool({ ctx }: ToolProps) {
                 if (ctx.narrow) ctx.setSheet("peek");
               }}
             />
+          )
+        }
+        lease={
+          result &&
+          has && (
+            <Locked feature="site.lease">
+              <SiteLease ctx={ctx} lon={site.lon!} lat={site.lat!} />
+            </Locked>
           )
         }
         mine={

@@ -25,11 +25,13 @@ interface Props {
   printLocked: boolean;
   /** Busiest streets, by the footfall estimate */
   foot?: React.ReactNode;
+  /** Shops for lease (Teams) */
+  lease?: React.ReactNode;
 }
 
 const LAST3 = [8, 9, 10]; // 2024, 2025, 2026
 
-export function AreaPage({ area, hk, districtName, hold, bands, chains, enterRef, onBack, onShowMap, onFeed, onBrand, onPrint, printing, printLocked, foot }: Props) {
+export function AreaPage({ area, hk, districtName, hold, bands, chains, enterRef, onBack, onShowMap, onFeed, onBrand, onPrint, printing, printLocked, foot, lease }: Props) {
   const t = useT();
   const s = area.stats;
   const [main, second] = namePair(area);
@@ -134,6 +136,8 @@ export function AreaPage({ area, hk, districtName, hold, bands, chains, enterRef
       </Group>
 
       {foot}
+
+      {lease}
 
       <Disclosure title={t("areas.chainsHere")} aside={chains.length ? fmt(chains.length) : undefined}>
         {chains.length ? (

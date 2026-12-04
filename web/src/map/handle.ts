@@ -43,6 +43,8 @@ export interface OverlayStyle {
   label?: { field: string; minzoom?: number; size?: number };
   /** clicking a feature of this overlay (shop pins under it still win) */
   onClick?: (properties: Record<string, unknown>, lngLat: [number, number]) => void;
+  /** with onClick: this overlay's points are tapped before the shop pins under them (a layer that sits on top of the shops) */
+  priority?: boolean;
 }
 
 export type PointPick = (lon: number, lat: number, unit?: UnitProps) => void;

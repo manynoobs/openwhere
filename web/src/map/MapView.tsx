@@ -497,8 +497,8 @@ export function MapView(p: Props) {
       const ls = placeLayers();
       return ls.length ? map.queryRenderedFeatures(box(pt, 6), { layers: ls })[0] : undefined;
     };
-    const pickOverlay = (pt: maplibregl.Point) => {
-      const ls = [...overlays].filter(([, s]) => s.onClick).flatMap(([id]) => ovLayers(id)).filter((l) => map.getLayer(l));
+    const pickOverlay = (pt: maplibregl.Point, top = false) => {
+      const ls = [...overlays].filter(([, s]) => s.onClick && (!top || s.priority)).flatMap(([id]) => ovLayers(id)).filter((l) => map.getLayer(l));
       if (!ls.length) return undefined;
       const f = map.queryRenderedFeatures(box(pt, 4), { layers: ls })[0];
       if (!f) return undefined;
@@ -538,8 +538,9 @@ export function MapView(p: Props) {
         latest.current.onPlaceHover(null);
         return;
       }
-      const f = pick(e.point);
-      const pl = f ? undefined : pickPlace(e.point);
+      const over = pickOverlay(e.point, true);
+      const f = over ? undefined : pick(e.point);
+      const pl = f || over ? undefined : pickPlace(e.point);
       latest.current.onPlaceHover(pl ? { x: e.point.x, y: e.point.y, place: pl.properties as PlaceProps } : null);
       const id = (f?.id as number | undefined) ?? null;
       if (id !== hovered) {
@@ -554,7 +555,7 @@ export function MapView(p: Props) {
           pinLift.show(id!, coords, f.properties as UnitProps, latest.current.year, f.layer.id === "unit-badge-comp" ? "comp" : "base");
         } else pinLift.hide();
       }
-      map.getCanvas().style.cursor = pickFn ? "crosshair" : id != null || pl || (!f && pickOverlay(e.point)) ? "pointer" : "";
+      map.getCanvas().style.cursor = pickFn ? "crosshair" : id != null || pl || over || (!f && pickOverlay(e.point)) ? "pointer" : "";
       latest.current.onHover({ x: e.point.x, y: e.point.y, props: f?.properties as UnitProps | undefined, lngLat: [e.lngLat.lng, e.lngLat.lat] });
     });
     // feedback on press, before the click lands
@@ -575,6 +576,14 @@ export function MapView(p: Props) {
     map.on("click", (e) => {
       if (!ready.current) return;
       const f = pick(e.point);
+      if (!pickFn) {
+        // an overlay that sits on top of the shops (shops for lease) takes the tap first
+        const over = pickOverlay(e.point, true);
+        if (over) {
+          over.style.onClick!(over.f.properties, [e.lngLat.lng, e.lngLat.lat]);
+          return;
+        }
+      }
       if (pickFn) {
         pickFn(e.lngLat.lng, e.lngLat.lat, f?.properties as UnitProps | undefined);
         return;
