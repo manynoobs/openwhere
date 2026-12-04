@@ -29,3 +29,6 @@ web/tsconfig.tsbuildinfo
 # the dev server's Ask the map address (no secrets)
 !web/.env.development
 *.local.md
+
+# wrangler local state
+.wrangler/
