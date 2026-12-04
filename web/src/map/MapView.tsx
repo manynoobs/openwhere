@@ -147,7 +147,9 @@ export function MapView(p: Props) {
       if (credit) document.documentElement.style.setProperty("--credit-h", `${credit.offsetHeight}px`);
     });
     if (credit) creditRo.observe(credit);
-    if (import.meta.env.DEV) (window as unknown as { __map: MLMap }).__map = map;
+    // dev, or a recording session opened with ?demo: the map instance on window.__map, so a script can
+    // move the camera exactly (flyTo/easeTo) and find a place's screen position (map.project)
+    if (import.meta.env.DEV || new URLSearchParams(window.location.search).has("demo")) (window as unknown as { __map: MLMap }).__map = map;
 
     let hovered: number | null = null;
     let baseLook = dark ? "dark" : "light";
