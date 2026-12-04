@@ -81,7 +81,29 @@ Output in `web/public/data/listings/`:
 
 Only medians and counts are summarised; nothing is scored or ranked.
 
-## In the app (built after the data)
+## In the app
 
-Wording follows the rest of the app: only what the records show, asking rents are "asking", unknown is
-"No data". No advice, no scores.
+Wording follows the rest of the app: only what the records show; rents are always "asking rent"; unknown is
+"No data" / 「沒有資料」. No advice, no scores, no "cheap" or "good value". All text through `web/src/i18n/en.ts`
+and `zh.ts`. Links out to the source listing are fine; the app itself makes no outside requests. No photos.
+
+**Free**
+1. A "For lease" / 「放租」 toggle button beside Filters (top right, same `iconbtn glass` style, `aria-pressed`,
+   a count badge). Shops mode only; switching to Lifespan or Footfall turns it off. Address bar `lease=1`, plus
+   `lf=street|upstairs` and `ls=s|m|l` and `lr=s|m|l` when filters are set.
+2. When on, the listings are an overlay (`MapHandle.setOverlay("lease", ...)`), one colour for street-level, a second
+   for upstairs, a neutral one for other/mall, drawn above shop pins; the shop pins step back.
+3. A small legend panel (like the footfall legend): floor (All / Street level / Upstairs), size (Any / under 500 /
+   500 to 1,500 / over 1,500 sq ft), asking rent (Any / under HK$30,000 / HK$30,000 to 80,000 / over HK$80,000),
+   the count shown, the sources and the collection date.
+4. Tapping a listing opens a card: address, floor, size, asking rent a month, HK$ per sq ft, "rent includes rates
+   or management fee" when `incl`, listed since; the pavement outside (the footfall estimate, as the shop card shows
+   it); "Open this shopfront" when `unit` is set (opens the existing shop card with its sign history); a link per
+   source ("See the listing on Centaline"). Teams adds the latest recorded lease of the unit (`last`) and the
+   district's median asking HK$ per sq ft for street-level listings (`areas.json`), as plain figures.
+
+**Teams** (new features in `plan.ts` and `public/plans.json`)
+- `site.lease`: Site check gains "For lease within 300 m": the count by floor and the nearest eight (address, floor,
+  size, asking rent, distance); tapping one flies there and opens its card.
+- `areas.lease`: an Area page gains "Shops for lease": street-level count, median asking HK$ per sq ft (5 or more
+  listings, else "No data"), median size, and the collection date.
