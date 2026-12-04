@@ -5,7 +5,6 @@ Goal: collect every shopfront advertised for lease in Hong Kong from these sourc
 **Your sources:** Portals: 28Hse (28hse.com, shops for rent), Squarefoot (squarefoot.com.hk, shops for lease), Spacious (spacious.hk, retail for rent), OneDay (oneday.com.hk, shops) only if the others are done. Source ids: `28hse`, `squarefoot`, `spacious`, `oneday`. 28Hse first.
 
 ## How to work
-- If Codex says the configured model is not supported with a ChatGPT account, run it with `-m gpt-5.6-sol` (that one works on this account).
 - Repository: https://github.com/manynoobs/openwhere . Clone it (or `git fetch`) and create branch `listings-portals` from `origin/main`.
   Work only inside `hk-rent-scraper/`. Do not touch any other folder.
 - Write one script per source as described in the contract below, run it once for real, and fill the README section with the real counts.
