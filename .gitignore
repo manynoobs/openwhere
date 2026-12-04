@@ -22,3 +22,8 @@ data/osm_facilities.json
 data/openrice/
 web/tsconfig.tsbuildinfo
 *.local.md
+
+# local secrets (API keys): never committed
+.env
+.env.*
+*.local.md
