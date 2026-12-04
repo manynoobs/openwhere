@@ -1,6 +1,12 @@
 """Rents bid for Housing Authority shops and market stalls.
 
+    python ha.py listings  # -> out/listings_ha.csv (current tenders)
     python ha.py           # -> out/ha_awards.csv
+
+The listings/tenders command reads the public notice page JSON, includes only open
+shops and stalls, and keeps a dated JSON snapshot without contact numbers. Dates and
+closing times use Hong Kong time. Reference rents are guidance for different trades,
+so the listings CSV leaves rent empty. The default command still reads awards.
 
 The Housing Authority lets the shops, market stalls and factory units in its estates by
 tender, and each month lists the premises let: the estate, the unit, its area and the
@@ -23,6 +29,11 @@ them.
 Standard library only; Python 3.9 or newer.
 """
 import csv
+import gzip
+import html
+import json
+import urllib.parse
+import urllib.robotparser
 import random
 import re
 import sys
@@ -31,7 +42,7 @@ import urllib.error
 import urllib.request
 import zlib
 from collections import Counter
-from datetime import date, datetime
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
@@ -144,6 +155,130 @@ def awards(pdf):
                    "rent_per_sqft": rent and round(rent / area[0] / SQFT, 1)}
 
 
+TENDERS_URL = "https://www.housingauthority.gov.hk/en/commercial-properties/tender-notices-and-awards/index.html"
+
+LISTING_COLS = "source id url collected published building_tc building_en address_tc address_en street_tc street_en street_no district floor_class floor_text unit_text size_sqft size_basis rent rent_per_sqft rent_inclusive lat lon suited_to frontage_ft".split()
+AGENT = "hk-rent-scraper/0.1"
+
+
+class PublicClient:
+    """Only browser-visible public resources, respecting robots and one request/second."""
+    def __init__(self):
+        self.robots = {}
+        self.last = 0
+
+    def request(self, url):
+        for attempt in range(4):
+            time.sleep(max(0, 1 - (time.monotonic() - self.last)))
+            self.last = time.monotonic()
+            try:
+                req = urllib.request.Request(url, headers={"User-Agent": AGENT})
+                with urllib.request.urlopen(req, timeout=60) as response:
+                    body = response.read()
+                if any(word in body.lower() for word in
+                       (b"captcha", b"access denied", b"verify you are human", b"sign in to continue")):
+                    raise SystemExit(f"Stopped: access wall at {url}")
+                return body
+            except urllib.error.HTTPError as error:
+                if error.code not in (429, 500, 502, 503, 504):
+                    raise
+                time.sleep(5 * 2 ** attempt)
+        raise SystemExit(f"Stopped: repeated 429/5xx at {url}")
+
+    def get(self, url):
+        parts = urllib.parse.urlsplit(url)
+        origin = f"{parts.scheme}://{parts.netloc}"
+        if origin not in self.robots:
+            parser = urllib.robotparser.RobotFileParser()
+            try:
+                body = self.request(origin + "/robots.txt")
+                parser.parse(body.decode("utf-8", errors="replace").splitlines())
+            except urllib.error.HTTPError as error:
+                if error.code != 404:
+                    raise SystemExit(f"Stopped: robots.txt HTTP {error.code} at {origin}")
+                parser.parse([])
+            self.robots[origin] = parser
+        if not self.robots[origin].can_fetch(AGENT, url):
+            raise SystemExit(f"Stopped: robots.txt disallows {url}")
+        try:
+            return self.request(url)
+        except urllib.error.HTTPError as error:
+            raise SystemExit(f"Stopped: HTTP {error.code} at {url}")
+
+
+def plain(value):
+    return " ".join(html.unescape(re.sub(r"<[^>]*>", " ", value or "")).split())
+
+
+def save_listings(rows, notices, today):
+    rows = sorted(rows, key=lambda r: r["id"])
+    RAW.mkdir(parents=True, exist_ok=True)
+    snapshot = {"collected": today.isoformat(), "listings": rows, "notices": notices}
+    with gzip.open(RAW / f"{today:%Y%m%d}.json.gz", "wt", encoding="utf-8") as f:
+        json.dump(snapshot, f, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    OUT.mkdir(exist_ok=True)
+    path = OUT / "listings_ha.csv"
+    with path.open("w", newline="", encoding="utf-8") as f:
+        writer = csv.DictWriter(f, fieldnames=LISTING_COLS, restval="")
+        writer.writeheader()
+        writer.writerows(rows)
+    print(f"{len(rows)} current shop/stall tenders -> {path}")
+
+
+def tender_rows(notices, today):
+    """Reference rents are trade-specific guidance, not asking rents; leave rent empty."""
+    found = {}
+    for tender in notices:
+        published = tender["issueDate"][:10]
+        closes = tender["endDate"][:10]
+        # HA's page specifies a 10am Hong Kong closing time, not the JSON's midnight.
+        closing = datetime.fromisoformat(closes + "T10:00:00+08:00")
+        now = datetime.now(timezone(timedelta(hours=8)))
+        if published > today.isoformat() or closing <= now:
+            continue
+        unit = plain(tender["shopNo"]["en"])
+        if not re.search(r"\b(shop|shopstall|stall)\b", unit, re.I):
+            continue
+        estate = plain(tender["estateOrShopCtrName"]["en"])
+        estate_tc = plain(tender["estateOrShopCtrName"]["zh-Hant"])
+        area = re.search(r"\d+(?:\.\d+)?", plain(tender["shopArea"]["en"]))
+        floor = re.search(r"(?:LG|UG|G|B|\d+)\s*/\s*F", unit, re.I)
+        found[str(tender["tenderId"])] = {
+            "source": "ha", "id": str(tender["tenderId"]),
+            "url": TENDERS_URL, "collected": today.isoformat(), "published": published,
+            "building_en": estate, "building_tc": estate_tc,
+            "address_en": f"{unit}, {estate}",
+            "address_tc": plain(tender["shopNo"]["zh-Hant"]) + " " + estate_tc,
+            "district": plain(tender["districtName"]["en"]),
+            # A ground floor inside a centre is still a mall; no street-front claim.
+            "floor_class": "mall" if re.search(r"Shopping|Commercial|Market", unit, re.I) else "other",
+            "floor_text": floor.group(0) if floor else "", "unit_text": unit,
+            "size_sqft": round(float(area.group()) * SQFT, 2) if area else "",
+            "suited_to": "|".join(plain(t["name"]["en"]) for t in tender["trade"]),
+        }
+    return list(found.values())
+
+
+def listings():
+    today = datetime.now(timezone(timedelta(hours=8))).date()
+    client = PublicClient()
+    # These are precisely the JSON resources requested by the notice page's script.
+    client.get(TENDERS_URL)
+    dropdown = json.loads(client.get("https://www.housingauthority.gov.hk/json/tender/tender_dropdown_json.json"))
+    notices = []
+    for issue in dropdown["tenderArray"]:
+        issued = datetime.strptime(issue["issue_date"], "%d/%m/%Y").date()
+        if issued > today:
+            continue
+        url = "https://www.housingauthority.gov.hk/json/tender/tender_detail/" + issued.strftime("%d%m%Y") + ".json"
+        for tender in json.loads(client.get(url))["premises"]:
+            # Keep property data, never the contact phone supplied in the response.
+            notices.append({k: v for k, v in tender.items() if k != "phoneNo"})
+    rows = tender_rows(notices, today)
+    save_listings(rows, notices, today)
+    print(f"{len(notices)} notices checked; expired/future/non-shop notices excluded; reference rents omitted")
+
+
 def main():
     RAW.mkdir(parents=True, exist_ok=True)
     (RAW / f"{date.today():%Y%m%d}.pdf").write_bytes(fetch())
@@ -163,4 +298,4 @@ def main():
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(listings() if len(sys.argv) > 1 and sys.argv[1] in ("listings", "tenders") else main())

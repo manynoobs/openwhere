@@ -196,6 +196,7 @@ python places.py                       # places layers (needs hk-places-scraper/
 python derive.py                       # brands, areas, the monthly feed; brand and station area on each shop
 python retail_brands.py                # current retail brands, using the final published areas and place layers
 python footfall.py                     # footfall estimate tiles (reads the model outputs in ../app; see below)
+python listings.py                     # shops advertised for lease (needs hk-rent-scraper/out)
 ```
 
 `footfall.py` needs the footfall model's outputs, which live in another checkout: `<source>/data/raw/footfall/<area>/segments.geojson`, `fused.csv` and `flows.csv` for the 19 areas, and `hk/src/tpedm_dcd.geojson` (`--source` defaults to `../app`, read only). Without them it prints why and writes nothing, leaving `web/public/data/footfall/` as it is. It also reads `units.geojson`, `facilities.geojson` and `areas.json`, so run it after `derive.py`. The contract is `docs/footfall-brief.md`.

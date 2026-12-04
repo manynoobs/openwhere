@@ -83,6 +83,8 @@ The data is from DATA.GOV.HK and may be kept and republished, crediting the Rati
 
 ## gpa.py: Government Property Agency
 
+`python3 gpa.py listings` (also `tenders`) reads current tenancy invitations from the public GPA Property Portal, keeps shops, and writes `out/listings_gpa.csv` and a dated snapshot. On 4 Dec 2026 it found one shop. Columns follow `docs/listings-brief.md`; area is converted from square metres, and rent is blank because it is decided by tender. The notice supplies no coordinates. Government information is subject to the portal's copyright notice.
+
 Reads the agency's open list of tenancies awarded by tender for shops, car parks, vending machines and cash machines in government buildings.
 
 ```bash
@@ -103,6 +105,8 @@ The data is from DATA.GOV.HK and may be kept and republished, crediting the Gove
 
 ## ha.py: Housing Authority
 
+`python3 ha.py listings` (also `tenders`) reads current commercial tender notices from the Housing Authority's public notice JSON and writes `out/listings_ha.csv` and a dated snapshot. On 4 Dec 2026 it found 26 shops and stalls. Columns follow `docs/listings-brief.md`; area is converted from square metres, reference rents are not asking rents and are left blank, and the notices supply no coordinates. The Housing Authority's copyright allows downloading for personal or non-commercial use.
+
 Reads the Housing Authority's notice of premises let by tender: shops, market stalls and factory units in public housing estates, with the area of each and the monthly rent the winning tender offered.
 
 ```bash
@@ -122,6 +126,8 @@ Columns: `month`, `estate`, `unit`, `kind`, `area_sqm`, `advertising_sqm`, `rent
 The Housing Authority keeps the copyright and allows downloading for personal or non-commercial use. Keep the collected files for your own analysis and do not republish them.
 
 ## link.py: leases joined to food shops
+
+Link REIT's public leasing page offers an enquiry form but no identifiable individual available units; no Link REIT listing scraper or rows were produced on 4 Dec 2026.
 
 Links each retail lease to the food business that probably took it. It reads the transactions file and the licence history from `hk-catering-scraper`, which must sit beside this folder with `fehd.py spans` already run.
 
