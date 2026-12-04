@@ -5,6 +5,7 @@ Goal: collect every shopfront advertised for lease in Hong Kong from these sourc
 **Your sources:** Agency sites: Midland ICI (midlandici.com.hk, shops for lease), Ricacorp Commercial (ricacorp.com.hk, shops), Hongkong Property Services (hkp.com.hk, shops). Source ids: `midland`, `ricacorp`, `hkp`. These are the biggest after Centaline, so do Midland first.
 
 ## How to work
+- If Codex says the configured model is not supported with a ChatGPT account, run it with `-m gpt-5.6-sol` (that one works on this account).
 - Repository: https://github.com/manynoobs/openwhere . Clone it (or `git fetch`) and create branch `listings-windows` from `origin/main`.
   Work only inside `hk-rent-scraper/`. Do not touch any other folder.
 - Write one script per source as described in the contract below, run it once for real, and fill the README section with the real counts.
