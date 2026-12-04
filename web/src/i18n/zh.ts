@@ -933,7 +933,7 @@ export const zh: Record<Key, string> = {
   "lease.askingRent": "每月叫價租金",
   "lease.askingPsf": "每呎叫價租金",
   "lease.sizeLabel": "面積",
-  "lease.since": "刊登日期",
+  "lease.since": "首次收錄",
   "lease.incl": "租金已包差餉或管理費。",
   "lease.openShop": "打開這個舖位",
   "lease.seeOn": "在{src}查看放租資料",

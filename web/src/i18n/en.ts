@@ -932,7 +932,7 @@ export const en = {
   "lease.askingRent": "Asking rent a month",
   "lease.askingPsf": "Asking rent per sq ft",
   "lease.sizeLabel": "Size",
-  "lease.since": "Listed since",
+  "lease.since": "First seen by OpenWhere",
   "lease.incl": "Rent includes rates or management fee.",
   "lease.openShop": "Open this shopfront",
   "lease.seeOn": "See the listing on {src}",

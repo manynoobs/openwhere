@@ -52,3 +52,12 @@
   .topright:has(.leasebtn) { gap: 6px; }
   .topright:has(.leasebtn) .iconbtn { width: 38px; }
 }
+
+/* phone: the general legend rules (a one-line flex row, a narrow caption) are for the shop legend;
+   this panel stacks its head and key, and the button leaves its count to the panel */
+@media (max-width: 720px) {
+  .legend.leaselegend { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; }
+  html .legend.leaselegend .cap { width: auto; max-width: none; white-space: nowrap; }
+  .legend.leaselegend .ll-count { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .topright .iconbtn.leasebtn .count { display: none; }
+}
