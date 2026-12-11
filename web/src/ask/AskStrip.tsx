@@ -106,13 +106,19 @@ export function AskExamples({ onAsk }: { onAsk: (q: string) => void }) {
   const t = useT();
   const qs = [t("ask.ex.lease"), t("ask.ex.brand"), t("ask.ex.area")];
   return (
-    <div className="ask-examples" role="group" aria-label={t("ask.label")}>
-      <span className="ask-examples-h">{t("ask.label")}</span>
-      {qs.map((q) => (
-        <button key={q} type="button" onClick={() => onAsk(q)}>
-          {q}
-        </button>
-      ))}
-    </div>
+    <section className="ask-examples" aria-labelledby="ask-ex-h">
+      <h3 id="ask-ex-h" className="ask-examples-h">{t("ask.label")}</h3>
+      <ul>
+        {qs.map((q) => (
+          <li key={q}>
+            <button type="button" onClick={() => onAsk(q)}>
+              <Icon name="search" size={14} />
+              <span>{q}</span>
+              <Icon name="chevron" size={12} />
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

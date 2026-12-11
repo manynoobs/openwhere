@@ -134,3 +134,34 @@ html:lang(zh) .ffsteps span { font-size: 11.5px; }
   .ffsw.wide { height: 12px; }
   .ffcard { width: min(288px, calc(100vw - 24px)); }
 }
+
+/* ---------- accuracy: a button in the legend, a panel above it ---------- */
+.fflegend { position: relative; }
+.fflegend .cap { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.ffacc-btn {
+  flex: none; border: 0; border-radius: 999px; padding: 3px 9px; font: inherit; font-size: 11.5px; font-weight: 600;
+  color: var(--ink); background: var(--fill); cursor: pointer; white-space: nowrap;
+}
+.ffacc-btn:hover, .ffacc-btn[aria-expanded="true"] { background: var(--fill-2); }
+.ffacc {
+  position: absolute; left: 0; bottom: calc(100% + 8px); width: 332px; max-height: min(60vh, 520px); overflow: auto;
+  padding: 14px 14px 12px; border-radius: var(--radius); box-shadow: var(--shadow); text-align: left;
+}
+.ffacc header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.ffacc h3 { margin: 0; font-size: 14px; font-weight: 600; }
+.ffacc-x { border: 0; background: var(--fill); color: var(--ink-2); width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; cursor: pointer; }
+.ffacc-big { margin: 10px 0 0; font-size: 34px; font-weight: 600; letter-spacing: -0.02em; line-height: 1; }
+.ffacc-big small { display: block; margin-top: 6px; font-size: 12px; font-weight: 450; letter-spacing: 0; color: var(--ink-3); }
+.ffacc-tx { margin: 10px 0 0; font-size: 12.5px; line-height: 1.45; color: var(--ink-2); text-wrap: pretty; }
+.ffacc-rows { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 5px; }
+.ffacc-rows li { display: grid; grid-template-columns: minmax(0, 9.5em) 1fr 2.6em; align-items: center; gap: 8px; font-size: 12px; color: var(--ink-2); }
+.ffacc-rows li > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ffacc-rows li > span:last-child { text-align: right; font-weight: 600; color: var(--ink); }
+.ffacc-rows i { height: 6px; border-radius: 3px; background: var(--fill); overflow: hidden; }
+.ffacc-rows i b { display: block; height: 100%; border-radius: 3px; background: #f5c451; }
+.ffacc-rows li.low { opacity: 0.5; }
+.ffacc-note { margin: 10px 0 0; font-size: 11.5px; color: var(--ink-3); }
+.ffnone { margin: 0 0 8px; padding: 6px 8px; border-radius: 8px; background: var(--fill); font-size: 12px; line-height: 1.35; color: var(--ink); }
+@media (max-width: 640px) {
+  .ffacc { width: auto; left: 0; right: 0; max-height: 50vh; }
+}

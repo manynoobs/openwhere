@@ -4,6 +4,7 @@
 
 import { toolById } from "../tools";
 import { CUISINE_LABEL } from "../types";
+import SAVED from "./saved.json";
 import { categoryLabel, cuisineLabel, districtLabel, fmt, priceBandLabel, stationLabel, t, type Key, type Lang } from "../i18n";
 
 /** the worker's address, set at build time; unset hides the feature */
@@ -59,8 +60,52 @@ export function looksLikeQuestion(q: string) {
 
 // ---- the request -------------------------------------------------------------------------------------------
 
+// Answers kept on the device, so a question asked before (and the demo's own questions, saved with
+// scripts/save-ask.mjs) answer at once, even with no network.
+const norm = (q: string) => q.trim().replace(/\s+/g, " ").replace(/[?？。.!！\s]+$/u, "").toLowerCase();
+const SAVED_BY_Q = new Map<string, AskReply>();
+for (const [k, v] of Object.entries(SAVED as Record<string, AskReply>)) {
+  const [lang, ...rest] = k.split("|");
+  SAVED_BY_Q.set(`${lang}|${norm(rest.join("|"))}`, v);
+}
+const KEPT = "ow.ask.kept";
+function kept(): Record<string, AskReply> {
+  try {
+    return JSON.parse(localStorage.getItem(KEPT) ?? "{}") ?? {};
+  } catch {
+    return {};
+  }
+}
+function keep(key: string, reply: AskReply) {
+  try {
+    const all = kept();
+    delete all[key];
+    all[key] = reply;
+    const keys = Object.keys(all);
+    for (const k of keys.slice(0, Math.max(0, keys.length - 50))) delete all[k];
+    localStorage.setItem(KEPT, JSON.stringify(all));
+  } catch {
+    /* storage full or blocked: the question is simply asked again next time */
+  }
+}
+
 export async function askMap(q: string, lang: Lang, signal?: AbortSignal): Promise<AskReply> {
   if ([...q].length > MAX_Q) throw "long" satisfies AskError;
+  const key = `${lang}|${norm(q)}`;
+  const saved = SAVED_BY_Q.get(key);
+  if (saved) return structuredClone(saved);
+  try {
+    const reply = await askWorker(q, lang, signal);
+    keep(key, reply);
+    return reply;
+  } catch (e) {
+    const before = kept()[key];
+    if (before && !signal?.aborted) return before;
+    throw e;
+  }
+}
+
+async function askWorker(q: string, lang: Lang, signal?: AbortSignal): Promise<AskReply> {
   const timeout = new AbortController();
   const timer = window.setTimeout(() => timeout.abort(), 20000);
   signal?.addEventListener("abort", () => timeout.abort());

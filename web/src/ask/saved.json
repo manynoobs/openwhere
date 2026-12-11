@@ -1,0 +1,288 @@
+{
+ "en|Street-level shops for lease in Mong Kok that were restaurants": {
+  "view": {
+   "tool": "lease",
+   "params": {
+    "d": "62",
+    "fl": "street",
+    "lic": "1"
+   },
+   "lease": {
+    "floor": "street"
+   }
+  },
+  "chips": [
+   {
+    "key": "tool",
+    "label": "Shops for lease"
+   },
+   {
+    "key": "p.d",
+    "label": "Mong Kok"
+   },
+   {
+    "key": "p.fl",
+    "label": "Street level"
+   },
+   {
+    "key": "p.lic",
+    "label": "Was a licensed restaurant here"
+   },
+   {
+    "key": "lease",
+    "label": "For lease"
+   }
+  ]
+ },
+ "zh|旺角有冇地舖放租，以前做過餐廳？": {
+  "view": {
+   "tool": "lease",
+   "params": {
+    "d": "62",
+    "fl": "street",
+    "lic": "1"
+   },
+   "lease": {
+    "floor": "street"
+   }
+  },
+  "chips": [
+   {
+    "key": "tool",
+    "label": "放租舖位"
+   },
+   {
+    "key": "p.d",
+    "label": "旺角"
+   },
+   {
+    "key": "p.fl",
+    "label": "地舖"
+   },
+   {
+    "key": "p.lic",
+    "label": "曾有持牌餐廳"
+   },
+   {
+    "key": "lease",
+    "label": "放租"
+   }
+  ]
+ },
+ "en|Where is TamJai SamGor in Sha Tin, and where isn’t it?": {
+  "view": {
+   "tool": "brands",
+   "params": {
+    "brand": "譚仔三哥米線",
+    "area": "d:97",
+    "show": "notin"
+   }
+  },
+  "chips": [
+   {
+    "key": "tool",
+    "label": "Brands"
+   },
+   {
+    "key": "p.brand",
+    "label": "TamJai SamGor Mixian"
+   },
+   {
+    "key": "p.area",
+    "label": "Sha Tin"
+   },
+   {
+    "key": "p.show",
+    "label": "Where it is not"
+   }
+  ]
+ },
+ "zh|譚仔三哥喺沙田邊度有、邊度冇？": {
+  "view": {
+   "tool": "brands",
+   "params": {
+    "brand": "譚仔三哥米線",
+    "area": "d:97",
+    "show": "notin"
+   }
+  },
+  "chips": [
+   {
+    "key": "tool",
+    "label": "品牌"
+   },
+   {
+    "key": "p.brand",
+    "label": "譚仔三哥米線"
+   },
+   {
+    "key": "p.area",
+    "label": "沙田"
+   },
+   {
+    "key": "p.show",
+    "label": "沒有分店的地方"
+   }
+  ]
+ },
+ "en|Compare Wan Chai and Causeway Bay": {
+  "view": {
+   "tool": "areas",
+   "params": {
+    "view": "st",
+    "only": "st:91,st:5"
+   }
+  },
+  "chips": [
+   {
+    "key": "tool",
+    "label": "Areas"
+   },
+   {
+    "key": "p.only",
+    "label": "Wan Chai station area, Causeway Bay station area"
+   }
+  ]
+ },
+ "zh|比較灣仔同銅鑼灣": {
+  "view": {
+   "tool": "areas",
+   "params": {
+    "view": "st",
+    "only": "st:91,st:5"
+   }
+  },
+  "chips": [
+   {
+    "key": "tool",
+    "label": "地區比較"
+   },
+   {
+    "key": "p.only",
+    "label": "灣仔站一帶、銅鑼灣站一帶"
+   }
+  ]
+ },
+ "en|Street shops for lease in North Point and Quarry Bay that used to be restaurants": {
+  "view": {
+   "tool": "lease",
+   "params": {
+    "d": "11",
+    "fl": "street",
+    "lic": "1"
+   },
+   "lease": {
+    "floor": "street"
+   }
+  },
+  "chips": [
+   {
+    "key": "tool",
+    "label": "Shops for lease"
+   },
+   {
+    "key": "p.d",
+    "label": "Eastern"
+   },
+   {
+    "key": "p.fl",
+    "label": "Street level"
+   },
+   {
+    "key": "p.lic",
+    "label": "Was a licensed restaurant here"
+   },
+   {
+    "key": "lease",
+    "label": "For lease"
+   }
+  ]
+ },
+ "zh|北角同鰂魚涌有冇以前做過餐廳嘅地舖放租？": {
+  "view": {
+   "tool": "lease",
+   "params": {
+    "d": "11",
+    "fl": "street",
+    "lic": "1"
+   },
+   "lease": {
+    "floor": "street"
+   }
+  },
+  "chips": [
+   {
+    "key": "tool",
+    "label": "放租舖位"
+   },
+   {
+    "key": "p.d",
+    "label": "東區"
+   },
+   {
+    "key": "p.fl",
+    "label": "地舖"
+   },
+   {
+    "key": "p.lic",
+    "label": "曾有持牌餐廳"
+   },
+   {
+    "key": "lease",
+    "label": "放租"
+   }
+  ],
+  "note": "北角同鰂魚涌都喺東區，用東區地舖放租列表；只顯示以前有餐廳牌照嘅舖。"
+ },
+ "en|Where are the busiest streets in Causeway Bay?": {
+  "view": {
+   "tool": "areas",
+   "params": {
+    "area": "st:5"
+   },
+   "mode": "footfall",
+   "when": "weekend"
+  },
+  "chips": [
+   {
+    "key": "tool",
+    "label": "Areas"
+   },
+   {
+    "key": "p.area",
+    "label": "Causeway Bay station area"
+   },
+   {
+    "key": "mode",
+    "label": "Footfall"
+   },
+   {
+    "key": "when",
+    "label": "Weekend afternoon"
+   }
+  ]
+ },
+ "zh|銅鑼灣邊條街人流最多？": {
+  "view": {
+   "tool": "areas",
+   "params": {
+    "area": "st:5"
+   },
+   "mode": "footfall"
+  },
+  "chips": [
+   {
+    "key": "tool",
+    "label": "地區比較"
+   },
+   {
+    "key": "p.area",
+    "label": "銅鑼灣站一帶"
+   },
+   {
+    "key": "mode",
+    "label": "人流"
+   }
+  ]
+ }
+}

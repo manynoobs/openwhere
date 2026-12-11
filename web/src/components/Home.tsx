@@ -2,24 +2,20 @@ import { useState } from "react";
 import { categoryLabel, fmt, kindLabel as i18nKind, useT, type Key } from "../i18n";
 import { placeHue, type PlaceCategory } from "../places";
 import type { ToolDef } from "../tools/types";
-import type { Meta, UnitProps } from "../types";
+import type { Meta } from "../types";
 import { Icon, PathIcon } from "./Icon";
 import { PinMark } from "./PinMark";
 import { AskExamples } from "../ask/AskStrip";
 import { OPEN_TO_ALL } from "../plan";
 
-// Home: what the map shows, a couple of places to start, the Explore chips and the tools.
+// Home: what the map shows, three questions to ask, footfall, the tools, then the map's layers.
 
 interface Props {
   /** Ask the map, when the worker's address is set: three questions to try */
   onAsk?: (q: string) => void;
   meta: Meta | null;
-  examples: { label: string; unit: UnitProps }[];
-  /** one chain, opened in Brands */
-  brandExample: { label: string; open: () => void };
   /** restaurants listed now, for the Restaurants chip */
   restaurantsNow: number;
-  onExample: (u: UnitProps) => void;
   categories: PlaceCategory[];
   placesOn: Set<string>;
   loading: Set<string>;
@@ -39,7 +35,7 @@ interface Props {
   onLock: () => void;
 }
 
-const FIRST = 4; // place chips shown before "More": food shops, convenience stores, supermarkets, pharmacies
+const FIRST = 2; // place chips shown before "More": food shops, convenience stores
 // shorter chip names where the category's own label is long
 const SHORT: Record<string, Key> = { pharmacy: "home.chip.pharmacy", beauty: "home.chip.beauty", entertainment: "home.chip.entertainment", transit: "home.chip.transit" };
 const count = (n: number) => fmt.num(n);
@@ -52,10 +48,10 @@ export function Home(p: Props) {
   const hidden = p.categories.length - cats.length;
   return (
     <div className="home">
-      {p.onAsk && <AskExamples onAsk={p.onAsk} />}
       <p className="statement">
         {t("home.statement")}
       </p>
+      {p.onAsk && <AskExamples onAsk={p.onAsk} />}
       {/* the one thing to try first: the city's pavements lit by how busy they are */}
       <button className="home-foot" aria-pressed={p.footOn} onClick={p.onFootfall}>
         <span className="home-foot-art" aria-hidden="true">
@@ -64,17 +60,25 @@ export function Home(p: Props) {
         <span className="home-foot-tx">{t("foot.home")}</span>
         <Icon name="chevron" size={14} />
       </button>
-      {p.examples.length > 0 && (
-        <div className="examples" aria-label={t("home.try")}>
-          {p.examples.map((e) => (
-            <button key={e.label} onClick={() => p.onExample(e.unit)}>
-              <PinMark n={e.unit.chg} size={15} />
-              {e.label}
-            </button>
+      <section className="home-group" aria-labelledby="tools-h">
+        <h3 id="tools-h">{t("home.tools")}</h3>
+        <ul className="toolrows">
+          {p.tools.map((tool) => (
+            <li key={tool.id}>
+              <button data-tool={tool.id} onClick={() => p.onTool(tool.id)}>
+                <span className="tool-ic" aria-hidden="true">
+                  <PathIcon d={tool.icon} size={18} />
+                </span>
+                <span className="tool-tx">
+                  <b>{tool.title}</b>
+                  <small>{tool.summary}</small>
+                </span>
+                <Icon name="chevron" size={14} />
+              </button>
+            </li>
           ))}
-          <button onClick={p.brandExample.open}>{p.brandExample.label}</button>
-        </div>
-      )}
+        </ul>
+      </section>
 
       <section className="home-group" aria-labelledby="explore-h">
         <h3 id="explore-h">{t("home.explore")}</h3>
@@ -105,26 +109,6 @@ export function Home(p: Props) {
             </button>
           )}
         </div>
-      </section>
-
-      <section className="home-group" aria-labelledby="tools-h">
-        <h3 id="tools-h">{t("home.tools")}</h3>
-        <ul className="toolrows">
-          {p.tools.map((tool) => (
-            <li key={tool.id}>
-              <button data-tool={tool.id} onClick={() => p.onTool(tool.id)}>
-                <span className="tool-ic" aria-hidden="true">
-                  <PathIcon d={tool.icon} size={18} />
-                </span>
-                <span className="tool-tx">
-                  <b>{tool.title}</b>
-                  <small>{tool.summary}</small>
-                </span>
-                <Icon name="chevron" size={14} />
-              </button>
-            </li>
-          ))}
-        </ul>
       </section>
 
       {/* one quiet row for the paid plan; nothing else on Home mentions it */}

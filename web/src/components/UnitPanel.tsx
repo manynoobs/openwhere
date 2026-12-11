@@ -249,47 +249,87 @@ function LeadSign({ u, props, listedNow }: { u: UnitDetail | null; props: UnitPr
       <h2>{names[0] ?? t("record.signNotRecorded")}</h2>
       {names[1] && <p className="sign-alt">{names[1]}</p>}
       <p className="sign-yrs num">
-        {lead ? t("record.spanNow", { from: lead.listed_before_2016 ? t("record.before2016") : monthYear(lead.first_seen) }) : "\u00a0"}
+        {lead && u ? (
+          <>
+            {t("record.openSince", { from: lead.listed_before_2016 ? t("record.before2016") : monthYear(lead.first_seen) })}
+            {" · "}
+            <b>{t("record.survivedSoFar", { d: survival(lead, u) })}</b>
+          </>
+        ) : (
+          "\u00a0"
+        )}
         {gap && <small className="gapnote">{t("panel.gapBefore", { n: gap.months })}</small>}
       </p>
     </div>
   );
 }
 
+/** months between two "YYYY-MM-DD" dates, at least 1 */
+const monthsBetween = (a: string, b: string) => Math.max(1, (Number(b.slice(0, 4)) - Number(a.slice(0, 4))) * 12 + Number(b.slice(5, 7)) - Number(a.slice(5, 7)));
+/** how long a shop lasted at this address: to its last list, or to the latest list while it is still open */
+function survival(h: SignHistory, u: UnitDetail) {
+  const open = h.listed_in_latest_snapshot;
+  const m = monthsBetween(h.first_seen, open ? u.latest_file : h.last_seen) + (open ? 0 : 1);
+  const y = Math.floor(m / 12);
+  const r = m % 12;
+  const d = y === 0 ? t("record.dM", { m: r }) : r === 0 ? t("record.dY", { y }) : t("record.dYM", { y, m: r });
+  // listed before the records start: it has lasted at least this long
+  return h.listed_before_2016 ? t("record.atLeast", { d }) : d;
+}
+
+/** Below the lead: other shops open at this address now (a mall or a building with one pin), then the
+ *  shops that closed here, each with how long it survived. */
 function EarlierSigns({ u }: { u: UnitDetail }) {
   const t = useT();
-  const [all, setAll] = useState(false);
   const listedNow = u.sign_histories.some((h) => h.listed_in_latest_snapshot);
   const rest = listedNow ? order(u).slice(1) : order(u);
   if (!rest.length) return null;
-  const gaps = gapMap(u);
-  const EARLIER = earlierShown();
-  const shown = all ? rest : rest.slice(0, EARLIER);
+  const open = rest.filter((h) => h.listed_in_latest_snapshot);
+  const closed = rest.filter((h) => !h.listed_in_latest_snapshot);
   return (
     <div className="signs">
-      <ol className="sign-stack" aria-label={t("panel.shopsHere")}>
+      {open.length > 0 && <SignGroup u={u} title={t("panel.alsoOpen", { n: open.length })} list={open} />}
+      {closed.length > 0 && <SignGroup u={u} title={t("panel.closedHere", { n: closed.length })} list={closed} />}
+    </div>
+  );
+}
+
+function SignGroup({ u, title, list }: { u: UnitDetail; title: string; list: SignHistory[] }) {
+  const t = useT();
+  const [all, setAll] = useState(false);
+  const gaps = gapMap(u);
+  const EARLIER = earlierShown();
+  const shown = all ? list : list.slice(0, EARLIER);
+  return (
+    <>
+      <h3 className="sign-group">{title}</h3>
+      <ol className="sign-stack" aria-label={title}>
         {shown.map((h, i) => {
           const names = nameOf(h);
           const gap = gaps.get(h.first_seen);
           const from = h.listed_before_2016 ? "≤2016" : yearOf(h.first_seen);
+          const open = h.listed_in_latest_snapshot;
           return (
-            <li key={h.first_seen + i} className={h.listed_in_latest_snapshot ? "sign now" : "sign"}>
+            <li key={h.first_seen + i} className={open ? "sign now" : "sign"}>
               <span className="nm">
                 {names[0] ?? t("record.signNotRecorded")}
                 {names[1] && <small>{names[1]}</small>}
                 {gap && <small className="gapnote num">{t("panel.gapBefore", { n: gap.months })}</small>}
               </span>
-              <span className="yrs num">{h.listed_in_latest_snapshot ? t("record.spanNow", { from }) : t("record.span", { from, to: yearOf(h.last_seen) })}</span>
+              <span className="yrs num">
+                <b>{open ? t("record.survivedSoFar", { d: survival(h, u) }) : t("record.survived", { d: survival(h, u) })}</b>
+                <small>{open ? t("record.since", { from }) : t("record.span", { from, to: yearOf(h.last_seen) })}</small>
+              </span>
             </li>
           );
         })}
       </ol>
-      {rest.length > EARLIER && (
+      {list.length > EARLIER && (
         <button className="linkbtn sign-more num" aria-expanded={all} onClick={() => setAll(!all)}>
-          {all ? t("common.showFewer") : t("common.showAll", { n: rest.length })}
+          {all ? t("common.showFewer") : t("common.showAll", { n: list.length })}
         </button>
       )}
-    </div>
+    </>
   );
 }
 

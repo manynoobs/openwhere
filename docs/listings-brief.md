@@ -89,10 +89,10 @@ and `zh.ts`. Links out to the source listing are fine; the app itself makes no o
 
 **Free**
 1. A "For lease" / 「放租」 toggle button beside Filters (top right, same `iconbtn glass` style, `aria-pressed`,
-   a count badge). Shops mode only; switching to Lifespan or Footfall turns it off. Address bar `lease=1`, plus
+   a count badge). On when the app opens; Shops mode only; switching to Survival time or Footfall turns it off. Address bar `lease=0` turns it off, plus
    `lf=street|upstairs` and `ls=s|m|l` and `lr=s|m|l` when filters are set.
 2. When on, the listings are an overlay (`MapHandle.setOverlay("lease", ...)`), one colour for street-level, a second
-   for upstairs, a neutral one for other/mall, drawn above shop pins; the shop pins step back.
+   for upstairs, a neutral one for other/mall, drawn above shop pins; the shop pins stay at full strength so everything shows at once.
 3. A small legend panel (like the footfall legend): floor (All / Street level / Upstairs), size (Any / under 500 /
    500 to 1,500 / over 1,500 sq ft), asking rent (Any / under HK$30,000 / HK$30,000 to 80,000 / over HK$80,000),
    the count shown, the sources and the collection date.

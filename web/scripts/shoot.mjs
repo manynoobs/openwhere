@@ -55,7 +55,7 @@ const shots = {
     // software WebGL at 2x skips frames during paint transitions; 1x renders them
     const p = await page({ width: 1440, height: 900 }, "light", 1);
     await p.evaluate(() => void window.__map.jumpTo({ zoom: 15.2, center: [114.1715, 22.3035] }));
-    await p.click("text=Shop lifespan");
+    await p.click("text=Survival time");
     await settle(p);
     await p.mouse.move(700, 450);
     await settle(p, 600);
@@ -89,7 +89,7 @@ const shots = {
   async share() {
     // a shared link opens straight on its shop, and a site check link on its spot
     const p = await page({ width: 1440, height: 900 }, "light", 1);
-    await p.click(".examples button");
+    await p.evaluate(() => { location.hash = "shop=399"; });
     await settle(p, 1800);
     const shop = await p.evaluate(() => location.hash);
     await p.goto(url + "#site=114.17220,22.29850,200,japanese&mode=lifespan");

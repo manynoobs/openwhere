@@ -72,7 +72,8 @@ function LanguageSwitch() {
 // Map controls, top right: what the map shows (Shops, Shop lifespan or Footfall), Filters, appearance, About.
 export function Controls({ mode, setMode, filters, setFilters, shown, meta, appearance, setAppearance, toolNote, plan, onPanel, lease }: Props) {
   const t = useT();
-  const [open, setOpen] = useState<"filters" | "about" | "look" | null>(null);
+  const lang = useLang();
+  const [open, setOpen] = useState<"filters" | "about" | "look" | "more" | null>(null);
   // a closing popover stays a moment to shrink back into its button, the way it came out
   const [leaving, setLeaving] = useState<typeof open>(null);
   const was = useRef(open);
@@ -254,7 +255,7 @@ export function Controls({ mode, setMode, filters, setFilters, shown, meta, appe
         )}
       </div>
       <LanguageSwitch />
-      <div style={{ position: "relative" }}>
+      <div style={{ position: "relative" }} className="lookwrap">
         <button
           className="iconbtn glass square"
           aria-label={t("controls.appearanceIs", { look: t(LOOKS.find((l) => l[0] === appearance)![1]) })}
@@ -283,7 +284,39 @@ export function Controls({ mode, setMode, filters, setFilters, shown, meta, appe
           </div>
         )}
       </div>
-      <div style={{ position: "relative" }}>
+      {/* on a phone, Language, Appearance and About fold into this one menu so the map modes keep their whole names */}
+      <div style={{ position: "relative" }} className="morewrap">
+        <button className="iconbtn glass square" aria-label={t("controls.more")} aria-expanded={open === "more"} onClick={() => setOpen(open === "more" ? null : "more")}>
+          <Icon name="more" />
+        </button>
+        {shows("more") && (
+          <div className={`popover glass menu${out("more") ? " leaving" : ""}`} role="menu" aria-label={t("controls.more")} {...(out("more") ? { inert: "", "aria-hidden": true } : {})}>
+            <p className="menu-h">{t("lang.label")}</p>
+            {LANGS.map(([key, , name, tag]) => (
+              <button key={key} role="menuitemradio" aria-checked={lang === key} lang={tag} onClick={() => { setLang(key); setOpen(null); }}>
+                <span />
+                {t(name)}
+                {lang === key && <span className="check"><Icon name="check" size={16} /></span>}
+              </button>
+            ))}
+            <p className="menu-h">{t("controls.appearance")}</p>
+            {LOOKS.map(([key, label, icon]) => (
+              <button key={key} role="menuitemradio" aria-checked={appearance === key} onClick={() => { setAppearance(key); setOpen(null); }}>
+                <Icon name={icon} size={17} />
+                {t(label)}
+                {appearance === key && <span className="check"><Icon name="check" size={16} /></span>}
+              </button>
+            ))}
+            <hr className="menu-sep" />
+            <button role="menuitem" onClick={() => setOpen("about")}>
+              <Icon name="info" size={17} />
+              {t("about.button")}
+              <span />
+            </button>
+          </div>
+        )}
+      </div>
+      <div style={{ position: "relative" }} className="aboutwrap">
         <button className="iconbtn glass square" aria-label={t("about.button")} aria-expanded={open === "about"} onClick={() => setOpen(open === "about" ? null : "about")}>
           <Icon name="info" />
         </button>

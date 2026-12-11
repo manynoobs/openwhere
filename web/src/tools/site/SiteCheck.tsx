@@ -4,7 +4,7 @@ import { cuisineLabel, fmt, priceBandLabel, useT } from "../../i18n";
 import { Icon } from "../../components/Icon";
 import { PinMark } from "../../components/PinMark";
 import { fmtDist, fmtPct, type Exit, type Surroundings, type Turnover } from "./metrics";
-import { Disclosure, Empty, Figure, Group, HowCounted, Note, NoData, ShowMore } from "../common";
+import { Disclosure, Empty, Group, HowCounted, Note, NoData, ShowMore } from "../common";
 
 export interface SiteState {
   lon: number | null;
@@ -34,6 +34,8 @@ interface Props {
   printLocked: boolean;
   printing: boolean;
   onPrint: () => void;
+  /** the four headline facts, first */
+  glance: ReactNode;
   /** Footfall outside, the estimate for the pavement at the spot */
   foot: ReactNode;
   /** Shops for lease within 300 m (Teams) */
@@ -50,7 +52,7 @@ interface Props {
 
 const SHORT = 4; // rows shown before "Show all"
 
-export function SiteCheck({ site, result, turn, mtr, typical, typicalWhere, counts, priceBands, onChange, onOpen, saved, saveLocked, onSave, printLocked, printing, onPrint, foot, lease, similar, mine, more, notes }: Props) {
+export function SiteCheck({ site, result, turn, mtr, typical, typicalWhere, counts, priceBands, onChange, onOpen, saved, saveLocked, onSave, printLocked, printing, onPrint, glance, foot, lease, similar, mine, more, notes }: Props) {
   const t = useT();
   const [showAll, setShowAll] = useState(false);
   const list = result ? (site.cuisine ? result.comp : result.inside) : [];
@@ -93,21 +95,7 @@ export function SiteCheck({ site, result, turn, mtr, typical, typicalWhere, coun
         </p>
       ) : (
         <div className="site-body">
-          <Figure
-            n={site.cuisine ? result.comp.length : result.inside.length}
-            label={site.cuisine ? t("site.figCuisine", { cuisine: label, n: result.comp.length }) : t("site.figAll")}
-            sub={t("site.within", { r }) + (site.cuisine ? ` · ${t("site.figInAll", { n: result.inside.length })}` : "")}
-          />
-          {typical != null && (
-            <Note>
-              {t("site.typical", {
-                where: typicalWhere ?? t("site.typicalWhere"),
-                n: typical,
-                what: label ? t("site.typicalCuisine", { cuisine: label }) : t("site.typicalAll"),
-                r,
-              })}
-            </Note>
-          )}
+          {glance}
 
           <div className="t-actions">
             {saveLocked ? (
@@ -153,6 +141,16 @@ export function SiteCheck({ site, result, turn, mtr, typical, typicalWhere, coun
               </ul>
             )}
             <ShowMore total={list.length} shown={SHORT} all={showAll} onToggle={() => setShowAll(!showAll)} />
+            {typical != null && (
+              <Note>
+                {t("site.typical", {
+                  where: typicalWhere ?? t("site.typicalWhere"),
+                  n: typical,
+                  what: label ? t("site.typicalCuisine", { cuisine: label }) : t("site.typicalAll"),
+                  r,
+                })}
+              </Note>
+            )}
           </Group>
 
           <Group title={t("site.around")}>

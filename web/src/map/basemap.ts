@@ -144,11 +144,50 @@ export type BaseLook = "light" | "dark" | "night";
 const FLAVORS: Record<BaseLook, Flavor> = { light: LIGHT, dark: DARK, night: NIGHT };
 const lookOf = (l: boolean | BaseLook): BaseLook => (l === true ? "dark" : l === false ? "light" : l);
 
+type AnyLayer = ReturnType<typeof layers>[number];
+/**
+ * A colour that depends on a feature's kind makes MapLibre re-parse every tile of the source whenever it
+ * changes, which blanks the map for a moment after each mode or appearance switch. Such a layer becomes
+ * one layer per colour, each with a fixed colour and its own filter, so a switch only repaints.
+ */
+function splitDataColours(base: AnyLayer[]) {
+  for (let i = 0; i < base.length; i++) {
+    const l = base[i] as AnyLayer & { paint?: Record<string, unknown>; filter?: unknown };
+    if (l.type !== "fill") continue;
+    const colour = l.paint?.["fill-color"];
+    if (!Array.isArray(colour) || colour[0] !== "case" || !JSON.stringify(colour).includes('"get"')) continue;
+    const f = l.filter as unknown[] | undefined;
+    // the layer's own filter, in expression form (protomaps writes ["in", "kind", ...values])
+    const own = Array.isArray(f) && f[0] === "in" && typeof f[1] === "string" ? ["in", ["get", f[1]], ["literal", f.slice(2)]] : f;
+    const conds: unknown[] = [];
+    const parts: AnyLayer[] = [];
+    for (let k = 1; k < colour.length - 1; k += 2) {
+      const cond = colour[k];
+      parts.push({
+        ...l,
+        id: parts.length ? `${l.id}_${parts.length}` : l.id,
+        filter: ["all", ...(own ? [own] : []), cond, ...conds.map((c) => ["!", c])],
+        paint: { ...l.paint, "fill-color": colour[k + 1] },
+      } as AnyLayer);
+      conds.push(cond);
+    }
+    parts.push({
+      ...l,
+      id: `${l.id}_${parts.length}`,
+      filter: ["all", ...(own ? [own] : []), ...conds.map((c) => ["!", c])],
+      paint: { ...l.paint, "fill-color": colour[colour.length - 1] },
+    } as AnyLayer);
+    base.splice(i, 1, ...parts);
+    i += parts.length - 1;
+  }
+}
+
 export function basemapStyle(look: boolean | BaseLook): StyleSpecification {
   const flavor = FLAVORS[lookOf(look)];
   const base = layers("protomaps", flavor, { lang: "en" }).filter(
     (l) => !l.id.startsWith("pois") && !l.id.includes("landcover") && l.id !== "places_country" && l.id !== "places_region",
   );
+  splitDataColours(base);
   // at city zoom only towns are named; villages and estates appear as you move in, so the whole-city
   // view stays calm around the glow
   for (const l of base) {
@@ -179,6 +218,8 @@ export function basemapStyle(look: boolean | BaseLook): StyleSpecification {
  * paint and layout values change and the style's 450 ms transition eases them. A full setStyle would
  * drop the shop, place and overlay layers.
  */
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
 export function applyBasemap(map: MLMap, look: boolean | BaseLook) {
   const now = lookOf(look);
   const next = basemapStyle(now).layers;
@@ -187,11 +228,13 @@ export function applyBasemap(map: MLMap, look: boolean | BaseLook) {
     if (!map.getLayer(l.id)) continue;
     const paint = ((l as { paint?: Record<string, unknown> }).paint ?? {}) as Record<string, unknown>;
     const layout = ((l as { layout?: Record<string, unknown> }).layout ?? {}) as Record<string, unknown>;
-    for (const [k, v] of Object.entries(paint)) map.setPaintProperty(l.id, k, v);
+    for (const [k, v] of Object.entries(paint)) if (!same(map.getPaintProperty(l.id, k), v)) map.setPaintProperty(l.id, k, v);
     for (const prev of others) {
       const was = prev.get(l.id) as { paint?: Record<string, unknown> } | undefined;
-      for (const k of Object.keys(was?.paint ?? {})) if (!(k in paint)) map.setPaintProperty(l.id, k, undefined);
+      for (const k of Object.keys(was?.paint ?? {})) if (!(k in paint) && map.getPaintProperty(l.id, k) !== undefined) map.setPaintProperty(l.id, k, undefined);
     }
-    for (const [k, v] of Object.entries(layout)) if (k !== "visibility") map.setLayoutProperty(l.id, k, v);
+    // a layout change makes MapLibre re-parse every tile of the source, which empties the map for a
+    // moment on the next move; the flavours share their layout, so only a real difference is set
+    for (const [k, v] of Object.entries(layout)) if (k !== "visibility" && !same(map.getLayoutProperty(l.id, k), v)) map.setLayoutProperty(l.id, k, v);
   }
 }

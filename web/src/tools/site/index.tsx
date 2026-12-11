@@ -13,6 +13,7 @@ import { factGroups, factNotes, type FactSite } from "./facts";
 import { useBrands, useMyBrands, useFacilities, useGrid, usePlaceIndex, usePlaceSets, useRent } from "./load";
 import { brandName, streetPart, listedNow, nearestExit, network, placesWithin, SITE_PLACES, surroundings, turnover } from "./metrics";
 import { usePrint } from "../usePrint";
+import { Glance } from "./Glance";
 import { SiteCheck, type SiteState } from "./SiteCheck";
 import { ChainsGroup, MyBrandGroup, PlacesGroup, RentGroup } from "./SiteExtras";
 import { FootGroup } from "./FootGroup";
@@ -325,6 +326,22 @@ function SiteTool({ ctx }: ToolProps) {
         printing={printing}
         onPrint={onPrint}
         notes={notes}
+        glance={
+          result &&
+          has && (
+            <Glance
+              lon={site.lon!}
+              lat={site.lat!}
+              foot={foot}
+              near={site.cuisine ? result.comp.length : result.inside.length}
+              cuisine={site.cuisine ? cuisineLabel(site.cuisine) : ""}
+              radius={site.radius}
+              typical={typical}
+              turn={turn}
+              lease={can("site.lease")}
+            />
+          )
+        }
         foot={
           result &&
           has && (

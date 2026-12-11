@@ -42,13 +42,6 @@ const listedNow = (u: UnitProps) => u.l[u.l.length - 1] === "1";
 const COMPARE_RADIUS = 200; // metres, for the same-cuisine count in Compare
 const NARROW = "(max-width: 720px)";
 
-// one-click examples on Home; shops are found by address so a data rebuild can't break them
-const EXAMPLE_SHOPS = [
-  { label: "home.example.waterloo", start: "G/F, NO.3B WATERLOO ROAD" }, // i18n-ok address prefix in the data
-  { label: "home.example.haufook", start: "GROUND FLOOR, 11A HAU FOOK STREET" }, // i18n-ok address prefix in the data
-] as const;
-const EXAMPLE_BRAND = { label: "home.example.brand", key: "mcdonalds" } as const;
-
 /** does the unit pass the filters in the year at index i (the same rules as the map's filter) */
 function passes(u: UnitProps, i: number, f: Filters, brandIds: Set<number> | null) {
   const l = u.l[i];
@@ -74,14 +67,14 @@ const RESERVED = new Set(["shop", "mode", "tool", "when", "lease", "lf", "ls", "
 const WHEN: Record<string, Period> = { lunch: "wd_lunch", eve: "wd_eve", weekend: "we_pm" };
 const WHEN_OF: Record<Period, string> = { all: "", wd_lunch: "lunch", wd_eve: "eve", we_pm: "weekend" };
 const modeOf = (q: URLSearchParams): MapMode => (q.get("mode") === "lifespan" ? "lifespan" : q.get("mode") === "footfall" ? "footfall" : "shops");
-/** &lease=1 turns "For lease" on (Shops mode), with &lf=street|upstairs and &ls=s|m|l, &lr=s|m|l when filters are set */
+/** "For lease" is on by default in Shops mode; &lease=0 turns it off. &lf=street|upstairs and &ls=s|m|l, &lr=s|m|l when filters are set */
 const BANDS: Band[] = ["s", "m", "l"];
 function leaseOf(q: URLSearchParams): LeaseState {
   const f = q.get("lf");
   const sz = q.get("ls") as Band;
   const rt = q.get("lr") as Band;
   return {
-    on: q.get("lease") === "1" && modeOf(q) === "shops",
+    on: q.get("lease") !== "0" && modeOf(q) === "shops",
     floor: f === "street" || f === "upstairs" ? f : "all",
     size: BANDS.includes(sz) ? sz : "any",
     rent: BANDS.includes(rt) ? rt : "any",
@@ -109,8 +102,8 @@ function writeHash(shop: number | null, tool: string | null, params: Record<stri
   if (tool) for (const [k, v] of Object.entries(params)) q.set(k, v);
   if (mode !== "shops") q.set("mode", mode);
   if (mode === "footfall" && WHEN_OF[period]) q.set("when", WHEN_OF[period]);
+  if (mode === "shops" && !lease.on) q.set("lease", "0");
   if (lease.on && mode === "shops") {
-    q.set("lease", "1");
     if (lease.floor !== "all") q.set("lf", lease.floor);
     if (lease.size !== "any") q.set("ls", lease.size);
     if (lease.rent !== "any") q.set("lr", lease.rent);
@@ -214,7 +207,7 @@ export default function App() {
   const [filters, setFilters] = useState<Filters>(DEFAULT_FILTERS);
   const [selected, setSelected] = useState<UnitProps | null>(null);
   // shops for lease: the layer's switch and filters, the listings file (undefined until asked for, null if it failed) and the open listing
-  const [lease, setLease] = useState<LeaseState>(LEASE_OFF);
+  const [lease, setLease] = useState<LeaseState>({ ...LEASE_OFF, on: true });
   const [listings, setListings] = useState<ListingsFile | null | undefined>(undefined);
   const [listing, setListing] = useState<Listing | null>(null);
   const [place, setPlace] = useState<{ props: PlaceProps; at: [number, number] } | null>(null);
@@ -481,7 +474,7 @@ export default function App() {
   useEffect(() => () => scoped?.dispose(), [scoped]);
 
   // ---- shops for lease ---------------------------------------------------------------------------------
-  // the file loads the first time the layer is on; the layer is one overlay above the shop pins (which step back)
+  // the file loads the first time the layer is on; the layer is one overlay above the shop pins, which stay at full strength
   useEffect(() => {
     if (!lease.on || listings !== undefined) return;
     loadListings().then(setListings, () => setListings(null));
@@ -523,7 +516,7 @@ export default function App() {
     if (!handle) return;
     if (!leaseLayer) return handle.setOverlay("lease", null);
     handle.setOverlay("lease", toCollection(leaseShown, dark), {
-      circle: { radius: 6, strokeWidth: 2 },
+      circle: { radius: 4.5, strokeWidth: 1.5 },
       priority: true,
       onClick: (p) => {
         const l = leaseShownRef.current.find((x) => x.id === p.id);
@@ -541,18 +534,6 @@ export default function App() {
       { circle: { radius: 11, opacity: 0, strokeColor: dark ? "#f2f2f5" : "#1d1d1f", strokeWidth: 2 } },
     );
   }, [handle, listing, lease.on, dark]);
-  // the shop pins step back while the layer is on (a tool that lights its own set takes the map's highlight first)
-  const leaseDim = useRef(false);
-  useEffect(() => {
-    if (!handle || toolLit) return;
-    if (leaseLayer) {
-      handle.highlight({ context: [-1] });
-      leaseDim.current = true;
-    } else if (leaseDim.current) {
-      handle.highlight(null);
-      leaseDim.current = false;
-    }
-  }, [handle, leaseLayer, toolLit]);
   // the card closes when the layer goes off
   useEffect(() => {
     if (!lease.on && listing) closeDetail();
@@ -676,6 +657,13 @@ export default function App() {
     },
     [placeData, loadingPlaces],
   );
+  // every store type is on the map when the app first opens (an address or an Ask answer can change it after)
+  const placesInit = useRef(false);
+  useEffect(() => {
+    if (placesInit.current || !categories.length) return;
+    placesInit.current = true;
+    showPlaces(categories.map((c) => c.key));
+  }, [categories, showPlaces]);
   const applyView = useCallback(
     (v: AskView) => {
       closeDetail();
@@ -723,11 +711,6 @@ export default function App() {
     [ask, lang],
   );
   const onAsk = ASK_URL ? runAsk : undefined;
-
-  const examples = useMemo(
-    () => EXAMPLE_SHOPS.map((e) => ({ label: t(e.label), unit: all.find((u) => u.en.startsWith(e.start))! })).filter((e) => e.unit),
-    [all, lang],
-  );
 
   // what Compare adds for each pinned shopfront: price, MTR, how long shops last nearby, same-cuisine shops around it
   const compareFacts = useMemo(() => {
@@ -848,13 +831,7 @@ export default function App() {
     <Home
       onAsk={onAsk}
       meta={meta}
-      examples={examples}
-      brandExample={{ label: t(EXAMPLE_BRAND.label), open: () => openTool("brands", { brand: EXAMPLE_BRAND.key }) }}
       restaurantsNow={restaurantsNow}
-      onExample={(u) => {
-        open(u);
-        if (narrowRef.current) setDetent("peek");
-      }}
       categories={categories}
       placesOn={placesOn}
       loading={loadingPlaces}
@@ -951,7 +928,7 @@ export default function App() {
       <div className="mapfoot">
         {foot.on ? (
           <>
-            <FootLegend />
+            <FootLegend map={handle} />
             <PeriodBar period={foot.period} setPeriod={setPeriod} playing={footPlaying} setPlaying={setFootPlaying} />
           </>
         ) : (

@@ -25,10 +25,13 @@
 .ask-row .ask-ic { width: 24px; height: 24px; display: grid; place-items: center; color: var(--ink-2); }
 
 /* Home: three questions to try */
-.ask-examples { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 14px; font-size: 12.5px; }
-.ask-examples-h { width: 100%; font-size: 13px; font-weight: 600; color: var(--ink-3); margin-bottom: 2px; }
+.ask-examples { margin: 20px 0 0; }
+.ask-examples-h { margin: 0 0 6px; font-size: 12px; font-weight: 600; color: var(--ink-3); letter-spacing: 0.01em; }
+.ask-examples ul { list-style: none; margin: 0; padding: 0; border-radius: 12px; background: var(--fill); overflow: hidden; }
+.ask-examples li + li { border-top: 0.5px solid var(--line); }
 .ask-examples button {
-  max-width: 100%; min-height: 28px; padding: 5px 10px; border-radius: 14px; border: 0; background: var(--fill); color: var(--ink-2);
-  font-size: 12.5px; text-align: left; line-height: 1.35;
+  width: 100%; display: grid; grid-template-columns: 14px 1fr 12px; gap: 10px; align-items: center; min-height: 42px;
+  padding: 9px 12px; border: 0; background: transparent; color: var(--ink); font-size: 13.5px; text-align: left; line-height: 1.35;
 }
-.ask-examples button:hover { background: var(--fill-2); color: var(--ink); }
+.ask-examples button > svg { color: var(--ink-3); }
+.ask-examples button:hover { background: var(--fill); }
